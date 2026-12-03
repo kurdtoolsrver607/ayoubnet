@@ -187,6 +187,25 @@ service cloud.firestore {
         data.body is string && data.body.size() <= 2000;
     }
 
+    function isValidNewsPost() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['title', 'visualMode', 'category', 'authorUid']) &&
+        data.keys().hasOnly([
+          'title', 'subtitle', 'body', 'category', 'visualMode',
+          'isBreaking', 'isPinned', 'locationText', 'bgPreset', 'bgColor1', 'bgColor2',
+          'imageUrl', 'videoUrl', 'tickerLines', 'authorUid', 'authorEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.authorUid == request.auth.uid &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 240 &&
+        data.visualMode in ['tv_photo', 'tv_text', 'tv_video'] &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 300)) &&
+        (!('body' in data) || (data.body is string && data.body.size() <= 10000)) &&
+        (!('locationText' in data) || (data.locationText is string && data.locationText.size() <= 120)) &&
+        (!('tickerLines' in data) || data.tickerLines is list);
+    }
+
     // ===============================================================
     // Isolated /trading Collections (Noti Trade)
     // ===============================================================
@@ -277,6 +296,20 @@ service cloud.firestore {
       allow read: if isSignedIn() && isNotBlocked();
       allow create: if isTradingAdmin() && isValidGlobalNotification();
       allow update: if isTradingAdmin() && isValidGlobalNotification();
+      allow delete: if isTradingAdmin();
+    }
+
+    // ===============================================================
+    // Isolated /news TV Broadcast Channel Collections (Ayoubi News)
+    // ===============================================================
+    match /news_tv/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isTradingAdmin();
+    }
+
+    match /news_posts/{postId} {
+      allow read: if true;
+      allow create, update: if isTradingAdmin() && isValidNewsPost();
       allow delete: if isTradingAdmin();
     }
 

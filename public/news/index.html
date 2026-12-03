@@ -1,0 +1,3953 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>کەناڵی هەواڵەکانی ئەیوبی | Ayoubi News — پەخشی ڕاستەوخۆ و هەواڵی بەپەلە</title>
+  <meta name="description" content="پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی — هەواڵی بەپەلەی کوردستان، جیهان و ئابووری بە شێوازی شاشەی تیڤی، کاتی ڕاستەوخۆ و داگرتنی هەواڵ بە وێنەی HD." />
+  <meta name="theme-color" content="#070914" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://ayoubi.site/news/" />
+
+  <!-- OpenGraph / WhatsApp / Facebook Messenger Rich Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ckb_IQ" />
+  <meta property="og:site_name" content="Ayoubi News — کەناڵی هەواڵەکانی ئەیوبی" />
+  <meta property="og:title" content="کەناڵی هەواڵەکانی ئەیوبی | پەخشی ڕاستەوخۆ و هەواڵی بەپەلە" />
+  <meta property="og:description" content="پەخشی ڕاستەوخۆ و دوایین هەواڵەکانی کوردستان، جیهان و ئابووری بە شێوازی کەناڵی تەلەفزیۆنی — Ayoubi News." />
+  <meta property="og:url" content="https://ayoubi.site/news/" />
+  <meta property="og:image" content="https://ayoubi.site/news/og-cover.jpg" />
+  <meta property="og:image:secure_url" content="https://ayoubi.site/news/og-cover.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="675" />
+  <meta property="og:image:alt" content="کەناڵی هەواڵەکانی ئەیوبی — ستۆدیۆی پەخشی ڕاستەوخۆ" />
+
+  <!-- Twitter / X Large Image Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="کەناڵی هەواڵەکانی ئەیوبی | Ayoubi News" />
+  <meta name="twitter:description" content="پەخشی ڕاستەوخۆ و دوایین هەواڵی بەپەلەی کوردستان و جیهان لە کەناڵی هەواڵەکانی ئەیوبی." />
+  <meta name="twitter:image" content="https://ayoubi.site/news/og-cover.jpg" />
+
+  <link rel="icon" type="image/jpeg" href="./og-cover.jpg" />
+
+  <!-- Structured Data for Trustworthy Rich Previews -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "NewsMediaOrganization",
+    "name": "Ayoubi News — کەناڵی هەواڵەکانی ئەیوبی",
+    "url": "https://ayoubi.site/news/",
+    "logo": "https://ayoubi.site/news/og-cover.jpg",
+    "inLanguage": "ckb",
+    "description": "کەناڵی هەواڵەکانی ئەیوبی بۆ پەخشی ڕاستەوخۆ و بڵاوکردنەوەی هەواڵی بەپەلە بە شێوازی تیڤی."
+  }
+  </script>
+
+  <!-- Fonts: Local Kurdish Broadcast Display Font + Vazirmatn + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Firebase Compat SDKs (100% Static — Zero Build Step Required) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    @font-face {
+      font-family: 'K24Kurdish';
+      src: url('../K24KurdishBold-Bold-1.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-canvas: #060812;
+      --bg-surface: #0c1022;
+      --bg-elevated: #121730;
+      --bg-input: #090d1b;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f8fafc;
+      --text-secondary: #b6c2dc;
+      --text-muted: #7d8ba8;
+      --tv-indigo-1: #161458;
+      --tv-indigo-2: #28208a;
+      --tv-indigo-3: #14114c;
+      --tv-crimson-1: #7f102d;
+      --tv-crimson-2: #be123c;
+      --tv-crimson-3: #6c0d24;
+      --tv-violet: #b94cff;
+      --tv-cyan: #38bdf8;
+      --tv-silver-top: #f8fafc;
+      --tv-silver-bot: #dce3ee;
+      --tv-ticker-bg: #13114b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-display: 'K24Kurdish', 'Vazirmatn', system-ui, sans-serif;
+      --font-body: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1000px 500px at 85% -10%, rgba(76, 56, 209, 0.22), transparent 65%),
+        radial-gradient(800px 420px at 10% 8%, rgba(185, 76, 255, 0.12), transparent 65%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; }
+    img { max-width: 100%; display: block; }
+
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* ==================== TOP NAVIGATION BAR (3-ZONE) ==================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(6, 8, 18, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 64px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-sep {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      letter-spacing: 0;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .nav-categories {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-categories::-webkit-scrollbar { display: none; }
+
+    .nav-cat-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .nav-cat-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-cat-btn.active {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-header-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #27208f, #6a28d9);
+      color: #fff;
+      border: 1px solid rgba(185, 76, 255, 0.4);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-header-live:hover { filter: brightness(1.12); transform: translateY(-1px); }
+
+    .btn-admin-studio {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      background: linear-gradient(135deg, #b91c1c, #dc2626);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .btn-admin-studio.visible { display: inline-flex; }
+
+    /* ==================== LIVE TV BROADCAST STAGE (AVA STYLE) ==================== */
+    .tv-section {
+      padding: 20px 0 18px;
+    }
+
+    .tv-frame-shell {
+      position: relative;
+      width: 100%;
+      background: #04060e;
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    }
+
+    .tv-frame-shell:fullscreen {
+      border-radius: 0;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #000;
+    }
+
+    .tv-aspect-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #050712;
+      overflow: hidden;
+    }
+
+    .tv-frame-shell:fullscreen .tv-aspect-box {
+      height: 100vh;
+      max-height: 100vh;
+      aspect-ratio: auto;
+    }
+
+    /* Visual Media Layer */
+    .tv-visual-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: #050712;
+    }
+
+    .tv-visual-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    .tv-visual-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(4, 6, 16, 0.42) 0%, transparent 22%, transparent 56%, rgba(4, 6, 16, 0.72) 100%);
+    }
+
+    .tv-visual-iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000;
+    }
+
+    .tv-visual-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .tv-slide-layer {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 48px 185px;
+      text-align: center;
+      position: relative;
+    }
+
+    .tv-slide-layer::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(255,255,255,0.12), transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(255,255,255,0.08), transparent 45%);
+      pointer-events: none;
+    }
+
+    .tv-slide-text {
+      position: relative;
+      z-index: 1;
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 3.2vw, 2.75rem);
+      line-height: 1.45;
+      color: #ffffff;
+      max-width: 920px;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.48);
+      margin: 0;
+    }
+
+    .tv-clear-slate {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 42%, #14193a 0%, #060814 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: rgba(255, 255, 255, 0.52);
+      padding-bottom: 56px;
+    }
+
+    /* Top-Right Channel Bug (AVA Reference Placement: Top-Right in RTL -> Top-Left visually in LTR; in the screenshot it's Top-Right of screen) */
+    .tv-bug {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      z-index: 6;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: rgba(6, 9, 24, 0.62);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      direction: ltr;
+      pointer-events: none;
+    }
+
+    .tv-bug-sub {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      color: #ffffff;
+      direction: rtl;
+    }
+
+    .tv-bug-div {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .tv-bug-logo {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #e879f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Top-Left Subtle Broadcast Tools */
+    .tv-controls {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tv-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(6, 9, 24, 0.72);
+      backdrop-filter: blur(10px);
+      color: #f1f5f9;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tv-icon-btn:hover {
+      background: rgba(30, 41, 82, 0.92);
+      border-color: rgba(185, 76, 255, 0.55);
+    }
+
+    /* Broadcast Lower-Third Stack (Matching Attached AVA Screenshot) */
+    .tv-lower-stack {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Row 1: Metallic White/Silver Location Bar */
+    .tv-location-bar {
+      background: linear-gradient(180deg, var(--tv-silver-top) 0%, var(--tv-silver-bot) 100%);
+      color: #0f172a;
+      border-top: 1px solid rgba(255, 255, 255, 0.9);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.15);
+      padding: 5px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-display);
+      font-size: clamp(0.76rem, 1.3vw, 1.02rem);
+      font-weight: 700;
+      min-height: 32px;
+    }
+
+    .tv-location-bar.hidden { display: none; }
+
+    .tv-location-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tv-live-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #dc2626;
+    }
+
+    /* Row 2: Main Royal-Indigo (or Breaking Crimson) Headline Bar + QR Code */
+    .tv-headline-bar {
+      background: linear-gradient(90deg, var(--tv-indigo-1) 0%, var(--tv-indigo-2) 52%, var(--tv-indigo-3) 100%);
+      border-top: 2px solid rgba(185, 76, 255, 0.55);
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 68px;
+      transition: background 0.25s ease;
+    }
+
+    .tv-headline-bar.breaking-mode {
+      background: linear-gradient(90deg, var(--tv-crimson-1) 0%, var(--tv-crimson-2) 52%, var(--tv-crimson-3) 100%);
+      border-top-color: #fb7185;
+    }
+
+    .tv-headline-bar.hidden { display: none; }
+
+    .tv-headline-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .tv-breaking-label {
+      flex-shrink: 0;
+      background: #ffffff;
+      color: #9f1239;
+      font-family: var(--font-display);
+      font-size: clamp(0.72rem, 1.1vw, 0.92rem);
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-weight: 800;
+      display: none;
+    }
+
+    .tv-headline-bar.breaking-mode .tv-breaking-label {
+      display: inline-block;
+    }
+
+    .tv-headline-text {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 2.35vw, 1.95rem);
+      line-height: 1.32;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .tv-qr-box {
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      direction: ltr;
+    }
+
+    .tv-qr-card {
+      background: #ffffff;
+      padding: 4px;
+      border-radius: 4px;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .tv-qr-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .tv-qr-label {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.92);
+      white-space: nowrap;
+    }
+
+    /* Row 3: Bottom Scrolling Ticker + Live Real-Time Clock */
+    .tv-ticker-bar {
+      background: linear-gradient(90deg, #0d0b38 0%, var(--tv-ticker-bg) 50%, #191361 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      height: 38px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      direction: rtl;
+    }
+
+    .tv-clock-box {
+      flex-shrink: 0;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 16px;
+      background: rgba(11, 8, 42, 0.92);
+      border-left: 3px solid var(--tv-violet);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      z-index: 2;
+    }
+
+    .tv-clock-time {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+    }
+
+    .tv-clock-tz {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #c4b5fd;
+    }
+
+    .tv-marquee-viewport {
+      flex: 1;
+      overflow: hidden;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      position: relative;
+      direction: ltr;
+    }
+
+    .tv-marquee-track {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      will-change: transform;
+      animation: tvTickerRtl 34s linear infinite;
+    }
+
+    .tv-marquee-viewport:hover .tv-marquee-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes tvTickerRtl {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0%); }
+    }
+
+    .tv-ticker-group {
+      display: inline-flex;
+      align-items: center;
+      direction: rtl;
+    }
+
+    .tv-ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #f8fafc;
+      padding: 0 18px;
+    }
+
+    .tv-ticker-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #ffffff;
+      color: #1e1b6e;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    /* ==================== PINNED LIVE STORY STRIP ==================== */
+    .pinned-strip {
+      margin-top: 16px;
+      background: linear-gradient(135deg, rgba(24, 21, 86, 0.55), rgba(14, 18, 38, 0.92));
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      border-right: 4px solid var(--tv-violet);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .pinned-strip.hidden { display: none; }
+
+    .pinned-info {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .pinned-meta {
+      font-size: 0.8rem;
+      color: #c4b5fd;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .pinned-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      line-height: 1.4;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .pinned-title:hover { color: var(--tv-cyan); }
+
+    .pinned-sub {
+      margin: 5px 0 0;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .pinned-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ==================== FEED CONTROLS & NEWS GRID ==================== */
+    .feed-section {
+      padding: 18px 0 64px;
+    }
+
+    .feed-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .section-heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      color: #ffffff;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 0 1 320px;
+      width: 100%;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 38px 10px 14px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus { border-color: rgba(56, 189, 248, 0.55); }
+
+    .search-icon {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .news-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    /* ==================== TV-STYLE NEWS POST CARD ==================== */
+    .news-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .news-card:hover {
+      border-color: rgba(139, 92, 246, 0.42);
+      transform: translateY(-2px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+    }
+
+    /* 16:9 Broadcast Graphic Preview inside Each Card */
+    .card-tv-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #080b19;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .card-tv-bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+
+    .news-card:hover .card-tv-bg-img { transform: scale(1.03); }
+
+    .card-tv-gradient-canvas {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 24px 82px;
+      text-align: center;
+      position: relative;
+    }
+
+    .card-tv-gradient-canvas::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 25% 20%, rgba(255,255,255,0.16), transparent 52%);
+      pointer-events: none;
+    }
+
+    .card-tv-center-text {
+      position: relative;
+      z-index: 1;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 1.8vw, 1.38rem);
+      line-height: 1.45;
+      color: #ffffff;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.45);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-tv-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(5, 8, 20, 0.36) 0%, transparent 32%, rgba(5, 8, 20, 0.72) 100%);
+      pointer-events: none;
+    }
+
+    .card-tv-bug {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(6, 9, 24, 0.68);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      direction: ltr;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .card-tv-bug-logo {
+      font-family: var(--font-mono);
+      background: linear-gradient(90deg, #38bdf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-video-play {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(15, 23, 56, 0.82);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .card-lower-third {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-loc-strip {
+      background: linear-gradient(180deg, #f8fafc, #dbe2ee);
+      color: #0f172a;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      padding: 2px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-headline-strip {
+      background: linear-gradient(90deg, var(--tv-indigo-1), var(--tv-indigo-2));
+      border-top: 1.5px solid rgba(185, 76, 255, 0.65);
+      padding: 7px 12px;
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      line-height: 1.38;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-headline-strip.breaking {
+      background: linear-gradient(90deg, var(--tv-crimson-1), var(--tv-crimson-2));
+      border-top-color: #fb7185;
+    }
+
+    .card-breaking-tag {
+      background: #fff;
+      color: #9f1239;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .card-headline-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Optional TV Bottom Breaking Lines under Card Image */
+    .card-bottom-lines {
+      background: #0f0d3a;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-bottom-line-item {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      font-size: 0.77rem;
+      color: #e2e8f0;
+      line-height: 1.4;
+    }
+
+    .card-bottom-line-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--tv-violet);
+      flex-shrink: 0;
+      margin-top: 5px;
+    }
+
+    .card-body {
+      padding: 15px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card-meta {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .card-excerpt {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.65;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-actions {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-strong);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: linear-gradient(135deg, #2b239c, #6d28d9);
+      color: #fff;
+      border: 1px solid rgba(185, 76, 255, 0.45);
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      transition: filter 0.15s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.12); }
+
+    .btn-danger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: rgba(220, 38, 38, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .btn-danger:hover { background: rgba(220, 38, 38, 0.28); color: #fff; }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 20px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* ==================== FOOTER WITH SECRET 2027 TRIGGER ==================== */
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(5, 7, 16, 0.92);
+      padding: 28px 0 36px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .footer-secret-year {
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: default;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    /* ==================== MODALS (READER, SHARE, ADMIN LOGIN, ADMIN STUDIO) ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 5, 14, 0.82);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 820px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0d1226;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-panel.narrow { max-width: 440px; }
+    .modal-panel.wide { max-width: 1040px; }
+
+    .modal-header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      background: rgba(13, 18, 38, 0.96);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      color: #fff;
+    }
+
+    .modal-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+    }
+    .modal-close-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Article Reader Content */
+    .reader-meta {
+      font-size: 0.84rem;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    .reader-headline {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+      line-height: 1.45;
+      color: #ffffff;
+    }
+
+    .reader-subtitle {
+      margin: 0;
+      font-size: 1.02rem;
+      color: #cbd5e1;
+      line-height: 1.7;
+    }
+
+    .reader-article-body {
+      font-size: 1.02rem;
+      line-height: 1.95;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .share-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .share-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border: 1px solid var(--border-subtle);
+      color: #fff;
+      text-align: center;
+      transition: filter 0.15s ease;
+    }
+    .share-btn:hover { filter: brightness(1.12); }
+    .share-wa { background: #15803d; border-color: #22c55e; }
+    .share-fb { background: #1d4ed8; border-color: #3b82f6; }
+    .share-tg { background: #0369a1; border-color: #38bdf8; }
+    .share-copy { background: #27208f; border-color: #818cf8; }
+
+    .share-preview-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ==================== ADMIN STUDIO UI ==================== */
+    .studio-tabs {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px 0;
+      background: rgba(9, 13, 27, 0.95);
+      overflow-x: auto;
+    }
+
+    .studio-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 10px 14px;
+      white-space: nowrap;
+    }
+
+    .studio-tab.active {
+      color: #ffffff;
+      border-bottom-color: var(--tv-violet);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field.full { grid-column: 1 / -1; }
+
+    .form-label {
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: #ffffff;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--tv-cyan);
+    }
+
+    .form-textarea { resize: vertical; min-height: 86px; }
+
+    .mode-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mode-pill {
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .mode-pill.active {
+      background: linear-gradient(135deg, #27208f, #6d28d9);
+      color: #fff;
+      border-color: rgba(185, 76, 255, 0.7);
+    }
+
+    .preset-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch-btn {
+      width: 44px;
+      height: 30px;
+      border-radius: 7px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 2px rgba(185, 76, 255, 0.65);
+    }
+
+    .ticker-admin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .ticker-admin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+    }
+
+    .manage-post-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .composer-split {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .preview-sticky {
+      position: sticky;
+      top: 12px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--tv-violet);
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      background: rgba(15, 21, 48, 0.96);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast-item.error { border-color: rgba(239, 68, 68, 0.7); background: rgba(69, 10, 10, 0.96); }
+    .toast-item.success { border-color: rgba(16, 185, 129, 0.65); }
+
+    /* ==================== RESPONSIVE MOBILE (<= 768px) ==================== */
+    @media (max-width: 900px) {
+      .composer-split { grid-template-columns: 1fr; }
+      .preview-sticky { position: static; }
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 0 12px; }
+      .header-inner { height: 58px; gap: 8px; }
+      .brand-title { font-size: 0.95rem; }
+      .nav-categories { display: none; }
+      .btn-header-live span { display: none; }
+
+      .tv-section { padding: 12px 0 12px; }
+      .tv-aspect-box { aspect-ratio: auto; display: flex; flex-direction: column; }
+      .tv-visual-layer { position: relative; aspect-ratio: 16 / 9; width: 100%; }
+      .tv-visual-vignette { height: 56.25vw; bottom: auto; }
+      .tv-lower-stack { position: relative; left: auto; right: auto; bottom: auto; }
+      .tv-bug { top: 8px; right: 10px; padding: 3px 8px; gap: 6px; }
+      .tv-bug-sub { font-size: 0.72rem; }
+      .tv-bug-logo { font-size: 0.8rem; }
+      .tv-controls { top: 8px; left: 10px; gap: 5px; }
+      .tv-icon-btn { height: 30px; padding: 0 8px; font-size: 0.72rem; }
+      .tv-icon-btn .btn-lbl { display: none; }
+
+      .tv-location-bar { padding: 4px 10px; font-size: 0.72rem; min-height: 26px; }
+      .tv-headline-bar { padding: 8px 10px; gap: 10px; min-height: 54px; }
+      .tv-headline-text { font-size: 0.9rem; -webkit-line-clamp: 2; }
+      .tv-qr-card { width: 42px; height: 42px; padding: 2px; }
+      .tv-qr-label { display: none; }
+      .tv-ticker-bar { height: 34px; }
+      .tv-clock-box { padding: 0 10px; }
+      .tv-clock-time { font-size: 0.78rem; }
+      .tv-ticker-item { font-size: 0.82rem; padding: 0 12px; }
+
+      .tv-slide-layer { padding: 36px 16px 24px; }
+      .tv-slide-text { font-size: 1.05rem; }
+
+      .mobile-cat-strip {
+        display: flex !important;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 4px 0 12px;
+        scrollbar-width: none;
+      }
+      .mobile-cat-strip::-webkit-scrollbar { display: none; }
+
+      .news-grid { grid-template-columns: 1fr; gap: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .share-grid { grid-template-columns: 1fr; }
+      .pinned-strip { padding: 13px 14px; }
+    }
+
+    .mobile-cat-strip { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="./" class="brand-link" id="brand-home-link" aria-label="کەناڵی هەواڵەکانی ئەیوبی">
+        <span class="brand-mark">
+          <svg width="30" height="22" viewBox="0 0 64 44" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ayGrad" x1="0" y1="0" x2="64" y2="44" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="55%" stop-color="#818cf8"/>
+                <stop offset="100%" stop-color="#e879f9"/>
+              </linearGradient>
+            </defs>
+            <path d="M4 38L18 6H25L39 38H31.5L28.4 30.2H14.6L11.5 38H4ZM17.1 24H25.9L21.5 13L17.1 24Z" fill="url(#ayGrad)"/>
+            <path d="M37 6H45L51.5 22L58 6H64L54.8 28.5V38H48.2V28.5L37 6Z" fill="url(#ayGrad)"/>
+          </svg>
+          <span class="brand-sep"></span>
+          <span class="brand-title" id="header-brand-title">کەناڵی هەواڵەکانی ئەیوبی</span>
+        </span>
+      </a>
+
+      <nav class="nav-categories" id="desktop-cat-nav" aria-label="بەشەکانی هەواڵ"></nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn-admin-studio" id="open-admin-studio-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          <span>ستۆدیۆی ئەدمین</span>
+        </button>
+        <button type="button" class="btn-header-live" id="scroll-tv-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
+          <span>پەخشی ڕاستەوخۆ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== LIVE TV BROADCAST MONITOR ==================== -->
+    <section class="tv-section" id="tv-section">
+      <div class="container">
+        <div class="tv-frame-shell" id="tv-frame-shell">
+          <div class="tv-aspect-box" id="tv-aspect-box">
+            <!-- Dynamic Visual Stage (Video / Photo / Styled Text Slide / Cleared Slate) -->
+            <div class="tv-visual-layer" id="tv-visual-layer"></div>
+            <div class="tv-visual-vignette" id="tv-vignette"></div>
+
+            <!-- Top-Right Broadcast Bug -->
+            <div class="tv-bug" id="tv-bug">
+              <span class="tv-bug-sub" id="tv-bug-sub">هەواڵەکان</span>
+              <span class="tv-bug-div"></span>
+              <span class="tv-bug-logo" id="tv-bug-logo">AYOUBI</span>
+            </div>
+
+            <!-- Top-Left Minimal Viewer Controls -->
+            <div class="tv-controls">
+              <button type="button" class="tv-icon-btn" id="tv-fullscreen-btn" title="پیشاندانی شاشە بە تەواوی">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                <span class="btn-lbl">شاشەی تەواو</span>
+              </button>
+              <button type="button" class="tv-icon-btn" id="tv-download-btn" title="داگرتنی شاشەی تیڤی بە وێنەی HD">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span class="btn-lbl">وێنەی HD</span>
+              </button>
+              <button type="button" class="tv-icon-btn" id="tv-share-btn" title="شەیرکردنی پەخشی ڕاستەوخۆ">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span class="btn-lbl">شەیر</span>
+              </button>
+            </div>
+
+            <!-- Broadcast Lower-Third Stack -->
+            <div class="tv-lower-stack" id="tv-lower-stack">
+              <!-- Metallic White/Silver Location Bar -->
+              <div class="tv-location-bar" id="tv-location-bar">
+                <span class="tv-location-tag">
+                  <span class="tv-live-indicator"></span>
+                  <span id="tv-location-text">ڕاستەوخۆ - هەولێر</span>
+                </span>
+                <span id="tv-location-side" style="font-size:0.8em;color:#334155;">ستۆدیۆی هەواڵەکان</span>
+              </div>
+
+              <!-- Deep Royal Indigo / Breaking Crimson Headline Bar + QR Code -->
+              <div class="tv-headline-bar" id="tv-headline-bar">
+                <div class="tv-headline-content">
+                  <span class="tv-breaking-label" id="tv-breaking-label">بەپەلە</span>
+                  <h1 class="tv-headline-text" id="tv-headline-text">دوایین هەواڵەکانی کوردستان و جیهان لە کەناڵی هەواڵەکانی ئەیوبی</h1>
+                </div>
+                <div class="tv-qr-box" id="tv-qr-box">
+                  <div class="tv-qr-card" id="tv-qr-svg-host" aria-label="QR Code"></div>
+                  <span class="tv-qr-label" id="tv-qr-label">AYOUBI.NEWS</span>
+                </div>
+              </div>
+
+              <!-- Scrolling RTL Ticker + Live Clock -->
+              <div class="tv-ticker-bar" id="tv-ticker-bar">
+                <div class="tv-clock-box" id="tv-clock-box">
+                  <span class="tv-clock-time" id="tv-clock-time">00:00:00</span>
+                  <span class="tv-clock-tz" id="tv-clock-tz">ERB</span>
+                </div>
+                <div class="tv-marquee-viewport">
+                  <div class="tv-marquee-track" id="tv-marquee-track"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Live Story Banner -->
+        <div class="pinned-strip hidden" id="pinned-strip">
+          <div class="pinned-info">
+            <div class="pinned-meta" id="pinned-meta">پینکراو · بەپەلە</div>
+            <h2 class="pinned-title" id="pinned-title"></h2>
+            <p class="pinned-sub" id="pinned-sub"></p>
+          </div>
+          <div class="pinned-actions">
+            <button type="button" class="btn-primary" id="pinned-read-btn">خوێندنەوە</button>
+            <button type="button" class="btn-ghost" id="pinned-png-btn">داگرتن بە وێنە</button>
+            <button type="button" class="btn-ghost" id="pinned-share-btn">شەیرکردن</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== NEWS FEED SECTION ==================== -->
+    <section class="feed-section">
+      <div class="container">
+        <div class="mobile-cat-strip" id="mobile-cat-nav"></div>
+
+        <div class="feed-toolbar">
+          <h2 class="section-heading" id="feed-heading">دوایین هەواڵەکان</h2>
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="news-search-input" class="search-input" placeholder="گەڕان لە هەواڵەکاندا..." autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="news-grid" id="news-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER (SECRET 2027 TRIPLE-CLICK TRIGGER) ==================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>کەناڵی هەواڵەکانی ئەیوبی — پەخشی ڕاستەوخۆ و هەواڵی خێرا و باوەڕپێکراو</div>
+      <div>
+        © <span id="secret-admin-2027" class="footer-secret-year" tabindex="0">2027</span> — Ayoubi News · هەموو مافەکان پارێزراون
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== ARTICLE READER MODAL ==================== -->
+  <div class="modal-backdrop" id="reader-modal" role="dialog" aria-modal="true" aria-labelledby="reader-headline">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title" id="reader-modal-cat">هەواڵ</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="reader-modal" aria-label="داخستن">×</button>
+      </div>
+      <div class="modal-body" id="reader-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== RICH SHARE MODAL ==================== -->
+  <div class="modal-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-panel narrow">
+      <div class="modal-header">
+        <h3 class="modal-title" id="share-modal-title">شەیرکردنی هەواڵ</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="share-modal" aria-label="داخستن">×</button>
+      </div>
+      <div class="modal-body" id="share-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SECRET ADMIN LOGIN MODAL (TRIGGERED BY 3x CLICK ON 2027) ==================== -->
+  <div class="modal-backdrop" id="admin-login-modal" role="dialog" aria-modal="true" aria-labelledby="admin-login-heading">
+    <div class="modal-panel narrow">
+      <div class="modal-header">
+        <h3 class="modal-title" id="admin-login-heading">چوونەژوورەوەی ئەدمین</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="admin-login-modal" aria-label="داخستن">×</button>
+      </div>
+      <form class="modal-body" id="admin-login-form">
+        <div class="form-field">
+          <label class="form-label" for="admin-email-input">ئیمەیڵی ئەدمین</label>
+          <input type="email" id="admin-email-input" class="form-input" placeholder="tafteshok@gmail.com" required autocomplete="username" dir="ltr" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="admin-pass-input">وشەی نهێنی (پاسۆرد)</label>
+          <input type="password" id="admin-pass-input" class="form-input" placeholder="••••••••" required autocomplete="current-password" dir="ltr" />
+        </div>
+        <div id="admin-login-error" style="color:#fca5a5;font-size:0.84rem;display:none;"></div>
+        <button type="submit" class="btn-primary" id="admin-login-submit">چوونەژوورەوە بۆ ستۆدیۆ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN BROADCAST STUDIO MODAL ==================== -->
+  <div class="modal-backdrop" id="admin-studio-modal" role="dialog" aria-modal="true" aria-labelledby="admin-studio-heading">
+    <div class="modal-panel wide">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="admin-studio-heading">ستۆدیۆی پەخش و بەڕێوەبردنی هەواڵەکان</h3>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="btn-danger" id="admin-signout-btn">چوونەدەرەوە</button>
+          <button type="button" class="modal-close-btn" data-close-modal="admin-studio-modal" aria-label="داخستن">×</button>
+        </div>
+      </div>
+
+      <div class="studio-tabs">
+        <button type="button" class="studio-tab active" data-studio-tab="tv">کۆنترۆڵی شاشەی تیڤی</button>
+        <button type="button" class="studio-tab" data-studio-tab="composer">پۆستکردنی هەواڵ</button>
+        <button type="button" class="studio-tab" data-studio-tab="manage">بەڕێوەبردنی پۆستەکان</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- TAB 1: LIVE TV CONTROL -->
+        <div id="studio-pane-tv" style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Quick Add Breaking Headline + Ticker -->
+          <div style="background:rgba(185,76,255,0.08);border:1px solid rgba(185,76,255,0.32);border-radius:12px;padding:14px;">
+            <div class="form-label" style="color:#e9d5ff;margin-bottom:8px;">زیادکردنی خێرای هەواڵی بەپەلە (یەکسەر دەچێتە سەر سەردێڕی شاشە و تیکەری خوارەوە)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="tv-quick-ticker-input" class="form-input" style="flex:1;min-width:220px;" placeholder="نوێترین هەواڵی بەپەلە بنووسە..." />
+              <button type="button" class="btn-primary" id="tv-quick-ticker-add">زیادکردن بۆ شاشە و تیکەر</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-label" for="tv-inp-channel">ناوی کورتی کەناڵ (لۆگۆ)</label>
+              <input type="text" id="tv-inp-channel" class="form-input" value="AYOUBI" dir="ltr" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="tv-inp-sub">ناوی ژێر لۆگۆ</label>
+              <input type="text" id="tv-inp-sub" class="form-input" value="هەواڵەکان" />
+            </div>
+
+            <div class="form-field full">
+              <span class="form-label">شێوازی پیشاندانی شاشە</span>
+              <div class="mode-pills" id="tv-mode-pills">
+                <button type="button" class="mode-pill" data-tv-mode="video">ڤیدیۆ / لایڤ (YouTube · TikTok · MP4)</button>
+                <button type="button" class="mode-pill" data-tv-mode="photo">وێنە لەسەر شاشە</button>
+                <button type="button" class="mode-pill" data-tv-mode="text">تێکست + باکگراوندی ڕەنگاوڕەنگ</button>
+                <button type="button" class="mode-pill" data-tv-mode="clear">شاشەی بەتاڵ</button>
+              </div>
+            </div>
+
+            <div class="form-field full" id="tv-field-video">
+              <label class="form-label" for="tv-inp-video">لینکی ڤیدیۆ یان پەخشی ڕاستەوخۆ (YouTube, TikTok, Facebook, MP4)</label>
+              <input type="url" id="tv-inp-video" class="form-input" placeholder="https://www.youtube.com/watch?v=... یان https://www.tiktok.com/..." dir="ltr" />
+            </div>
+
+            <div class="form-field" id="tv-field-photo-url">
+              <label class="form-label" for="tv-inp-photo">لینکی وێنەی شاشە</label>
+              <input type="text" id="tv-inp-photo" class="form-input" placeholder="./erbil.jpg یان لینکی وێنە" dir="ltr" />
+            </div>
+            <div class="form-field" id="tv-field-photo-file">
+              <label class="form-label" for="tv-inp-photo-file">یان هەڵبژاردنی وێنە لە مۆبایل/کۆمپیوتەر</label>
+              <input type="file" id="tv-inp-photo-file" class="form-input" accept="image/*" />
+            </div>
+
+            <div class="form-field full" id="tv-field-slide">
+              <label class="form-label" for="tv-inp-slide-text">نووسینی سەر شاشە (بۆ دۆخی تێکست)</label>
+              <textarea id="tv-inp-slide-text" class="form-textarea" placeholder="تێکستێک بنووسە لە ناوەڕاستی شاشەدا پیشان بدرێت..."></textarea>
+            </div>
+
+            <div class="form-field full" id="tv-field-bg">
+              <span class="form-label">ڕەنگ و دیزاینی باکگراوندی شاشە</span>
+              <div class="preset-swatches" id="tv-bg-swatches"></div>
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="tv-inp-location">شریتی سپی شوێن / پەیامنێر (سەرەوەی سەردێڕ)</label>
+              <input type="text" id="tv-inp-location" class="form-input" placeholder="ڕاستەوخۆ - هەولێر" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="tv-inp-clock">کاتی سەر شاشە</label>
+              <select id="tv-inp-clock" class="form-select">
+                <option value="local">کاتی کوردستان / هەولێر (ERB)</option>
+                <option value="gmt">کاتی جیهانی (GMT)</option>
+              </select>
+            </div>
+
+            <div class="form-field full">
+              <label class="form-label" for="tv-inp-headline">سەردێڕی سەرەکی خوارەوەی شاشە (ڕەنگی شین یان سووری بەپەلە)</label>
+              <input type="text" id="tv-inp-headline" class="form-input" placeholder="سەردێڕی سەرەکی هەواڵ..." />
+            </div>
+
+            <div class="form-field">
+              <label class="toggle-row">
+                <input type="checkbox" id="tv-inp-breaking" />
+                <span>دۆخی هەواڵی بەپەلە (ڕەنگی سووری بەپەلە)</span>
+              </label>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="tv-inp-qr-label">تێکستی تەنیشت QR</label>
+              <input type="text" id="tv-inp-qr-label" class="form-input" value="AYOUBI.NEWS" dir="ltr" />
+            </div>
+
+            <!-- Ticker Items List -->
+            <div class="form-field full">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <span class="form-label">هەواڵەکانی شریتی جووڵاوی خوارەوە (تیکەر)</span>
+                <button type="button" class="btn-danger" id="tv-clear-tickers-btn" style="padding:4px 10px;font-size:0.76rem;">سڕینەوەی هەموو تیکەرەکان</button>
+              </div>
+              <div class="ticker-admin-list" id="tv-ticker-admin-list"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-subtle);">
+            <button type="button" class="btn-danger" id="tv-clear-screen-btn">سڕینەوەی تەواوی شاشە (Clear Screen)</button>
+            <button type="button" class="btn-primary" id="tv-save-broadcast-btn">پاشەکەوتکردن و بڵاوکردنەوە لەسەر تیڤی</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: POST COMPOSER + LIVE TV PREVIEW -->
+        <div id="studio-pane-composer" style="display:none;">
+          <div class="composer-split">
+            <form id="post-composer-form" style="display:flex;flex-direction:column;gap:12px;">
+              <input type="hidden" id="post-edit-id" value="" />
+              <div class="form-field">
+                <span class="form-label">شێوازی پۆست</span>
+                <div class="mode-pills" id="post-mode-pills">
+                  <button type="button" class="mode-pill active" data-post-mode="tv_photo">وێنە + ستایلی تیڤی</button>
+                  <button type="button" class="mode-pill" data-post-mode="tv_text">تێکست + باکگراوندی ڕەنگاوڕەنگ</button>
+                  <button type="button" class="mode-pill" data-post-mode="tv_video">ڤیدیۆ + ستایلی تیڤی</button>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label" for="post-inp-category">بەش</label>
+                  <select id="post-inp-category" class="form-select">
+                    <option value="بەپەلە">بەپەلە</option>
+                    <option value="کوردستان" selected>کوردستان</option>
+                    <option value="جیهان">جیهان</option>
+                    <option value="ئابووری">ئابووری</option>
+                    <option value="تەکنەلۆژیا">تەکنەلۆژیا</option>
+                    <option value="وەرزش">وەرزش</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="post-inp-location">شریتی سپی شوێن (ئارەزوومەندانە)</label>
+                  <input type="text" id="post-inp-location" class="form-input" placeholder="ڕاستەوخۆ - هەولێر" />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="post-inp-title">سەردێڕی هەواڵ (لە شریتی سەرەکی تیڤیدا دەردەکەوێت)</label>
+                <input type="text" id="post-inp-title" class="form-input" placeholder="سەردێڕی گرنگ و ڕوون بنووسە..." required />
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="post-inp-subtitle">پوختە یان ژێرسەردێڕ</label>
+                <input type="text" id="post-inp-subtitle" class="form-input" placeholder="پوختەیەکی کورت بۆ پێشاندانی جوان لە واتساپ و فەیسبووک..." />
+              </div>
+
+              <div class="form-grid" id="post-photo-fields">
+                <div class="form-field">
+                  <label class="form-label" for="post-inp-image-url">لینکی وێنە</label>
+                  <input type="text" id="post-inp-image-url" class="form-input" placeholder="./erbil.jpg یان لینکی وێنە" dir="ltr" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="post-inp-image-file">یان هەڵبژاردنی وێنە لە ئامێرەکەت</label>
+                  <input type="file" id="post-inp-image-file" class="form-input" accept="image/*" />
+                </div>
+              </div>
+
+              <div class="form-field" id="post-video-field" style="display:none;">
+                <label class="form-label" for="post-inp-video-url">لینکی ڤیدیۆ (YouTube, TikTok, Facebook, MP4)</label>
+                <input type="url" id="post-inp-video-url" class="form-input" placeholder="https://www.youtube.com/watch?v=..." dir="ltr" />
+              </div>
+
+              <div class="form-field" id="post-bg-designer">
+                <span class="form-label">باکگراوندی ڕەنگاوڕەنگ و دیزاینی پۆست</span>
+                <div class="preset-swatches" id="post-bg-swatches"></div>
+                <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+                  <label style="font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+                    ڕەنگی ١: <input type="color" id="post-inp-c1" value="#1e1b6e" />
+                  </label>
+                  <label style="font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+                    ڕەنگی ٢: <input type="color" id="post-inp-c2" value="#6d28d9" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="post-inp-lines">لاینە بەپەلەکانی خوارەوەی پۆست (هەر دێڕێک لە هێڵێکی نوێدا — وەک شاشەی تیڤی)</label>
+                <textarea id="post-inp-lines" class="form-textarea" style="min-height:68px;" placeholder="دێڕی یەکەمی بەپەلە&#10;دێڕی دووەمی بەپەلە"></textarea>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="post-inp-body">دەقی تەواوی هەواڵ</label>
+                <textarea id="post-inp-body" class="form-textarea" style="min-height:110px;" placeholder="وردەکاری تەواوی هەواڵەکە لێرە بنووسە..."></textarea>
+              </div>
+
+              <div style="display:flex;gap:18px;flex-wrap:wrap;">
+                <label class="toggle-row">
+                  <input type="checkbox" id="post-inp-breaking" />
+                  <span>بەپەلە (شریتی سوور)</span>
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" id="post-inp-pinned" />
+                  <span>پینکردن لە سەرەوەی سایت</span>
+                </label>
+              </div>
+
+              <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:6px;">
+                <button type="submit" class="btn-primary" id="post-submit-btn">بڵاوکردنەوەی هەواڵ</button>
+                <button type="button" class="btn-ghost" id="post-reset-btn">پاککردنەوەی فۆڕم</button>
+              </div>
+            </form>
+
+            <!-- Live WYSIWYG Preview -->
+            <div class="preview-sticky">
+              <div class="form-label" style="margin-bottom:8px;">پیشاندانی ڕاستەوخۆی شێوەی پۆست (وەک شاشەی تیڤی)</div>
+              <div id="composer-live-preview"></div>
+              <div style="margin-top:10px;display:flex;gap:8px;">
+                <button type="button" class="btn-ghost" id="composer-test-png-btn" style="width:100%;justify-content:center;">تاقیکردنەوەی داگرتنی وێنەی HD</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: MANAGE POSTS -->
+        <div id="studio-pane-manage" style="display:none;flex-direction:column;gap:10px;">
+          <div id="manage-posts-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. PURE LOGIC CORE (Exposed on window.__NEWS_CORE__ for Node unit tests)
+      // =========================================================================
+      const BG_PRESETS = [
+        { id: 'royal', label: 'شینی تیڤی', c1: '#151357', c2: '#3724a3' },
+        { id: 'crimson', label: 'سووری بەپەلە', c1: '#6e0d25', c2: '#be123c' },
+        { id: 'emerald', label: 'سەوزی دیپلۆماسی', c1: '#064e3b', c2: '#0f766e' },
+        { id: 'obsidian', label: 'ڕەش و زێڕین', c1: '#0f172a', c2: '#7c5310' },
+        { id: 'aurora', label: 'ڕەنگاوڕەنگی مۆدێرن', c1: '#3b0764', c2: '#0284c7' },
+        { id: 'sunset', label: 'خۆرئاوابوون', c1: '#831843', c2: '#ea580c' }
+      ];
+
+      function parseVideoEmbedUrl(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return { type: 'none', src: '' };
+        if (!/^https?:\/\//i.test(url)) return { type: 'invalid', src: '' };
+
+        // Direct HTML5 Video
+        if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+          return { type: 'video', src: url };
+        }
+
+        // YouTube (watch, youtu.be, shorts, live, embed)
+        const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        if (ytMatch && ytMatch[1]) {
+          return {
+            type: 'iframe',
+            provider: 'youtube',
+            src: 'https://www.youtube.com/embed/' + ytMatch[1] + '?autoplay=1&mute=1&rel=0&playsinline=1'
+          };
+        }
+
+        // TikTok video
+        const ttMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/i) || url.match(/tiktok\.com\/embed\/v2\/(\d+)/i);
+        if (ttMatch && ttMatch[1]) {
+          return {
+            type: 'iframe',
+            provider: 'tiktok',
+            src: 'https://www.tiktok.com/embed/v2/' + ttMatch[1]
+          };
+        }
+
+        // Facebook Video
+        if (/facebook\.com\/.*(video|watch|reel)/i.test(url) || /fb\.watch\//i.test(url)) {
+          return {
+            type: 'iframe',
+            provider: 'facebook',
+            src: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(url) + '&show_text=false&autoplay=true'
+          };
+        }
+
+        // Generic safe HTTPS iframe (e.g., Twitch, Vimeo, custom stream player)
+        return { type: 'iframe', provider: 'generic', src: url };
+      }
+
+      function computeTickerAdd(existingItems, newText) {
+        const clean = String(newText || '').trim();
+        const list = Array.isArray(existingItems) ? existingItems.filter(Boolean) : [];
+        if (!clean) {
+          return { breakingHeadline: list[0] || '', tickerItems: list };
+        }
+        const deduped = [clean, ...list.filter(function (item) { return item !== clean; })].slice(0, 24);
+        return {
+          breakingHeadline: clean,
+          tickerItems: deduped
+        };
+      }
+
+      function shouldTriggerAdminDialog(timestamps, nowMs, windowMs) {
+        const win = typeof windowMs === 'number' ? windowMs : 2500;
+        const recent = (Array.isArray(timestamps) ? timestamps : []).filter(function (t) {
+          return nowMs - t <= win;
+        });
+        recent.push(nowMs);
+        if (recent.length >= 3) {
+          return { triggered: true, nextTimestamps: [] };
+        }
+        return { triggered: false, nextTimestamps: recent };
+      }
+
+      function buildSharePayload(post, baseUrl) {
+        const cleanBase = String(baseUrl || 'https://ayoubi.site/news/').split('?')[0].split('#')[0];
+        const normalizedBase = cleanBase.endsWith('/') || cleanBase.endsWith('.html') ? cleanBase : cleanBase + '/';
+        const url = post && post.id ? normalizedBase + '?post=' + encodeURIComponent(post.id) : normalizedBase;
+        const prefix = post && post.isBreaking ? '🔴 بەپەلە | ' : '📺 هەواڵ | ';
+        const title = String((post && post.title) || 'پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی').trim();
+        const subtitle = String((post && post.subtitle) || '').trim();
+        const lines = [prefix + title];
+        if (subtitle) lines.push(subtitle);
+        lines.push('کەناڵی هەواڵەکانی ئەیوبی — Ayoubi News');
+        lines.push(url);
+        const text = lines.join('\n');
+        return {
+          url: url,
+          title: title,
+          text: text,
+          whatsappUrl: 'https://wa.me/?text=' + encodeURIComponent(text),
+          facebookUrl: 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(prefix + title),
+          telegramUrl: 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(prefix + title + (subtitle ? '\n' + subtitle : ''))
+        };
+      }
+
+      function wrapCanvasLines(text, maxCharsPerLine, maxLines) {
+        const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return [];
+        const lines = [];
+        let current = '';
+        for (let i = 0; i < words.length; i++) {
+          const next = current ? current + ' ' + words[i] : words[i];
+          if (next.length > maxCharsPerLine && current) {
+            lines.push(current);
+            current = words[i];
+            if (lines.length === maxLines - 1) {
+              const rest = [current].concat(words.slice(i + 1)).join(' ');
+              lines.push(rest.length > maxCharsPerLine + 4 ? rest.slice(0, maxCharsPerLine + 1) + '...' : rest);
+              return lines;
+            }
+          } else {
+            current = next;
+          }
+        }
+        if (current) lines.push(current);
+        return lines.slice(0, maxLines);
+      }
+
+      // Compact, genuinely scannable QR Code Generator (Version 2, ECC Level L, Byte Mode, 25x25)
+      // Supports up to 32 ASCII bytes (perfect for "https://ayoubi.site/news")
+      function generateQrMatrix(inputText) {
+        const text = String(inputText || 'https://ayoubi.site/news').slice(0, 32);
+        const bytes = [];
+        for (let i = 0; i < text.length; i++) {
+          bytes.push(text.charCodeAt(i) & 0xff);
+        }
+
+        // GF(256) with primitive polynomial 0x11d
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function gfMul(a, b) {
+          return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        // Version 2-L: 34 data codewords + 10 EC codewords = 44 total codewords
+        const dataCapacity = 34;
+        const ecCount = 10;
+        const bits = [];
+        function pushBits(val, len) {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        }
+
+        // Mode indicator: Byte (0100), character count (8 bits for V1-V9)
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, 8);
+        for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+        // Terminator
+        for (let i = 0; i < 4 && bits.length < dataCapacity * 8; i++) bits.push(0);
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataCW = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let b = 0;
+          for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+          dataCW.push(b);
+        }
+        const pads = [0xec, 0x11];
+        let pIdx = 0;
+        while (dataCW.length < dataCapacity) {
+          dataCW.push(pads[pIdx % 2]);
+          pIdx++;
+        }
+
+        // Generator polynomial for 10 EC codewords
+        let gen = [1];
+        for (let i = 0; i < ecCount; i++) {
+          const next = new Array(gen.length + 1).fill(0);
+          for (let j = 0; j < gen.length; j++) {
+            next[j] ^= gen[j];
+            next[j + 1] ^= gfMul(gen[j], EXP[i]);
+          }
+          gen = next;
+        }
+
+        const msg = dataCW.concat(new Array(ecCount).fill(0));
+        for (let i = 0; i < dataCapacity; i++) {
+          const coef = msg[i];
+          if (coef !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              msg[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+        }
+        const ecCW = msg.slice(dataCapacity);
+        const allCW = dataCW.concat(ecCW);
+        const allBits = [];
+        for (let i = 0; i < allCW.length; i++) {
+          for (let b = 7; b >= 0; b--) allBits.push((allCW[i] >> b) & 1);
+        }
+
+        const size = 25;
+        const grid = Array.from({ length: size }, function () { return new Array(size).fill(null); });
+        const reserved = Array.from({ length: size }, function () { return new Array(size).fill(false); });
+
+        function setMod(r, c, val, isFunc) {
+          if (r < 0 || c < 0 || r >= size || c >= size) return;
+          grid[r][c] = val ? 1 : 0;
+          if (isFunc) reserved[r][c] = true;
+        }
+
+        function placeFinder(r0, c0) {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const rr = r0 + r, cc = c0 + c;
+              if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+              const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+              const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              setMod(rr, cc, inOuter && (isBorder || isInner), true);
+            }
+          }
+        }
+
+        placeFinder(0, 0);
+        placeFinder(0, size - 7);
+        placeFinder(size - 7, 0);
+
+        // Version 2 Alignment pattern at (18, 18)
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const val = Math.max(Math.abs(r), Math.abs(c)) !== 1;
+            setMod(18 + r, 18 + c, val, true);
+          }
+        }
+
+        // Timing patterns
+        for (let i = 8; i < size - 8; i++) {
+          setMod(6, i, i % 2 === 0, true);
+          setMod(i, 6, i % 2 === 0, true);
+        }
+
+        // Dark module
+        setMod(size - 8, 8, 1, true);
+
+        // Reserve format info areas
+        for (let i = 0; i < 9; i++) {
+          if (i !== 6) { reserved[8][i] = true; reserved[i][8] = true; }
+        }
+        for (let i = 0; i < 8; i++) {
+          reserved[8][size - 1 - i] = true;
+          reserved[size - 1 - i][8] = true;
+        }
+
+        // Place data bits with Mask 0: (r + c) % 2 === 0
+        let bitIdx = 0;
+        let up = true;
+        for (let col = size - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const row = up ? size - 1 - step : step;
+            for (let dc = 0; dc < 2; dc++) {
+              const cc = col - dc;
+              if (!reserved[row][cc]) {
+                let bit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                if ((row + cc) % 2 === 0) bit ^= 1;
+                grid[row][cc] = bit;
+              }
+            }
+          }
+          up = !up;
+        }
+
+        // Format info for ECC Level L (01) + Mask 0 (000) -> 15-bit BCH + XOR 0x5412 = 0x77c4 (111011111000100)
+        const fmtBits = 0x77c4;
+        const fmtCoords1 = [
+          [8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],
+          [7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]
+        ];
+        const fmtCoords2 = [
+          [size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],
+          [8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]
+        ];
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmtBits >> (14 - i)) & 1;
+          grid[fmtCoords1[i][0]][fmtCoords1[i][1]] = bit;
+          grid[fmtCoords2[i][0]][fmtCoords2[i][1]] = bit;
+        }
+
+        return grid;
+      }
+
+      window.__NEWS_CORE__ = {
+        BG_PRESETS: BG_PRESETS,
+        parseVideoEmbedUrl: parseVideoEmbedUrl,
+        computeTickerAdd: computeTickerAdd,
+        shouldTriggerAdminDialog: shouldTriggerAdminDialog,
+        buildSharePayload: buildSharePayload,
+        wrapCanvasLines: wrapCanvasLines,
+        generateQrMatrix: generateQrMatrix
+      };
+
+      // =========================================================================
+      // 2. CONFIGURATION, DEMO HOOK & STATE
+      // =========================================================================
+      const FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyAfL6z1wyRAmI07-cDb11cLf1s-6hCSIvM',
+        authDomain: 'myapp-59c7a.firebaseapp.com',
+        projectId: 'myapp-59c7a',
+        storageBucket: 'myapp-59c7a.firebasestorage.app',
+        messagingSenderId: '367383957201',
+        appId: '1:367383957201:web:3d87ce87ffe814dcfffff0'
+      };
+      const ADMIN_EMAIL = 'tafteshok@gmail.com';
+      const CACHE_TV_KEY = 'ayoubi_news_tv_cache_v1';
+      const CACHE_POSTS_KEY = 'ayoubi_news_posts_cache_v1';
+
+      const CATEGORIES = ['هەموو', 'بەپەلە', 'کوردستان', 'جیهان', 'ئابووری', 'تەکنەلۆژیا', 'وەرزش'];
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const IS_LOCALHOST = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const IS_AUTOSTART_PREVIEW = IS_LOCALHOST && urlParams.get('autostart') === '1';
+      const IS_PREVIEW_ADMIN = IS_AUTOSTART_PREVIEW && urlParams.get('admin') === '1';
+
+      const DEFAULT_TV_STATE = {
+        channelName: 'AYOUBI',
+        channelSub: 'هەواڵەکان',
+        visualMode: 'photo',
+        videoUrl: '',
+        imageUrl: './erbil.jpg',
+        bgPreset: 'royal',
+        bgColor1: '#151357',
+        bgColor2: '#3724a3',
+        slideText: 'پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی',
+        locationText: 'ڕاستەوخۆ - هەولێر',
+        breakingHeadline: 'کەشێکی ئارام لە شەقامە سەرەکییەکانی هەولێر و ڕێکارە خزمەتگوزارییەکان چڕتر دەکرێنەوە',
+        isBreaking: false,
+        clockMode: 'local',
+        qrUrl: 'https://ayoubi.site/news',
+        qrLabel: 'AYOUBI.NEWS',
+        tickerItems: [
+          'کەشێکی ئارام لە شەقامە سەرەکییەکانی هەولێر و ڕێکارە خزمەتگوزارییەکان چڕتر دەکرێنەوە',
+          'بەهای دینار و بازاڕە داراییەکان لە هەرێمی کوردستان لە ئاستێکی جێگیردان',
+          'پەخشی ڕاستەوخۆی هەواڵەکان لە کەناڵی هەواڵەکانی ئەیوبی — هەموو هەواڵێکی نوێ بە خێرایی و ڕاستەوخۆ'
+        ]
+      };
+
+      const DEMO_POSTS = [
+        {
+          id: 'demo_news_1',
+          title: 'پڕۆژەی نوێی گەشەپێدانی ژێرخانی شارستانی لە دەوروبەری قەڵای هەولێر دەستپێدەکات',
+          subtitle: 'دەستەی وەبەرهێنان و پارێزگای هەولێر وردەکاری قۆناغی یەکەمی نۆژەنکردنەوە و ڕووناککردنەوەی ناوچە مێژووییەکانیان ڕاگەیاند.',
+          body: 'ئەمڕۆ لە کۆنگرەیەکی ڕۆژنامەوانیدا لە هەولێر، نەخشەی تەواوی پڕۆژەی نوێکردنەوەی شەقامەکان و مەیدانە گشتییەکانی دەوروبەری قەڵای هەولێر خرایەڕوو.\n\nبەپێی ڕاگەیێندراوی فەرمی، قۆناغی یەکەم لە ماوەی شەش مانگدا تەواو دەکرێت و زیاتر لە ١٥ هەزار مەتر چوارگۆشە فەزای سەوزایی و پیادەڕۆی مۆدێرن بۆ هاوڵاتیان و گەشتیاران دابین دەکات.\n\nسەرپەرشتیارانی پڕۆژەکە جەختیان کردەوە کە پاراستنی شێوازی مێژوویی قەڵا لە پێشینەی کارەکاندا دەبێت و لە تەواوی پرۆسەکەدا هاتوچۆی هاوڵاتیان بە شێوەیەکی ڕێکخراو بەردەوام دەبێت.',
+          category: 'کوردستان',
+          visualMode: 'tv_photo',
+          isBreaking: false,
+          isPinned: true,
+          locationText: 'ڕاستەوخۆ - هەولێر',
+          bgPreset: 'royal',
+          bgColor1: '#151357',
+          bgColor2: '#3724a3',
+          imageUrl: './erbil.jpg',
+          videoUrl: '',
+          tickerLines: [
+            'قۆناغی یەکەمی نۆژەنکردنەوەی دەوروبەری قەڵای هەولێر لە ٦ مانگدا تەواو دەبێت',
+            '١٥ هەزار مەتر چوارگۆشە فەزای سەوزایی و پیادەڕۆی نوێ دروست دەکرێت'
+          ],
+          createdAtMs: Date.now() - 1000 * 60 * 14
+        },
+        {
+          id: 'demo_news_2',
+          title: 'بەپەلە: بانکی ناوەندی ڕێنمایی نوێ بۆ حەواڵەی دەرەکی و جێگیرکردنی بازاڕ بڵاوکردەوە',
+          subtitle: 'پاکێجە نوێیەکە ئاسانکاری بۆ بازرگانان و گەشتیاران دەکات و ڕێکارەکانی خێراکردنی مامەڵەی بانکی دەگرێتەوە.',
+          body: 'بانکی ناوەندی لە ڕاگەیێندراوێکی بەپەلەدا ڕایگەیاند کە سیستەمی ئەلیکترۆنی حەواڵەی دەرەکی نوێ کراوەتەوە بۆ ئەوەی لە کەمترین کاتدا مامەڵەی کۆمپانیاکان و هاوردەکاران ڕایی بکرێت.\n\nپسپۆڕانی ئابووری پێشبینی دەکەن ئەم هەنگاوە کاریگەری ئەرێنی لەسەر جووڵەی بازاڕ و دابەزینی نرخی کاڵا سەرەکییەکان هەبێت لە هەفتەکانی داهاتوودا.',
+          category: 'بەپەلە',
+          visualMode: 'tv_text',
+          isBreaking: true,
+          isPinned: false,
+          locationText: 'هەواڵی بەپەلە - ئابووری',
+          bgPreset: 'crimson',
+          bgColor1: '#6e0d25',
+          bgColor2: '#be123c',
+          imageUrl: '',
+          videoUrl: '',
+          tickerLines: [
+            'ئاسانکاری نوێ بۆ حەواڵەی دەرەکی و بازرگانان دەچێتە بواری جێبەجێکردنەوە',
+            'چاوەڕوان دەکرێت بازاڕی دراو سەقامگیری زیاتر بەخۆیەوە ببینێت'
+          ],
+          createdAtMs: Date.now() - 1000 * 60 * 48
+        },
+        {
+          id: 'demo_news_3',
+          title: 'ئابووری جیهان و بازاڕەکانی زێڕ و نەوت لە سەرەتای هەفتەدا چ ئاڕاستەیەک دەگرن؟',
+          subtitle: 'شیکارییەکی خێرا بۆ گرنگترین داتاکانی هەڵاوسان و نرخی سوودی بانکە ناوەندییە گەورەکان.',
+          body: 'بازاڕەکانی جیهان بە وردی چاودێری کۆبوونەوەی بانکە ناوەندییەکان و ڕاپۆرتی هەڵاوسانی ئەمساڵ دەکەن. لەکاتێکدا زێڕ لە ئاستێکی بەرزی مێژووییدا مامەڵەی پێوە دەکرێت، نرخی نەوت لە نێوان خواست و دابینکردنی جیهانیدا بە هەستیارییەوە دەجووڵێتەوە.\n\nئابووریناسان ئاماژە بەوە دەکەن کە داتاکانی هەفتەی داهاتوو کاریگەری ڕاستەوخۆیان لەسەر پشکەکانی تەکنەلۆژیا و دراوە سەرەکییەکان دەبێت.',
+          category: 'ئابووری',
+          visualMode: 'tv_photo',
+          isBreaking: false,
+          isPinned: false,
+          locationText: 'ڕاپۆرتی تایبەت - ئابووری جیهان',
+          bgPreset: 'aurora',
+          bgColor1: '#3b0764',
+          bgColor2: '#0284c7',
+          imageUrl: './economy.jpg',
+          videoUrl: '',
+          tickerLines: [
+            'بازاڕەکانی زێڕ و نەوت چاوەڕێی داتا ئابوورییەکانی هەفتەی داهاتوون'
+          ],
+          createdAtMs: Date.now() - 1000 * 60 * 140
+        }
+      ];
+
+      let appState = {
+        tv: Object.assign({}, DEFAULT_TV_STATE),
+        posts: [],
+        selectedCategory: 'هەموو',
+        searchQuery: '',
+        isAdmin: IS_PREVIEW_ADMIN,
+        currentUser: IS_PREVIEW_ADMIN ? { uid: 'preview-admin', email: ADMIN_EMAIL } : null,
+        secretClicks: [],
+        activeStudioTab: 'tv',
+        composerMode: 'tv_photo',
+        composerBgPreset: 'royal',
+        tvEditMode: 'photo',
+        tvEditBgPreset: 'royal',
+        tvEditTickers: [],
+        pendingDeleteId: null
+      };
+
+      let db = null;
+      let auth = null;
+
+      // =========================================================================
+      // 3. UTILITIES (XSS-safe escaping, relative Kurdish time, image resize)
+      // =========================================================================
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type) {
+        const host = document.getElementById('toast-host');
+        const el = document.createElement('div');
+        el.className = 'toast-item' + (type ? ' ' + type : '');
+        el.textContent = message;
+        host.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(function () { el.remove(); }, 260);
+        }, 3200);
+      }
+
+      function formatRelativeTimeKu(ms) {
+        const ts = typeof ms === 'number' ? ms : Date.now();
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return 'ئێستا';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return 'پێش ' + diffMin + ' خولەک';
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return 'پێش ' + diffHr + ' کاتژمێر';
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 7) return 'پێش ' + diffDay + ' ڕۆژ';
+        const d = new Date(ts);
+        return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+      }
+
+      function getTimestampMs(val) {
+        if (!val) return Date.now();
+        if (typeof val === 'number') return val;
+        if (typeof val.toMillis === 'function') return val.toMillis();
+        if (val.seconds) return val.seconds * 1000;
+        const parsed = Date.parse(val);
+        return isNaN(parsed) ? Date.now() : parsed;
+      }
+
+      function buildGradientCss(presetId, c1, c2) {
+        const found = BG_PRESETS.find(function (p) { return p.id === presetId; });
+        const start = c1 || (found ? found.c1 : '#151357');
+        const end = c2 || (found ? found.c2 : '#3724a3');
+        return 'linear-gradient(135deg, ' + start + ' 0%, ' + end + ' 100%)';
+      }
+
+      function compressImageFileToDataUrl(file, maxWidth) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onerror = function () { reject(new Error('نەتوانرا وێنەکە بخوێنرێتەوە')); };
+          reader.onload = function (ev) {
+            const img = new Image();
+            img.onerror = function () { reject(new Error('فۆرماتی وێنە گونجاو نییە')); };
+            img.onload = function () {
+              const targetW = Math.min(img.width, maxWidth || 1200);
+              const scale = targetW / img.width;
+              const targetH = Math.round(img.height * scale);
+              const canvas = document.createElement('canvas');
+              canvas.width = targetW;
+              canvas.height = targetH;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+              resolve(canvas.toDataURL('image/jpeg', 0.82));
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderQrSvg(urlText) {
+        const matrix = generateQrMatrix(urlText || 'https://ayoubi.site/news');
+        const n = matrix.length;
+        let rects = '';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (matrix[r][c]) {
+              rects += '<rect x="' + c + '" y="' + r + '" width="1" height="1" fill="#090d1b"/>';
+            }
+          }
+        }
+        return '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="' + n + '" height="' + n + '" fill="#ffffff"/>' + rects + '</svg>';
+      }
+
+      // =========================================================================
+      // 4. PURE HTML5 CANVAS 2D HD BROADCAST PNG DOWNLOADER (1200x675)
+      // =========================================================================
+      function loadImageSafe(src) {
+        return new Promise(function (resolve) {
+          if (!src) return resolve(null);
+          const img = new Image();
+          if (/^https?:\/\//i.test(src) && !src.startsWith(window.location.origin)) {
+            img.crossOrigin = 'anonymous';
+          }
+          const timer = setTimeout(function () { resolve(null); }, 4500);
+          img.onload = function () { clearTimeout(timer); resolve(img); };
+          img.onerror = function () { clearTimeout(timer); resolve(null); };
+          img.src = src;
+        });
+      }
+
+      async function buildBroadcastCardCanvas(item) {
+        if (document.fonts && document.fonts.ready) {
+          try { await document.fonts.ready; } catch (_) {}
+        }
+        const W = 1200;
+        const H = 675;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // 1. Background (Photo or Studio Gradient)
+        const preset = BG_PRESETS.find(function (p) { return p.id === item.bgPreset; }) || BG_PRESETS[0];
+        const c1 = item.bgColor1 || preset.c1;
+        const c2 = item.bgColor2 || preset.c2;
+
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(1, c2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Decorative studio radial light
+        const rad = ctx.createRadialGradient(W * 0.25, H * 0.2, 40, W * 0.25, H * 0.2, W * 0.7);
+        rad.addColorStop(0, 'rgba(255,255,255,0.14)');
+        rad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Draw photo if available
+        if (item.imageUrl && item.visualMode !== 'tv_text' && item.visualMode !== 'text' && item.visualMode !== 'clear') {
+          const img = await loadImageSafe(item.imageUrl);
+          if (img) {
+            const imgRatio = img.width / img.height;
+            const canvasRatio = W / H;
+            let sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (imgRatio > canvasRatio) {
+              sw = img.height * canvasRatio;
+              sx = (img.width - sw) / 2;
+            } else {
+              sh = img.width / canvasRatio;
+              sy = (img.height - sh) / 2;
+            }
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+          }
+        }
+
+        // Broadcast vignette
+        const vig = ctx.createLinearGradient(0, 0, 0, H);
+        vig.addColorStop(0, 'rgba(4, 6, 16, 0.48)');
+        vig.addColorStop(0.28, 'rgba(4, 6, 16, 0.05)');
+        vig.addColorStop(0.62, 'rgba(4, 6, 16, 0.25)');
+        vig.addColorStop(1, 'rgba(4, 6, 16, 0.85)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+
+        // If text-slide mode, draw centered dramatic text in upper frame
+        if (item.visualMode === 'tv_text' || item.visualMode === 'text') {
+          const centerText = item.slideText || item.subtitle || item.title || '';
+          if (centerText) {
+            ctx.save();
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 44px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.shadowColor = 'rgba(0,0,0,0.55)';
+            ctx.shadowBlur = 16;
+            const centerLines = wrapCanvasLines(centerText, 34, 3);
+            const startY = 235 - ((centerLines.length - 1) * 32);
+            centerLines.forEach(function (ln, idx) {
+              ctx.fillText(ln, W / 2, startY + idx * 64);
+            });
+            ctx.restore();
+          }
+        }
+
+        // 2. Top-Right Broadcast Channel Bug
+        const bugW = 248;
+        const bugH = 48;
+        const bugX = W - bugW - 34;
+        const bugY = 28;
+        ctx.fillStyle = 'rgba(6, 9, 24, 0.72)';
+        ctx.fillRect(bugX, bugY, bugW, bugH);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bugX, bugY, bugW, bugH);
+
+        ctx.save();
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        const logoGrad = ctx.createLinearGradient(bugX + 125, bugY, bugX + 235, bugY);
+        logoGrad.addColorStop(0, '#38bdf8');
+        logoGrad.addColorStop(1, '#e879f9');
+        ctx.fillStyle = logoGrad;
+        ctx.fillText(item.channelName || appState.tv.channelName || 'AYOUBI', bugX + 132, bugY + bugH / 2 + 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.fillRect(bugX + 118, bugY + 11, 1.5, 26);
+
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 20px K24Kurdish, Vazirmatn, sans-serif';
+        ctx.fillText(item.channelSub || appState.tv.channelSub || 'هەواڵەکان', bugX + 106, bugY + bugH / 2 + 1);
+        ctx.restore();
+
+        // 3. Lower-Third Stack Geometry
+        const tickerLines = Array.isArray(item.tickerLines) ? item.tickerLines.filter(Boolean) : [];
+        const tickerH = tickerLines.length ? 48 : 42;
+        const headlineH = 114;
+        const locH = item.locationText ? 40 : 0;
+
+        const tickerY = H - tickerH;
+        const headlineY = tickerY - headlineH;
+        const locY = headlineY - locH;
+
+        // Metallic Silver Location Bar
+        if (locH > 0) {
+          const locGrad = ctx.createLinearGradient(0, locY, 0, locY + locH);
+          locGrad.addColorStop(0, '#f8fafc');
+          locGrad.addColorStop(1, '#dce3ee');
+          ctx.fillStyle = locGrad;
+          ctx.fillRect(0, locY, W, locH);
+
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(W - 44, locY + 14, 12, 12);
+
+          ctx.save();
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 21px K24Kurdish, Vazirmatn, sans-serif';
+          ctx.fillText(item.locationText, W - 58, locY + locH / 2 + 1);
+          ctx.restore();
+        }
+
+        // Main Headline Bar (Royal Indigo or Breaking Crimson)
+        const hlGrad = ctx.createLinearGradient(0, headlineY, W, headlineY);
+        if (item.isBreaking) {
+          hlGrad.addColorStop(0, '#7f102d');
+          hlGrad.addColorStop(0.55, '#be123c');
+          hlGrad.addColorStop(1, '#6c0d24');
+        } else {
+          hlGrad.addColorStop(0, '#161458');
+          hlGrad.addColorStop(0.55, '#28208a');
+          hlGrad.addColorStop(1, '#14114c');
+        }
+        ctx.fillStyle = hlGrad;
+        ctx.fillRect(0, headlineY, W, headlineH);
+
+        // Top violet/rose highlight hairline
+        ctx.fillStyle = item.isBreaking ? '#fb7185' : '#b94cff';
+        ctx.fillRect(0, headlineY, W, 3);
+
+        // QR Code on left side of Headline Bar
+        const qrSize = 84;
+        const qrX = 28;
+        const qrY = headlineY + (headlineH - qrSize) / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(qrX, qrY, qrSize, qrSize);
+        const qrMat = generateQrMatrix(item.qrUrl || 'https://ayoubi.site/news');
+        const cell = (qrSize - 10) / qrMat.length;
+        ctx.fillStyle = '#090d1b';
+        for (let r = 0; r < qrMat.length; r++) {
+          for (let c = 0; c < qrMat.length; c++) {
+            if (qrMat[r][c]) {
+              ctx.fillRect(qrX + 5 + c * cell, qrY + 5 + r * cell, Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+
+        // Breaking Badge + Headline Text (RTL)
+        let textRightX = W - 34;
+        if (item.isBreaking) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(W - 134, headlineY + 34, 100, 44);
+          ctx.save();
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#9f1239';
+          ctx.font = '800 22px K24Kurdish, Vazirmatn, sans-serif';
+          ctx.fillText('بەپەلە', W - 84, headlineY + 57);
+          ctx.restore();
+          textRightX = W - 152;
+        }
+
+        const hlLines = wrapCanvasLines(item.title || item.breakingHeadline || '', item.isBreaking ? 44 : 50, 2);
+        ctx.save();
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = hlLines.length > 1 ? '700 32px K24Kurdish, Vazirmatn, sans-serif' : '700 38px K24Kurdish, Vazirmatn, sans-serif';
+        if (hlLines.length === 1) {
+          ctx.fillText(hlLines[0], textRightX, headlineY + headlineH / 2 + 2);
+        } else if (hlLines.length >= 2) {
+          ctx.fillText(hlLines[0], textRightX, headlineY + 36);
+          ctx.fillText(hlLines[1], textRightX, headlineY + 80);
+        }
+        ctx.restore();
+
+        // 4. Bottom Ticker / Channel Strip
+        ctx.fillStyle = '#110e42';
+        ctx.fillRect(0, tickerY, W, tickerH);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(0, tickerY, W, 1);
+
+        // Left Time Box
+        ctx.fillStyle = '#09072b';
+        ctx.fillRect(0, tickerY, 178, tickerH);
+        ctx.fillStyle = '#b94cff';
+        ctx.fillRect(178, tickerY, 4, tickerH);
+
+        const now = new Date();
+        const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        ctx.save();
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 20px "JetBrains Mono", monospace';
+        ctx.fillText(timeStr + ' ERB', 89, tickerY + tickerH / 2 + 1);
+
+        // Ticker Text or Domain
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 19px Vazirmatn, sans-serif';
+        const bottomMsg = tickerLines.length ? tickerLines.join('   ◆   ') : 'ayoubi.site/news — کەناڵی هەواڵەکانی ئەیوبی · پەخشی ڕاستەوخۆ';
+        const clipped = bottomMsg.length > 88 ? bottomMsg.slice(0, 85) + '...' : bottomMsg;
+        ctx.fillText(clipped, W - 26, tickerY + tickerH / 2 + 1);
+        ctx.restore();
+
+        return canvas;
+      }
+
+      async function downloadBroadcastPng(item, filenamePrefix) {
+        try {
+          showToast('ئامادەکردنی وێنەی HD...', '');
+          const canvas = await buildBroadcastCardCanvas(item);
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = (filenamePrefix || 'ayoubi-news') + '-' + Date.now() + '.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('وێنەکە بە کوالێتی HD دابەزێنرا!', 'success');
+        } catch (err) {
+          showToast('کێشە لە دروستکردنی وێنە: ' + (err && err.message ? err.message : ''), 'error');
+        }
+      }
+
+      // =========================================================================
+      // 5. LIVE TV BROADCAST RENDERER + CLOCK
+      // =========================================================================
+      function updateLiveClock() {
+        const now = new Date();
+        const isGmt = appState.tv.clockMode === 'gmt';
+        let hh, mm, ss;
+        if (isGmt) {
+          hh = now.getUTCHours();
+          mm = now.getUTCMinutes();
+          ss = now.getUTCSeconds();
+        } else {
+          // Local device / Erbil time
+          hh = now.getHours();
+          mm = now.getMinutes();
+          ss = now.getSeconds();
+        }
+        const timeEl = document.getElementById('tv-clock-time');
+        const tzEl = document.getElementById('tv-clock-tz');
+        if (timeEl) {
+          timeEl.textContent =
+            String(hh).padStart(2, '0') + ':' +
+            String(mm).padStart(2, '0') + ':' +
+            String(ss).padStart(2, '0');
+        }
+        if (tzEl) {
+          tzEl.textContent = isGmt ? 'GMT' : 'ERB';
+        }
+      }
+
+      let lastRenderedTvMediaKey = '';
+
+      function renderTvStage() {
+        const tv = appState.tv;
+        document.getElementById('tv-bug-logo').textContent = tv.channelName || 'AYOUBI';
+        document.getElementById('tv-bug-sub').textContent = tv.channelSub || 'هەواڵەکان';
+        document.getElementById('tv-qr-label').textContent = tv.qrLabel || 'AYOUBI.NEWS';
+        document.getElementById('tv-qr-svg-host').innerHTML = renderQrSvg(tv.qrUrl || 'https://ayoubi.site/news');
+
+        // Visual Stage (only rebuild iframe/video when visual mode/source actually changes so playback never restarts)
+        const mediaKey = [tv.visualMode, tv.videoUrl, tv.imageUrl, tv.bgPreset, tv.bgColor1, tv.bgColor2, tv.slideText].join('|');
+        const visualHost = document.getElementById('tv-visual-layer');
+        const vignetteEl = document.getElementById('tv-vignette');
+
+        if (mediaKey !== lastRenderedTvMediaKey) {
+          lastRenderedTvMediaKey = mediaKey;
+          if (tv.visualMode === 'clear') {
+            vignetteEl.style.display = 'none';
+            visualHost.innerHTML =
+              '<div class="tv-clear-slate">' +
+                '<div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;letter-spacing:0.12em;color:rgba(255,255,255,0.28);">' + esc(tv.channelName || 'AYOUBI') + '</div>' +
+                '<div style="font-size:0.95rem;">شاشەی پەخش پاککرایەوە — ئامادەیە بۆ پەخشی نوێ</div>' +
+              '</div>';
+          } else if (tv.visualMode === 'video' && tv.videoUrl) {
+            const parsed = parseVideoEmbedUrl(tv.videoUrl);
+            if (parsed.type === 'video') {
+              vignetteEl.style.display = 'none';
+              visualHost.innerHTML = '<video class="tv-visual-video" src="' + esc(parsed.src) + '" controls autoplay muted playsinline></video>';
+            } else if (parsed.type === 'iframe') {
+              vignetteEl.style.display = 'none';
+              visualHost.innerHTML =
+                '<iframe class="tv-visual-iframe" src="' + esc(parsed.src) + '" ' +
+                'allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>';
+            } else {
+              vignetteEl.style.display = 'block';
+              visualHost.innerHTML = '<div class="tv-clear-slate"><div>لینکی ڤیدیۆ گونجاو نییە</div></div>';
+            }
+          } else if (tv.visualMode === 'text') {
+            vignetteEl.style.display = 'block';
+            const bgCss = buildGradientCss(tv.bgPreset, tv.bgColor1, tv.bgColor2);
+            visualHost.innerHTML =
+              '<div class="tv-slide-layer" style="background:' + esc(bgCss) + ';">' +
+                '<p class="tv-slide-text">' + esc(tv.slideText || tv.breakingHeadline || '') + '</p>' +
+              '</div>';
+          } else {
+            vignetteEl.style.display = 'block';
+            const imgSrc = tv.imageUrl || './og-cover.jpg';
+            visualHost.innerHTML = '<img class="tv-visual-photo" src="' + esc(imgSrc) + '" alt="پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی" />';
+          }
+        }
+
+        // Location Bar
+        const locBar = document.getElementById('tv-location-bar');
+        const locText = (tv.locationText || '').trim();
+        if (tv.visualMode === 'clear' || !locText) {
+          locBar.classList.add('hidden');
+        } else {
+          locBar.classList.remove('hidden');
+          document.getElementById('tv-location-text').textContent = locText;
+        }
+
+        // Breaking / Main Headline Bar
+        const hlBar = document.getElementById('tv-headline-bar');
+        const hlText = (tv.breakingHeadline || '').trim();
+        if (tv.visualMode === 'clear' || !hlText) {
+          hlBar.classList.add('hidden');
+        } else {
+          hlBar.classList.remove('hidden');
+          hlBar.classList.toggle('breaking-mode', Boolean(tv.isBreaking));
+          document.getElementById('tv-headline-text').textContent = hlText;
+        }
+
+        // Bottom Scrolling Ticker
+        const items = Array.isArray(tv.tickerItems) && tv.tickerItems.length
+          ? tv.tickerItems
+          : ['بەخێربێن بۆ کەناڵی هەواڵەکانی ئەیوبی — پەخشی ڕاستەوخۆ و هەواڵی بەپەلە'];
+        const badgeLabel = esc(tv.channelName || 'AYOUBI');
+        const groupHtml = '<div class="tv-ticker-group">' + items.map(function (t) {
+          return '<span class="tv-ticker-item"><span class="tv-ticker-badge">' + badgeLabel + '</span><span>' + esc(t) + '</span></span>';
+        }).join('') + '</div>';
+        const track = document.getElementById('tv-marquee-track');
+        track.innerHTML = groupHtml + groupHtml;
+        // Scale marquee speed smoothly by total character length
+        const totalChars = items.join(' ').length;
+        const durationSec = Math.max(22, Math.min(75, Math.round(totalChars * 0.24)));
+        track.style.animationDuration = durationSec + 's';
+
+        updateLiveClock();
+      }
+
+      // =========================================================================
+      // 6. TV-STYLE CARD TEMPLATE, PINNED STRIP & FEED RENDERER
+      // =========================================================================
+      function renderCardTvFrameHtml(post, isPreview) {
+        const bgCss = buildGradientCss(post.bgPreset, post.bgColor1, post.bgColor2);
+        const mode = post.visualMode || 'tv_photo';
+        let visualHtml = '';
+
+        if (mode === 'tv_text') {
+          visualHtml =
+            '<div class="card-tv-gradient-canvas" style="background:' + esc(bgCss) + ';">' +
+              '<div class="card-tv-center-text">' + esc(post.subtitle || post.title || 'سەردێڕی هەواڵ') + '</div>' +
+            '</div>';
+        } else if (mode === 'tv_video') {
+          const thumb = post.imageUrl ? '<img class="card-tv-bg-img" src="' + esc(post.imageUrl) + '" alt="' + esc(post.title) + '" loading="lazy" />'
+            : '<div class="card-tv-gradient-canvas" style="background:' + esc(bgCss) + ';"></div>';
+          visualHtml = thumb +
+            '<div class="card-tv-vignette"></div>' +
+            '<div class="card-video-play" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>';
+        } else {
+          const imgSrc = post.imageUrl || './og-cover.jpg';
+          visualHtml =
+            '<img class="card-tv-bg-img" src="' + esc(imgSrc) + '" alt="' + esc(post.title) + '" loading="lazy" />' +
+            '<div class="card-tv-vignette"></div>';
+        }
+
+        const locHtml = post.locationText
+          ? '<div class="card-loc-strip"><span>' + esc(post.locationText) + '</span><span>' + esc(post.category || 'هەواڵ') + '</span></div>'
+          : '';
+
+        const breakingBadge = post.isBreaking ? '<span class="card-breaking-tag">بەپەلە</span>' : '';
+
+        const lines = Array.isArray(post.tickerLines) ? post.tickerLines.filter(Boolean) : [];
+        const bottomLinesHtml = lines.length
+          ? '<div class="card-bottom-lines">' + lines.slice(0, 3).map(function (ln) {
+              return '<div class="card-bottom-line-item"><span class="card-bottom-line-dot"></span><span>' + esc(ln) + '</span></div>';
+            }).join('') + '</div>'
+          : '';
+
+        return (
+          '<div class="card-tv-stage" ' + (isPreview ? '' : 'data-open-post="' + esc(post.id) + '"') + '>' +
+            visualHtml +
+            '<div class="card-tv-bug">' +
+              '<span style="color:#fff;direction:rtl;">' + esc(appState.tv.channelSub || 'هەواڵەکان') + '</span>' +
+              '<span style="color:rgba(255,255,255,0.4);">|</span>' +
+              '<span class="card-tv-bug-logo">' + esc(appState.tv.channelName || 'AYOUBI') + '</span>' +
+            '</div>' +
+            '<div class="card-lower-third">' +
+              locHtml +
+              '<div class="card-headline-strip ' + (post.isBreaking ? 'breaking' : '') + '">' +
+                breakingBadge +
+                '<span class="card-headline-clamp">' + esc(post.title || 'سەردێڕی هەواڵ لێرە دەردەکەوێت') + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          bottomLinesHtml
+        );
+      }
+
+      function renderCategories() {
+        const html = CATEGORIES.map(function (cat) {
+          const active = appState.selectedCategory === cat ? ' active' : '';
+          return '<button type="button" class="nav-cat-btn' + active + '" data-cat="' + esc(cat) + '">' + esc(cat) + '</button>';
+        }).join('');
+        document.getElementById('desktop-cat-nav').innerHTML = html;
+        document.getElementById('mobile-cat-nav').innerHTML = html;
+      }
+
+      function renderPinnedStrip() {
+        const strip = document.getElementById('pinned-strip');
+        const pinned = appState.posts.find(function (p) { return p.isPinned; }) || appState.posts[0];
+        if (!pinned) {
+          strip.classList.add('hidden');
+          return;
+        }
+        strip.classList.remove('hidden');
+        document.getElementById('pinned-meta').textContent =
+          (pinned.isPinned ? 'پینکراو' : 'نوێترین') + ' · ' + (pinned.category || 'هەواڵ') + ' · ' + formatRelativeTimeKu(pinned.createdAtMs);
+        const titleEl = document.getElementById('pinned-title');
+        titleEl.textContent = pinned.title;
+        titleEl.onclick = function () { openArticleReader(pinned.id); };
+        document.getElementById('pinned-sub').textContent = pinned.subtitle || pinned.body || '';
+        document.getElementById('pinned-read-btn').onclick = function () { openArticleReader(pinned.id); };
+        document.getElementById('pinned-png-btn').onclick = function () { downloadBroadcastPng(pinned, 'ayoubi-news'); };
+        document.getElementById('pinned-share-btn').onclick = function () { openShareModal(pinned); };
+      }
+
+      function renderNewsFeed() {
+        renderPinnedStrip();
+        const grid = document.getElementById('news-grid');
+        const q = appState.searchQuery.trim().toLowerCase();
+        const cat = appState.selectedCategory;
+
+        const filtered = appState.posts.filter(function (p) {
+          const catMatch = cat === 'هەموو' || (cat === 'بەپەلە' ? (p.isBreaking || p.category === 'بەپەلە') : p.category === cat);
+          if (!catMatch) return false;
+          if (!q) return true;
+          const blob = [p.title, p.subtitle, p.body, p.locationText, p.category].join(' ').toLowerCase();
+          return blob.includes(q);
+        });
+
+        document.getElementById('feed-heading').textContent =
+          cat === 'هەموو' ? 'دوایین هەواڵەکان' : 'هەواڵەکانی ' + cat;
+
+        if (!filtered.length) {
+          grid.innerHTML = '<div class="empty-state">هیچ هەواڵێک لەم بەشەدا نەدۆزرایەوە.</div>';
+          return;
+        }
+
+        grid.innerHTML = filtered.map(function (post) {
+          const metaParts = [post.category || 'هەواڵ', formatRelativeTimeKu(post.createdAtMs)];
+          if (post.isPinned) metaParts.unshift('پینکراو');
+          return (
+            '<article class="news-card">' +
+              renderCardTvFrameHtml(post, false) +
+              '<div class="card-body">' +
+                '<div class="card-meta">' + esc(metaParts.join(' · ')) + '</div>' +
+                (post.subtitle ? '<p class="card-excerpt">' + esc(post.subtitle) + '</p>' : '') +
+                '<div class="card-actions">' +
+                  '<button type="button" class="btn-primary" style="padding:7px 13px;font-size:0.8rem;" data-open-post="' + esc(post.id) + '">خوێندنەوە</button>' +
+                  '<div style="display:flex;gap:6px;">' +
+                    '<button type="button" class="btn-ghost" data-png-post="' + esc(post.id) + '" title="داگرتنی پۆست بە وێنەی HD">داگرتن بە وێنە</button>' +
+                    '<button type="button" class="btn-ghost" data-share-post="' + esc(post.id) + '">شەیر</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      // =========================================================================
+      // 7. ULTRA-FAST DIRECT ARTICLE READER (?post=<id>) & RICH SHARE DRAWER
+      // =========================================================================
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+        if (id === 'reader-modal' && window.history && window.history.replaceState) {
+          const u = new URL(window.location.href);
+          if (u.searchParams.has('post')) {
+            u.searchParams.delete('post');
+            window.history.replaceState({}, '', u.toString());
+          }
+          document.title = 'کەناڵی هەواڵەکانی ئەیوبی | Ayoubi News — پەخشی ڕاستەوخۆ و هەواڵی بەپەلە';
+        }
+      }
+
+      function renderArticleReaderContent(post) {
+        document.getElementById('reader-modal-cat').textContent = (post.isBreaking ? 'بەپەلە · ' : '') + (post.category || 'هەواڵ');
+        document.title = post.title + ' | Ayoubi News';
+
+        let mediaBlock = '';
+        if (post.visualMode === 'tv_video' && post.videoUrl) {
+          const parsed = parseVideoEmbedUrl(post.videoUrl);
+          if (parsed.type === 'video') {
+            mediaBlock = '<div style="aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;"><video class="tv-visual-video" src="' + esc(parsed.src) + '" controls playsinline></video></div>';
+          } else if (parsed.type === 'iframe') {
+            mediaBlock = '<div style="aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;"><iframe class="tv-visual-iframe" src="' + esc(parsed.src) + '" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe></div>';
+          } else {
+            mediaBlock = '<div style="border-radius:12px;overflow:hidden;">' + renderCardTvFrameHtml(post, true) + '</div>';
+          }
+        } else {
+          mediaBlock = '<div style="border-radius:12px;overflow:hidden;">' + renderCardTvFrameHtml(post, true) + '</div>';
+        }
+
+        const payload = buildSharePayload(post, window.location.origin + window.location.pathname);
+
+        const bodyEl = document.getElementById('reader-modal-body');
+        bodyEl.innerHTML =
+          mediaBlock +
+          '<div class="reader-meta">' + esc((post.locationText ? post.locationText + ' · ' : '') + formatRelativeTimeKu(post.createdAtMs)) + '</div>' +
+          '<h1 class="reader-headline" id="reader-headline">' + esc(post.title) + '</h1>' +
+          (post.subtitle ? '<p class="reader-subtitle">' + esc(post.subtitle) + '</p>' : '') +
+          (post.body ? '<div class="reader-article-body">' + esc(post.body) + '</div>' : '') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-subtle);">' +
+            '<button type="button" class="btn-primary" id="reader-download-png-btn">داگرتنی هەواڵ بە وێنەی HD</button>' +
+            '<a class="share-btn share-wa" href="' + esc(payload.whatsappUrl) + '" target="_blank" rel="noopener noreferrer">شەیر لە واتساپ</a>' +
+            '<a class="share-btn share-fb" href="' + esc(payload.facebookUrl) + '" target="_blank" rel="noopener noreferrer">فەیسبووک / مەسنجەر</a>' +
+            '<button type="button" class="btn-ghost" id="reader-copy-link-btn">کۆپیکردنی سەردێڕ و لینک</button>' +
+          '</div>';
+
+        document.getElementById('reader-download-png-btn').onclick = function () {
+          downloadBroadcastPng(post, 'ayoubi-news');
+        };
+        document.getElementById('reader-copy-link-btn').onclick = function () {
+          copyTextWithFeedback(payload.text);
+        };
+      }
+
+      async function openArticleReader(postId) {
+        let post = appState.posts.find(function (p) { return p.id === postId; });
+        openModal('reader-modal');
+
+        if (window.history && window.history.replaceState) {
+          const u = new URL(window.location.href);
+          u.searchParams.set('post', postId);
+          window.history.replaceState({}, '', u.toString());
+        }
+
+        if (post) {
+          renderArticleReaderContent(post);
+          return;
+        }
+
+        // Fast direct single-document fetch when opened via shared link before feed finishes
+        document.getElementById('reader-modal-body').innerHTML = '<div style="padding:36px;text-align:center;color:var(--text-secondary);">دەکرێتەوە...</div>';
+        if (db && !IS_AUTOSTART_PREVIEW) {
+          try {
+            const snap = await db.collection('news_posts').doc(postId).get();
+            if (snap.exists) {
+              const d = snap.data();
+              post = Object.assign({ id: snap.id, createdAtMs: getTimestampMs(d.createdAt) }, d);
+              renderArticleReaderContent(post);
+              return;
+            }
+          } catch (_) {}
+        }
+        document.getElementById('reader-modal-body').innerHTML = '<div style="padding:32px;text-align:center;color:#fca5a5;">ئەم هەواڵە نەدۆزرایەوە یان سڕدراوەتەوە.</div>';
+      }
+
+      function copyTextWithFeedback(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast('سەردێڕ و لینک کۆپی کرا!', 'success');
+          }).catch(function () {
+            showToast('کۆپیکردن سەرکەوتوو نەبوو', 'error');
+          });
+        } else {
+          showToast('لینک ئامادەیە بۆ کۆپیکردن', '');
+        }
+      }
+
+      function openShareModal(postOrNull) {
+        const target = postOrNull || {
+          id: '',
+          title: appState.tv.breakingHeadline || 'پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی',
+          subtitle: appState.tv.locationText || '',
+          isBreaking: appState.tv.isBreaking
+        };
+        const payload = buildSharePayload(target, window.location.origin + window.location.pathname);
+        const body = document.getElementById('share-modal-body');
+
+        body.innerHTML =
+          '<div class="share-preview-box">' + esc(payload.text) + '</div>' +
+          '<div class="share-grid">' +
+            '<a class="share-btn share-wa" href="' + esc(payload.whatsappUrl) + '" target="_blank" rel="noopener noreferrer">واتساپ (WhatsApp)</a>' +
+            '<a class="share-btn share-fb" href="' + esc(payload.facebookUrl) + '" target="_blank" rel="noopener noreferrer">فەیسبووک / مەسنجەر</a>' +
+            '<a class="share-btn share-tg" href="' + esc(payload.telegramUrl) + '" target="_blank" rel="noopener noreferrer">تێلێگرام (Telegram)</a>' +
+            '<button type="button" class="share-btn share-copy" id="share-modal-copy-btn">کۆپیکردنی تەواو</button>' +
+          '</div>' +
+          '<button type="button" class="btn-primary" id="share-modal-native-btn" style="width:100%;">شەیرکردن بە وێنە و تێکست لە مۆبایل</button>';
+
+        document.getElementById('share-modal-copy-btn').onclick = function () {
+          copyTextWithFeedback(payload.text);
+        };
+        document.getElementById('share-modal-native-btn').onclick = async function () {
+          if (navigator.share) {
+            try {
+              const canvas = await buildBroadcastCardCanvas(postOrNull || appState.tv);
+              const blob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
+              if (blob && navigator.canShare) {
+                const file = new File([blob], 'ayoubi-news.png', { type: 'image/png' });
+                if (navigator.canShare({ files: [file] })) {
+                  await navigator.share({ title: payload.title, text: payload.text, url: payload.url, files: [file] });
+                  return;
+                }
+              }
+              await navigator.share({ title: payload.title, text: payload.text, url: payload.url });
+            } catch (_) {}
+          } else {
+            copyTextWithFeedback(payload.text);
+          }
+        };
+
+        openModal('share-modal');
+      }
+
+      // =========================================================================
+      // 8. ADMIN STUDIO (LIVE TV, POST COMPOSER + WYSIWYG, MANAGE POSTS)
+      // =========================================================================
+      function syncAdminVisibility() {
+        const btn = document.getElementById('open-admin-studio-btn');
+        btn.classList.toggle('visible', Boolean(appState.isAdmin));
+      }
+
+      function renderSwatches(containerId, activeId, onPick) {
+        const host = document.getElementById(containerId);
+        host.innerHTML = BG_PRESETS.map(function (p) {
+          const active = p.id === activeId ? ' active' : '';
+          return '<button type="button" class="swatch-btn' + active + '" data-preset="' + p.id + '" title="' + esc(p.label) + '" style="background:linear-gradient(135deg,' + p.c1 + ',' + p.c2 + ');"></button>';
+        }).join('');
+        host.querySelectorAll('.swatch-btn').forEach(function (btn) {
+          btn.onclick = function () {
+            onPick(btn.getAttribute('data-preset'));
+          };
+        });
+      }
+
+      function updateTvFormVisibility() {
+        const m = appState.tvEditMode;
+        document.querySelectorAll('#tv-mode-pills .mode-pill').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-tv-mode') === m);
+        });
+        document.getElementById('tv-field-video').style.display = m === 'video' ? 'flex' : 'none';
+        document.getElementById('tv-field-photo-url').style.display = m === 'photo' ? 'flex' : 'none';
+        document.getElementById('tv-field-photo-file').style.display = m === 'photo' ? 'flex' : 'none';
+        document.getElementById('tv-field-slide').style.display = m === 'text' ? 'flex' : 'none';
+        document.getElementById('tv-field-bg').style.display = m === 'text' ? 'flex' : 'none';
+      }
+
+      function renderTickerAdminList() {
+        const host = document.getElementById('tv-ticker-admin-list');
+        if (!appState.tvEditTickers.length) {
+          host.innerHTML = '<div style="font-size:0.84rem;color:var(--text-muted);padding:8px;">هیچ هەواڵێک لە شریتی تیکەردا نییە.</div>';
+          return;
+        }
+        host.innerHTML = appState.tvEditTickers.map(function (item, idx) {
+          return (
+            '<div class="ticker-admin-row">' +
+              '<span style="flex:1;">' + esc(item) + '</span>' +
+              '<button type="button" class="btn-danger" data-del-ticker="' + idx + '" style="padding:4px 9px;font-size:0.75rem;">سڕینەوە</button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function populateTvStudioForm() {
+        const tv = appState.tv;
+        appState.tvEditMode = tv.visualMode || 'photo';
+        appState.tvEditBgPreset = tv.bgPreset || 'royal';
+        appState.tvEditTickers = Array.isArray(tv.tickerItems) ? tv.tickerItems.slice() : [];
+
+        document.getElementById('tv-inp-channel').value = tv.channelName || 'AYOUBI';
+        document.getElementById('tv-inp-sub').value = tv.channelSub || 'هەواڵەکان';
+        document.getElementById('tv-inp-video').value = tv.videoUrl || '';
+        document.getElementById('tv-inp-photo').value = tv.imageUrl || '';
+        document.getElementById('tv-inp-slide-text').value = tv.slideText || '';
+        document.getElementById('tv-inp-location').value = tv.locationText || '';
+        document.getElementById('tv-inp-clock').value = tv.clockMode || 'local';
+        document.getElementById('tv-inp-headline').value = tv.breakingHeadline || '';
+        document.getElementById('tv-inp-breaking').checked = Boolean(tv.isBreaking);
+        document.getElementById('tv-inp-qr-label').value = tv.qrLabel || 'AYOUBI.NEWS';
+
+        updateTvFormVisibility();
+        renderSwatches('tv-bg-swatches', appState.tvEditBgPreset, function (presetId) {
+          appState.tvEditBgPreset = presetId;
+          renderSwatches('tv-bg-swatches', presetId, arguments.callee);
+        });
+        renderTickerAdminList();
+      }
+
+      async function persistTvState(nextTv, successMessage) {
+        appState.tv = Object.assign({}, DEFAULT_TV_STATE, nextTv);
+        try { localStorage.setItem(CACHE_TV_KEY, JSON.stringify(appState.tv)); } catch (_) {}
+        renderTvStage();
+        if (db && !IS_AUTOSTART_PREVIEW && appState.isAdmin) {
+          try {
+            await db.collection('news_tv').doc('live').set(
+              Object.assign({}, appState.tv, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }),
+              { merge: true }
+            );
+          } catch (err) {
+            showToast('کێشەی پاشەکەوت لە فایەربەیس: ' + (err.message || err), 'error');
+            return;
+          }
+        }
+        showToast(successMessage || 'شاشەی تیڤی نوێکرایەوە!', 'success');
+      }
+
+      function readComposerDraft() {
+        const rawLines = document.getElementById('post-inp-lines').value || '';
+        const tickerLines = rawLines.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+        return {
+          id: document.getElementById('post-edit-id').value || '',
+          title: document.getElementById('post-inp-title').value.trim(),
+          subtitle: document.getElementById('post-inp-subtitle').value.trim(),
+          body: document.getElementById('post-inp-body').value.trim(),
+          category: document.getElementById('post-inp-category').value,
+          visualMode: appState.composerMode,
+          isBreaking: document.getElementById('post-inp-breaking').checked,
+          isPinned: document.getElementById('post-inp-pinned').checked,
+          locationText: document.getElementById('post-inp-location').value.trim(),
+          bgPreset: appState.composerBgPreset,
+          bgColor1: document.getElementById('post-inp-c1').value,
+          bgColor2: document.getElementById('post-inp-c2').value,
+          imageUrl: document.getElementById('post-inp-image-url').value.trim(),
+          videoUrl: document.getElementById('post-inp-video-url').value.trim(),
+          tickerLines: tickerLines
+        };
+      }
+
+      function updateComposerLivePreview() {
+        const draft = readComposerDraft();
+        document.getElementById('composer-live-preview').innerHTML =
+          '<div class="news-card">' + renderCardTvFrameHtml(draft, true) + '</div>';
+      }
+
+      function updateComposerModeUI() {
+        const m = appState.composerMode;
+        document.querySelectorAll('#post-mode-pills .mode-pill').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-post-mode') === m);
+        });
+        document.getElementById('post-photo-fields').style.display = m === 'tv_text' ? 'none' : 'grid';
+        document.getElementById('post-video-field').style.display = m === 'tv_video' ? 'flex' : 'none';
+        updateComposerLivePreview();
+      }
+
+      function resetComposerForm() {
+        document.getElementById('post-edit-id').value = '';
+        document.getElementById('post-composer-form').reset();
+        appState.composerMode = 'tv_photo';
+        appState.composerBgPreset = 'royal';
+        document.getElementById('post-inp-c1').value = '#151357';
+        document.getElementById('post-inp-c2').value = '#3724a3';
+        document.getElementById('post-submit-btn').textContent = 'بڵاوکردنەوەی هەواڵ';
+        renderPostBgSwatches();
+        updateComposerModeUI();
+      }
+
+      function renderPostBgSwatches() {
+        renderSwatches('post-bg-swatches', appState.composerBgPreset, function (presetId) {
+          appState.composerBgPreset = presetId;
+          const found = BG_PRESETS.find(function (p) { return p.id === presetId; });
+          if (found) {
+            document.getElementById('post-inp-c1').value = found.c1;
+            document.getElementById('post-inp-c2').value = found.c2;
+          }
+          renderPostBgSwatches();
+          updateComposerLivePreview();
+        });
+      }
+
+      function loadPostIntoComposer(post) {
+        document.getElementById('post-edit-id').value = post.id;
+        appState.composerMode = post.visualMode || 'tv_photo';
+        appState.composerBgPreset = post.bgPreset || 'royal';
+        document.getElementById('post-inp-category').value = post.category || 'کوردستان';
+        document.getElementById('post-inp-location').value = post.locationText || '';
+        document.getElementById('post-inp-title').value = post.title || '';
+        document.getElementById('post-inp-subtitle').value = post.subtitle || '';
+        document.getElementById('post-inp-image-url').value = post.imageUrl || '';
+        document.getElementById('post-inp-video-url').value = post.videoUrl || '';
+        document.getElementById('post-inp-c1').value = post.bgColor1 || '#151357';
+        document.getElementById('post-inp-c2').value = post.bgColor2 || '#3724a3';
+        document.getElementById('post-inp-lines').value = (post.tickerLines || []).join('\n');
+        document.getElementById('post-inp-body').value = post.body || '';
+        document.getElementById('post-inp-breaking').checked = Boolean(post.isBreaking);
+        document.getElementById('post-inp-pinned').checked = Boolean(post.isPinned);
+        document.getElementById('post-submit-btn').textContent = 'نوێکردنەوەی هەواڵ';
+        renderPostBgSwatches();
+        updateComposerModeUI();
+        switchStudioTab('composer');
+      }
+
+      function renderManagePostsList() {
+        const host = document.getElementById('manage-posts-list');
+        if (!appState.posts.length) {
+          host.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:24px;">هێشتا هیچ پۆستێک بڵاونەکراوەتەوە.</div>';
+          return;
+        }
+        host.innerHTML = appState.posts.map(function (p) {
+          const isConfirming = appState.pendingDeleteId === p.id;
+          return (
+            '<div class="manage-post-row">' +
+              '<div style="flex:1;min-width:210px;">' +
+                '<div style="font-size:0.78rem;color:var(--text-muted);">' + esc((p.isPinned ? 'پینکراو · ' : '') + p.category + ' · ' + formatRelativeTimeKu(p.createdAtMs)) + '</div>' +
+                '<div style="font-weight:700;color:#fff;margin-top:2px;">' + esc(p.title) + '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn-ghost" data-push-tv="' + esc(p.id) + '">ناردن بۆ تیڤی</button>' +
+                '<button type="button" class="btn-ghost" data-pin-post="' + esc(p.id) + '">' + (p.isPinned ? 'لابردنی پین' : 'پینکردن') + '</button>' +
+                '<button type="button" class="btn-ghost" data-edit-post="' + esc(p.id) + '">دەستکاری</button>' +
+                (isConfirming
+                  ? '<button type="button" class="btn-danger" data-confirm-del="' + esc(p.id) + '">دڵنیایت؟ بیسڕەوە</button>'
+                  : '<button type="button" class="btn-danger" data-ask-del="' + esc(p.id) + '">سڕینەوە</button>') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function switchStudioTab(tab) {
+        appState.activeStudioTab = tab;
+        document.querySelectorAll('.studio-tab').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-studio-tab') === tab);
+        });
+        document.getElementById('studio-pane-tv').style.display = tab === 'tv' ? 'flex' : 'none';
+        document.getElementById('studio-pane-composer').style.display = tab === 'composer' ? 'block' : 'none';
+        document.getElementById('studio-pane-manage').style.display = tab === 'manage' ? 'flex' : 'none';
+        if (tab === 'tv') populateTvStudioForm();
+        if (tab === 'composer') updateComposerLivePreview();
+        if (tab === 'manage') renderManagePostsList();
+      }
+
+      function openAdminStudio() {
+        if (!appState.isAdmin) return;
+        populateTvStudioForm();
+        renderPostBgSwatches();
+        updateComposerModeUI();
+        renderManagePostsList();
+        openModal('admin-studio-modal');
+      }
+
+      // =========================================================================
+      // 9. FIREBASE INITIALIZATION & REAL-TIME LISTENERS
+      // =========================================================================
+      function loadCachedDataForInstantPaint() {
+        try {
+          const cachedTv = localStorage.getItem(CACHE_TV_KEY);
+          if (cachedTv) {
+            appState.tv = Object.assign({}, DEFAULT_TV_STATE, JSON.parse(cachedTv));
+          }
+        } catch (_) {}
+        try {
+          const cachedPosts = localStorage.getItem(CACHE_POSTS_KEY);
+          if (cachedPosts) {
+            const parsed = JSON.parse(cachedPosts);
+            if (Array.isArray(parsed) && parsed.length) appState.posts = parsed;
+          }
+        } catch (_) {}
+      }
+
+      function initFirebaseAndData() {
+        if (IS_AUTOSTART_PREVIEW) {
+          appState.tv = Object.assign({}, DEFAULT_TV_STATE);
+          appState.posts = DEMO_POSTS.slice();
+          renderTvStage();
+          renderNewsFeed();
+          syncAdminVisibility();
+          const deepId = urlParams.get('post');
+          if (deepId) openArticleReader(deepId);
+          return;
+        }
+
+        loadCachedDataForInstantPaint();
+        renderTvStage();
+        renderNewsFeed();
+
+        if (typeof firebase === 'undefined') {
+          appState.posts = DEMO_POSTS.slice();
+          renderNewsFeed();
+          return;
+        }
+
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        // Auth state listener (Admin restricted strictly to tafteshok@gmail.com)
+        auth.onAuthStateChanged(function (user) {
+          if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL) {
+            appState.isAdmin = true;
+            appState.currentUser = user;
+          } else {
+            appState.isAdmin = false;
+            appState.currentUser = null;
+          }
+          syncAdminVisibility();
+        });
+
+        // Fast deep-link article open immediately
+        const deepId = urlParams.get('post');
+        if (deepId) {
+          openArticleReader(deepId);
+        }
+
+        // Real-time TV State Listener
+        db.collection('news_tv').doc('live').onSnapshot(function (snap) {
+          if (snap.exists) {
+            appState.tv = Object.assign({}, DEFAULT_TV_STATE, snap.data());
+            try { localStorage.setItem(CACHE_TV_KEY, JSON.stringify(appState.tv)); } catch (_) {}
+            renderTvStage();
+          }
+        }, function () {
+          // Graceful fallback if Firestore rules are not yet deployed
+        });
+
+        // Real-time News Posts Listener
+        db.collection('news_posts').orderBy('createdAt', 'desc').limit(60).onSnapshot(function (snapshot) {
+          const loaded = [];
+          snapshot.forEach(function (doc) {
+            const d = doc.data();
+            loaded.push(Object.assign({ id: doc.id, createdAtMs: getTimestampMs(d.createdAt) }, d));
+          });
+          appState.posts = loaded.length ? loaded : DEMO_POSTS.slice();
+          try { localStorage.setItem(CACHE_POSTS_KEY, JSON.stringify(appState.posts.slice(0, 20))); } catch (_) {}
+          renderNewsFeed();
+          if (appState.isAdmin) renderManagePostsList();
+        }, function () {
+          if (!appState.posts.length) {
+            appState.posts = DEMO_POSTS.slice();
+            renderNewsFeed();
+          }
+        });
+      }
+
+      // =========================================================================
+      // 10. EVENT BINDINGS
+      // =========================================================================
+      function bindEvents() {
+        // Category Clicks (Desktop & Mobile)
+        document.addEventListener('click', function (ev) {
+          const catBtn = ev.target.closest('[data-cat]');
+          if (catBtn) {
+            appState.selectedCategory = catBtn.getAttribute('data-cat');
+            renderCategories();
+            renderNewsFeed();
+            return;
+          }
+
+          const openPostEl = ev.target.closest('[data-open-post]');
+          if (openPostEl) {
+            openArticleReader(openPostEl.getAttribute('data-open-post'));
+            return;
+          }
+
+          const pngPostEl = ev.target.closest('[data-png-post]');
+          if (pngPostEl) {
+            const p = appState.posts.find(function (x) { return x.id === pngPostEl.getAttribute('data-png-post'); });
+            if (p) downloadBroadcastPng(p, 'ayoubi-news');
+            return;
+          }
+
+          const sharePostEl = ev.target.closest('[data-share-post]');
+          if (sharePostEl) {
+            const p = appState.posts.find(function (x) { return x.id === sharePostEl.getAttribute('data-share-post'); });
+            if (p) openShareModal(p);
+            return;
+          }
+
+          const closeBtn = ev.target.closest('[data-close-modal]');
+          if (closeBtn) {
+            closeModal(closeBtn.getAttribute('data-close-modal'));
+            return;
+          }
+
+          // Close modal on backdrop click
+          if (ev.target.classList && ev.target.classList.contains('modal-backdrop')) {
+            closeModal(ev.target.id);
+            return;
+          }
+
+          // Studio Tabs
+          const stTab = ev.target.closest('[data-studio-tab]');
+          if (stTab) {
+            switchStudioTab(stTab.getAttribute('data-studio-tab'));
+            return;
+          }
+
+          // TV Mode Pills
+          const tvModeBtn = ev.target.closest('[data-tv-mode]');
+          if (tvModeBtn) {
+            appState.tvEditMode = tvModeBtn.getAttribute('data-tv-mode');
+            updateTvFormVisibility();
+            return;
+          }
+
+          // Post Composer Mode Pills
+          const postModeBtn = ev.target.closest('[data-post-mode]');
+          if (postModeBtn) {
+            appState.composerMode = postModeBtn.getAttribute('data-post-mode');
+            updateComposerModeUI();
+            return;
+          }
+
+          // Delete single ticker item
+          const delTicker = ev.target.closest('[data-del-ticker]');
+          if (delTicker) {
+            const idx = Number(delTicker.getAttribute('data-del-ticker'));
+            appState.tvEditTickers.splice(idx, 1);
+            renderTickerAdminList();
+            return;
+          }
+
+          // Manage posts actions
+          const pushTvBtn = ev.target.closest('[data-push-tv]');
+          if (pushTvBtn) {
+            const p = appState.posts.find(function (x) { return x.id === pushTvBtn.getAttribute('data-push-tv'); });
+            if (p) {
+              const tickUpdate = computeTickerAdd(appState.tv.tickerItems, p.title);
+              persistTvState(Object.assign({}, appState.tv, {
+                visualMode: p.visualMode === 'tv_video' ? 'video' : (p.visualMode === 'tv_text' ? 'text' : 'photo'),
+                videoUrl: p.videoUrl || '',
+                imageUrl: p.imageUrl || appState.tv.imageUrl,
+                bgPreset: p.bgPreset || 'royal',
+                bgColor1: p.bgColor1 || '#151357',
+                bgColor2: p.bgColor2 || '#3724a3',
+                slideText: p.subtitle || p.title,
+                locationText: p.locationText || 'ڕاستەوخۆ - کەناڵی هەواڵەکانی ئەیوبی',
+                breakingHeadline: tickUpdate.breakingHeadline,
+                isBreaking: Boolean(p.isBreaking),
+                tickerItems: tickUpdate.tickerItems
+              }), 'پۆستەکە نێردرا بۆ سەر شاشەی تیڤی!');
+            }
+            return;
+          }
+
+          const pinBtn = ev.target.closest('[data-pin-post]');
+          if (pinBtn) {
+            const pid = pinBtn.getAttribute('data-pin-post');
+            const target = appState.posts.find(function (x) { return x.id === pid; });
+            if (target) togglePinPost(target);
+            return;
+          }
+
+          const editBtn = ev.target.closest('[data-edit-post]');
+          if (editBtn) {
+            const target = appState.posts.find(function (x) { return x.id === editBtn.getAttribute('data-edit-post'); });
+            if (target) loadPostIntoComposer(target);
+            return;
+          }
+
+          const askDelBtn = ev.target.closest('[data-ask-del]');
+          if (askDelBtn) {
+            appState.pendingDeleteId = askDelBtn.getAttribute('data-ask-del');
+            renderManagePostsList();
+            return;
+          }
+
+          const confirmDelBtn = ev.target.closest('[data-confirm-del]');
+          if (confirmDelBtn) {
+            deletePostById(confirmDelBtn.getAttribute('data-confirm-del'));
+            return;
+          }
+        });
+
+        // Search filter
+        document.getElementById('news-search-input').addEventListener('input', function (ev) {
+          appState.searchQuery = ev.target.value;
+          renderNewsFeed();
+        });
+
+        // Header Live Scroll
+        document.getElementById('scroll-tv-btn').addEventListener('click', function () {
+          document.getElementById('tv-section').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        // TV Fullscreen, Download PNG & Share
+        document.getElementById('tv-fullscreen-btn').addEventListener('click', function () {
+          const shell = document.getElementById('tv-frame-shell');
+          if (!document.fullscreenElement) {
+            if (shell.requestFullscreen) shell.requestFullscreen().catch(function () {});
+          } else if (document.exitFullscreen) {
+            document.exitFullscreen().catch(function () {});
+          }
+        });
+
+        document.getElementById('tv-download-btn').addEventListener('click', function () {
+          downloadBroadcastPng({
+            visualMode: appState.tv.visualMode === 'text' ? 'tv_text' : 'tv_photo',
+            title: appState.tv.breakingHeadline,
+            slideText: appState.tv.slideText,
+            imageUrl: appState.tv.imageUrl,
+            bgPreset: appState.tv.bgPreset,
+            bgColor1: appState.tv.bgColor1,
+            bgColor2: appState.tv.bgColor2,
+            locationText: appState.tv.locationText,
+            isBreaking: appState.tv.isBreaking,
+            tickerLines: (appState.tv.tickerItems || []).slice(0, 2),
+            qrUrl: appState.tv.qrUrl
+          }, 'ayoubi-tv-live');
+        });
+
+        document.getElementById('tv-share-btn').addEventListener('click', function () {
+          openShareModal(null);
+        });
+
+        // SECRET TRIPLE-CLICK ON "2027" IN FOOTER
+        document.getElementById('secret-admin-2027').addEventListener('click', function () {
+          const res = shouldTriggerAdminDialog(appState.secretClicks, Date.now(), 2500);
+          appState.secretClicks = res.nextTimestamps;
+          if (res.triggered) {
+            if (appState.isAdmin) {
+              openAdminStudio();
+            } else {
+              document.getElementById('admin-login-error').style.display = 'none';
+              openModal('admin-login-modal');
+              setTimeout(function () {
+                const inp = document.getElementById('admin-email-input');
+                if (inp) inp.focus();
+              }, 80);
+            }
+          }
+        });
+
+        // Admin Studio Top Button
+        document.getElementById('open-admin-studio-btn').addEventListener('click', openAdminStudio);
+
+        // Admin Login Submit
+        document.getElementById('admin-login-form').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          const email = document.getElementById('admin-email-input').value.trim().toLowerCase();
+          const pass = document.getElementById('admin-pass-input').value;
+          const errEl = document.getElementById('admin-login-error');
+          errEl.style.display = 'none';
+
+          if (email !== ADMIN_EMAIL) {
+            errEl.textContent = 'ئەم ئیمەیڵە مۆڵەتی ئەدمینی نییە.';
+            errEl.style.display = 'block';
+            return;
+          }
+
+          if (!auth) {
+            errEl.textContent = 'فایەربەیس ئامادە نییە.';
+            errEl.style.display = 'block';
+            return;
+          }
+
+          const btn = document.getElementById('admin-login-submit');
+          btn.disabled = true;
+          btn.textContent = 'پشکنین...';
+          try {
+            const cred = await auth.signInWithEmailAndPassword(email, pass);
+            if (!cred.user || cred.user.email.toLowerCase() !== ADMIN_EMAIL) {
+              await auth.signOut();
+              throw new Error('مۆڵەتی ئەدمین ڕەتکرایەوە.');
+            }
+            appState.isAdmin = true;
+            appState.currentUser = cred.user;
+            syncAdminVisibility();
+            closeModal('admin-login-modal');
+            document.getElementById('admin-pass-input').value = '';
+            showToast('بەخێربێیت ئەدمین! ستۆدیۆی پەخش کرایەوە.', 'success');
+            openAdminStudio();
+          } catch (err) {
+            errEl.textContent = 'ئیمەیڵ یان پاسۆرد هەڵەیە، تکایە دڵنیاببەرەوە.';
+            errEl.style.display = 'block';
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'چوونەژوورەوە بۆ ستۆدیۆ';
+          }
+        });
+
+        // Admin Sign Out
+        document.getElementById('admin-signout-btn').addEventListener('click', async function () {
+          if (auth && !IS_AUTOSTART_PREVIEW) {
+            try { await auth.signOut(); } catch (_) {}
+          }
+          appState.isAdmin = false;
+          appState.currentUser = null;
+          syncAdminVisibility();
+          closeModal('admin-studio-modal');
+          showToast('بە سەرکەوتوویی چوویتە دەرەوە.', '');
+        });
+
+        // Quick Add Breaking Headline + Ticker (auto-places newest text in breaking headline!)
+        document.getElementById('tv-quick-ticker-add').addEventListener('click', function () {
+          const inp = document.getElementById('tv-quick-ticker-input');
+          const txt = inp.value.trim();
+          if (!txt) {
+            showToast('تکایە سەرەتا تێکستی هەواڵ بنووسە.', 'error');
+            return;
+          }
+          const updated = computeTickerAdd(appState.tvEditTickers, txt);
+          appState.tvEditTickers = updated.tickerItems;
+          document.getElementById('tv-inp-headline').value = updated.breakingHeadline;
+          inp.value = '';
+          renderTickerAdminList();
+          persistTvState(Object.assign({}, collectTvFormState(), {
+            breakingHeadline: updated.breakingHeadline,
+            tickerItems: updated.tickerItems
+          }), 'هەواڵە نوێیەکە چووە سەر سەردێڕی شاشە و تیکەر!');
+        });
+
+        document.getElementById('tv-clear-tickers-btn').addEventListener('click', function () {
+          appState.tvEditTickers = [];
+          renderTickerAdminList();
+        });
+
+        // TV Photo File Upload
+        document.getElementById('tv-inp-photo-file').addEventListener('change', async function (ev) {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          try {
+            const dataUrl = await compressImageFileToDataUrl(file, 1280);
+            document.getElementById('tv-inp-photo').value = dataUrl;
+            showToast('وێنەکە ئامادەکرا بۆ شاشەی تیڤی!', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        // Save TV Broadcast
+        document.getElementById('tv-save-broadcast-btn').addEventListener('click', function () {
+          persistTvState(collectTvFormState(), 'شاشەی تیڤی بە سەرکەوتوویی نوێکرایەوە!');
+        });
+
+        // Clear Entire TV Screen
+        document.getElementById('tv-clear-screen-btn').addEventListener('click', function () {
+          appState.tvEditMode = 'clear';
+          appState.tvEditTickers = [];
+          document.getElementById('tv-inp-video').value = '';
+          document.getElementById('tv-inp-slide-text').value = '';
+          document.getElementById('tv-inp-location').value = '';
+          document.getElementById('tv-inp-headline').value = '';
+          document.getElementById('tv-inp-breaking').checked = false;
+          updateTvFormVisibility();
+          renderTickerAdminList();
+          persistTvState(collectTvFormState(), 'شاشەی تیڤی بە تەواوی پاککرایەوە!');
+        });
+
+        // Post Composer Live Preview Inputs
+        ['post-inp-title', 'post-inp-subtitle', 'post-inp-category', 'post-inp-location', 'post-inp-image-url', 'post-inp-video-url', 'post-inp-lines', 'post-inp-c1', 'post-inp-c2', 'post-inp-breaking'].forEach(function (id) {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('input', updateComposerLivePreview);
+            el.addEventListener('change', updateComposerLivePreview);
+          }
+        });
+
+        document.getElementById('post-inp-image-file').addEventListener('change', async function (ev) {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          try {
+            const dataUrl = await compressImageFileToDataUrl(file, 1180);
+            document.getElementById('post-inp-image-url').value = dataUrl;
+            updateComposerLivePreview();
+            showToast('وێنەکە بارکرا و ئامادەیە!', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('composer-test-png-btn').addEventListener('click', function () {
+          downloadBroadcastPng(readComposerDraft(), 'ayoubi-preview');
+        });
+
+        document.getElementById('post-reset-btn').addEventListener('click', resetComposerForm);
+
+        // Publish / Update Post
+        document.getElementById('post-composer-form').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          const draft = readComposerDraft();
+          if (!draft.title) {
+            showToast('تکایە سەردێڕی هەواڵ بنووسە.', 'error');
+            return;
+          }
+          await savePost(draft);
+        });
+      }
+
+      function collectTvFormState() {
+        const preset = BG_PRESETS.find(function (p) { return p.id === appState.tvEditBgPreset; }) || BG_PRESETS[0];
+        return {
+          channelName: document.getElementById('tv-inp-channel').value.trim() || 'AYOUBI',
+          channelSub: document.getElementById('tv-inp-sub').value.trim() || 'هەواڵەکان',
+          visualMode: appState.tvEditMode,
+          videoUrl: document.getElementById('tv-inp-video').value.trim(),
+          imageUrl: document.getElementById('tv-inp-photo').value.trim(),
+          bgPreset: appState.tvEditBgPreset,
+          bgColor1: preset.c1,
+          bgColor2: preset.c2,
+          slideText: document.getElementById('tv-inp-slide-text').value.trim(),
+          locationText: document.getElementById('tv-inp-location').value.trim(),
+          breakingHeadline: document.getElementById('tv-inp-headline').value.trim(),
+          isBreaking: document.getElementById('tv-inp-breaking').checked,
+          clockMode: document.getElementById('tv-inp-clock').value,
+          qrUrl: 'https://ayoubi.site/news',
+          qrLabel: document.getElementById('tv-inp-qr-label').value.trim() || 'AYOUBI.NEWS',
+          tickerItems: appState.tvEditTickers.slice()
+        };
+      }
+
+      async function savePost(draft) {
+        const editId = draft.id;
+        const record = {
+          title: draft.title,
+          subtitle: draft.subtitle,
+          body: draft.body,
+          category: draft.category,
+          visualMode: draft.visualMode,
+          isBreaking: Boolean(draft.isBreaking),
+          isPinned: Boolean(draft.isPinned),
+          locationText: draft.locationText,
+          bgPreset: draft.bgPreset,
+          bgColor1: draft.bgColor1,
+          bgColor2: draft.bgColor2,
+          imageUrl: draft.imageUrl,
+          videoUrl: draft.videoUrl,
+          tickerLines: draft.tickerLines,
+          authorUid: appState.currentUser ? appState.currentUser.uid : 'admin',
+          authorEmail: ADMIN_EMAIL
+        };
+
+        if (IS_AUTOSTART_PREVIEW || !db) {
+          if (editId) {
+            appState.posts = appState.posts.map(function (p) {
+              return p.id === editId ? Object.assign({}, p, record) : p;
+            });
+          } else {
+            appState.posts.unshift(Object.assign({ id: 'post_' + Date.now(), createdAtMs: Date.now() }, record));
+          }
+          renderNewsFeed();
+          renderManagePostsList();
+          resetComposerForm();
+          showToast(editId ? 'هەواڵەکە نوێکرایەوە!' : 'هەواڵە نوێیەکە بڵاوکرایەوە!', 'success');
+          return;
+        }
+
+        try {
+          if (editId) {
+            await db.collection('news_posts').doc(editId).set(
+              Object.assign({}, record, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }),
+              { merge: true }
+            );
+            showToast('هەواڵەکە نوێکرایەوە!', 'success');
+          } else {
+            await db.collection('news_posts').add(
+              Object.assign({}, record, {
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+              })
+            );
+            showToast('هەواڵە نوێیەکە بە سەرکەوتوویی بڵاوکرایەوە!', 'success');
+          }
+          resetComposerForm();
+          switchStudioTab('manage');
+        } catch (err) {
+          showToast('هەڵە لە بڵاوکردنەوە: ' + (err.message || err), 'error');
+        }
+      }
+
+      async function togglePinPost(post) {
+        const nextPin = !post.isPinned;
+        if (IS_AUTOSTART_PREVIEW || !db) {
+          appState.posts = appState.posts.map(function (p) {
+            if (p.id === post.id) return Object.assign({}, p, { isPinned: nextPin });
+            return nextPin ? Object.assign({}, p, { isPinned: false }) : p;
+          });
+          renderNewsFeed();
+          renderManagePostsList();
+          showToast(nextPin ? 'هەواڵەکە پینکرا!' : 'پین لابرا.', 'success');
+          return;
+        }
+        try {
+          await db.collection('news_posts').doc(post.id).update({
+            isPinned: nextPin,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          showToast(nextPin ? 'هەواڵەکە پینکرا!' : 'پین لابرا.', 'success');
+        } catch (err) {
+          showToast('کێشە لە پینکردن: ' + (err.message || err), 'error');
+        }
+      }
+
+      async function deletePostById(postId) {
+        appState.pendingDeleteId = null;
+        if (IS_AUTOSTART_PREVIEW || !db) {
+          appState.posts = appState.posts.filter(function (p) { return p.id !== postId; });
+          renderNewsFeed();
+          renderManagePostsList();
+          showToast('هەواڵەکە سڕدرایەوە.', 'success');
+          return;
+        }
+        try {
+          await db.collection('news_posts').doc(postId).delete();
+          showToast('هەواڵەکە سڕدرایەوە.', 'success');
+        } catch (err) {
+          showToast('کێشە لە سڕینەوە: ' + (err.message || err), 'error');
+        }
+      }
+
+      // =========================================================================
+      // 11. BOOTSTRAP
+      // =========================================================================
+      renderCategories();
+      bindEvents();
+      initFirebaseAndData();
+      setInterval(updateLiveClock, 1000);
+    })();
+  </script>
+</body>
+</html>

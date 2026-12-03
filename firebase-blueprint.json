@@ -159,6 +159,56 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "body", "authorUid"]
+    },
+    "NewsTvState": {
+      "title": "NewsTvState",
+      "description": "Live TV broadcast monitor state for ayoubi.site/news stored at news_tv/live.",
+      "type": "object",
+      "properties": {
+        "channelName": { "type": "string" },
+        "channelSub": { "type": "string" },
+        "visualMode": { "type": "string", "enum": ["video", "photo", "text", "clear"] },
+        "videoUrl": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "bgPreset": { "type": "string" },
+        "bgColor1": { "type": "string" },
+        "bgColor2": { "type": "string" },
+        "slideText": { "type": "string" },
+        "locationText": { "type": "string" },
+        "breakingHeadline": { "type": "string" },
+        "isBreaking": { "type": "boolean" },
+        "clockMode": { "type": "string", "enum": ["local", "gmt"] },
+        "qrUrl": { "type": "string" },
+        "qrLabel": { "type": "string" },
+        "tickerItems": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "NewsPost": {
+      "title": "NewsPost",
+      "description": "TV-styled news article/card stored at news_posts/{postId}.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "visualMode": { "type": "string", "enum": ["tv_photo", "tv_text", "tv_video"] },
+        "isBreaking": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "locationText": { "type": "string" },
+        "bgPreset": { "type": "string" },
+        "bgColor1": { "type": "string" },
+        "bgColor2": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "tickerLines": { "type": "array", "items": { "type": "string" } },
+        "authorUid": { "type": "string" },
+        "authorEmail": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "visualMode", "category", "authorUid"]
     }
   },
   "firestore": {
@@ -197,6 +247,14 @@
     "/global_notifications/{notifId}": {
       "schema": { "$ref": "#/entities/GlobalNotification" },
       "description": "Global admin notification broadcasts."
+    },
+    "/news_tv/{docId}": {
+      "schema": { "$ref": "#/entities/NewsTvState" },
+      "description": "Live broadcast TV monitor configuration for /news."
+    },
+    "/news_posts/{postId}": {
+      "schema": { "$ref": "#/entities/NewsPost" },
+      "description": "Published TV-style news posts for /news, publicly readable and admin-writable."
     }
   }
 }
