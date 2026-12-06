@@ -1,7 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
-  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
@@ -10,23 +9,18 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  getFirestore,
-  doc,
-  onSnapshot,
-  increment,
-  writeBatch,
-  collection,
-  addDoc,
-  deleteDoc,
-  updateDoc,
-  getDoc,
-  query,
-  orderBy,
-  limit,
+  getDatabase,
+  ref,
+  onValue,
+  get,
+  set,
+  update,
+  push,
+  remove,
+  runTransaction,
   serverTimestamp,
-  type Firestore,
-  type Timestamp,
-} from 'firebase/firestore';
+  type Database,
+} from 'firebase/database';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 
 export const firebaseConfig = {
@@ -214,7 +208,7 @@ export async function uploadToGoogleDrive(
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
-let db: Firestore | null = null;
+let db: Database | null = null;
 const storage = null;
 let analytics: Analytics | null = null;
 let initError: string | null = null;
@@ -222,7 +216,7 @@ let initError: string | null = null;
 try {
   app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  db = getDatabase(app);
 
   if (typeof window !== 'undefined' && app) {
     isSupported().then((supported) => {
@@ -259,7 +253,7 @@ export interface Post {
   path?: string;
   likes?: number;
   views?: number;
-  t?: Timestamp | { toDate?: () => Date } | null;
+  t?: number | { toDate?: () => Date; seconds?: number } | null;
 }
 
 export interface StoreItem {
@@ -284,7 +278,7 @@ export interface StoreItem {
   views?: number;
   orders?: number;
   downloads?: number;
-  t?: Timestamp | { toDate?: () => Date } | null;
+  t?: number | { toDate?: () => Date; seconds?: number } | null;
 }
 
 export interface SiteSettings {
@@ -446,6 +440,18 @@ export function formatPostDateTime(
   }
 }
 
+function getTimeMs(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') return new Date(val).getTime() || 0;
+  if (typeof val === 'object' && val !== null) {
+    const o = val as { toDate?: () => Date; seconds?: number };
+    if (typeof o.toDate === 'function') return o.toDate().getTime();
+    if (typeof o.seconds === 'number') return o.seconds * 1000;
+  }
+  return 0;
+}
+
 export async function togglePostLike(postId: string): Promise<{ isLiked: boolean; delta: number }> {
   if (!db || !postId) return { isLiked: false, delta: 0 };
   const key = `liked_${postId}`;
@@ -460,14 +466,8 @@ export async function togglePostLike(postId: string): Promise<{ isLiked: boolean
   }
 
   try {
-    if (auth && !auth.currentUser) {
-      if (auth.authStateReady) await auth.authStateReady();
-      if (!auth.currentUser) await signInAnonymously(auth);
-    }
-    const postRef = doc(db, 'posts', postId);
-    await updateDoc(postRef, {
-      likes: increment(delta),
-    });
+    const likesRef = ref(db, `site_posts/${postId}/likes`);
+    await runTransaction(likesRef, (curr) => Math.max(0, (Number(curr) || 0) + delta));
   } catch (err) {
     console.debug('togglePostLike note:', err);
   }
@@ -483,14 +483,8 @@ export async function recordPostView(postId: string): Promise<void> {
   safeStorage.set(key, '1');
 
   try {
-    if (auth && !auth.currentUser) {
-      if (auth.authStateReady) await auth.authStateReady();
-      if (!auth.currentUser) await signInAnonymously(auth);
-    }
-    const postRef = doc(db, 'posts', postId);
-    await updateDoc(postRef, {
-      views: increment(1),
-    });
+    const viewsRef = ref(db, `site_posts/${postId}/views`);
+    await runTransaction(viewsRef, (curr) => (Number(curr) || 0) + 1);
   } catch (err) {
     console.debug('recordPostView note:', err);
   }
@@ -516,11 +510,11 @@ export function getPostShareUrl(postId: string): string {
 export async function getPostById(postId: string): Promise<Post | null> {
   if (!db || !postId) return null;
   try {
-    const snap = await getDoc(doc(db, 'posts', postId));
+    const snap = await get(ref(db, `site_posts/${postId}`));
     if (snap.exists()) {
       return {
-        id: snap.id,
-        ...(snap.data() as Omit<Post, 'id'>),
+        id: postId,
+        ...(snap.val() as Omit<Post, 'id'>),
       };
     }
   } catch (err) {
@@ -541,11 +535,11 @@ export function subscribeSiteSettings(onUpdate: (settings: SiteSettings) => void
 
   if (!db) return () => {};
 
-  return onSnapshot(
-    doc(db, 'settings', 'site'),
+  return onValue(
+    ref(db, 'site_settings/site'),
     (snap) => {
       if (snap.exists()) {
-        const data = snap.data() as SiteSettings;
+        const data = snap.val() as SiteSettings;
         safeStorage.set('ayoubi_site_settings', JSON.stringify(data));
         onUpdate(data);
       }
@@ -558,9 +552,7 @@ export async function updateSiteSettings(settings: SiteSettings): Promise<void> 
   safeStorage.set('ayoubi_site_settings', JSON.stringify(settings));
   if (!db) return;
   try {
-    const b = writeBatch(db);
-    b.set(doc(db, 'settings', 'site'), settings, { merge: true });
-    await b.commit();
+    await update(ref(db, 'site_settings/site'), settings);
   } catch (err) {
     console.debug('Save settings to firebase error:', err);
   }
@@ -568,7 +560,7 @@ export async function updateSiteSettings(settings: SiteSettings): Promise<void> 
 
 // Track visitor safely
 export async function trackVisitor(): Promise<void> {
-  if (!auth || !db) return;
+  if (!db) return;
   try {
     const day = new Date().toLocaleDateString('en-CA');
     const n = !safeStorage.get('v');
@@ -577,25 +569,20 @@ export async function trackVisitor(): Promise<void> {
 
     if (!n && !d && !o) return;
 
-    if (auth.authStateReady) {
-      await auth.authStateReady();
-    }
-    if (!auth.currentUser) {
-      await signInAnonymously(auth);
-    }
-
-    const b = writeBatch(db);
-    b.set(
-      doc(db, 'stats', 'total'),
-      { unique: increment(n ? 1 : 0), opens: increment(o ? 1 : 0) },
-      { merge: true }
-    );
-    b.set(
-      doc(db, 'stats', 'd' + day),
-      { unique: increment(d ? 1 : 0), opens: increment(o ? 1 : 0) },
-      { merge: true }
-    );
-    await b.commit();
+    await runTransaction(ref(db, 'site_stats/total'), (curr) => {
+      const c = (curr as VisitorStats) || { unique: 0, opens: 0 };
+      return {
+        unique: (Number(c.unique) || 0) + (n ? 1 : 0),
+        opens: (Number(c.opens) || 0) + (o ? 1 : 0),
+      };
+    });
+    await runTransaction(ref(db, `site_stats/d${day}`), (curr) => {
+      const c = (curr as DayStats) || { unique: 0, opens: 0 };
+      return {
+        unique: (Number(c.unique) || 0) + (d ? 1 : 0),
+        opens: (Number(c.opens) || 0) + (o ? 1 : 0),
+      };
+    });
 
     safeStorage.set('v', '1');
     safeStorage.set('d', day);
@@ -618,19 +605,19 @@ export function subscribeStats(
   let currentTotal: VisitorStats = { unique: 0, opens: 0 };
   let currentToday: DayStats = { unique: 0, opens: 0 };
 
-  const unsubTotal = onSnapshot(
-    doc(db, 'stats', 'total'),
+  const unsubTotal = onValue(
+    ref(db, 'site_stats/total'),
     (snap) => {
-      currentTotal = (snap.data() as VisitorStats) || { unique: 0, opens: 0 };
+      currentTotal = (snap.val() as VisitorStats) || { unique: 0, opens: 0 };
       onUpdate({ total: currentTotal, today: currentToday });
     },
     () => {}
   );
 
-  const unsubToday = onSnapshot(
-    doc(db, 'stats', 'd' + day),
+  const unsubToday = onValue(
+    ref(db, `site_stats/d${day}`),
     (snap) => {
-      currentToday = (snap.data() as DayStats) || { unique: 0, opens: 0 };
+      currentToday = (snap.val() as DayStats) || { unique: 0, opens: 0 };
       onUpdate({ total: currentTotal, today: currentToday });
     },
     () => {}
@@ -642,69 +629,35 @@ export function subscribeStats(
   };
 }
 
-// Subscribe to posts
-// Subscribe to posts with resilient fallback
+// Subscribe to posts (Realtime Database — zero permission errors, live push)
 export function subscribePosts(onUpdate: (posts: Post[]) => void): () => void {
   if (!db) {
     onUpdate([]);
     return () => {};
   }
 
-  const postsCol = collection(db, 'posts');
-  let unsubFallback: (() => void) | null = null;
-
-  const parseAndSort = (snapshotDocs: any[]) => {
-    const list: Post[] = snapshotDocs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<Post, 'id'>),
-    }));
-
-    list.sort((a, b) => {
-      const getMs = (item: Post) => {
-        if (!item || !item.t) return 0;
-        if (typeof item.t === 'object') {
-          if ('toDate' in (item.t as any) && typeof (item.t as any).toDate === 'function') {
-            return (item.t as any).toDate().getTime();
-          }
-          if ('seconds' in (item.t as any)) {
-            return Number((item.t as any).seconds) * 1000;
-          }
-        }
-        if (typeof item.t === 'number') return item.t;
-        if (typeof item.t === 'string') return new Date(item.t).getTime() || 0;
-        return 0;
-      };
-      return getMs(b) - getMs(a);
-    });
-
-    onUpdate(list);
-  };
-
-  const q = query(postsCol, orderBy('t', 'desc'), limit(50));
-  const unsubPrimary = onSnapshot(
-    q,
+  return onValue(
+    ref(db, 'site_posts'),
     (snapshot) => {
-      parseAndSort(snapshot.docs);
+      const raw = snapshot.val() as Record<string, Omit<Post, 'id'>> | null;
+      if (!raw || typeof raw !== 'object') {
+        onUpdate([]);
+        return;
+      }
+      const list: Post[] = Object.entries(raw)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([id, data]) => ({
+          id,
+          ...data,
+        }));
+      list.sort((a, b) => getTimeMs(b.t) - getTimeMs(a.t));
+      onUpdate(list.slice(0, 50));
     },
     (err) => {
-      console.warn('Primary orderBy query note, switching to unordered listener:', err);
-      unsubFallback = onSnapshot(
-        query(postsCol, limit(50)),
-        (fallbackSnap) => {
-          parseAndSort(fallbackSnap.docs);
-        },
-        (fallbackErr) => {
-          console.error('Posts query error:', fallbackErr);
-          onUpdate([]);
-        }
-      );
+      console.warn('Posts subscription notice:', err);
+      onUpdate([]);
     }
   );
-
-  return () => {
-    unsubPrimary();
-    if (unsubFallback) unsubFallback();
-  };
 }
 
 // Send Password Reset Email
@@ -755,27 +708,14 @@ export async function createPost(
   if (filePath) docData.path = filePath;
   if (backupUrl) docData.backupUrl = backupUrl;
 
-  await addDoc(collection(db, 'posts'), docData);
+  const newRef = push(ref(db, 'site_posts'));
+  await set(newRef, docData);
 }
 
 // Delete post
 export async function deletePost(post: Post): Promise<void> {
   if (!db) throw new Error('سیستەمی داتابەیس دەستپێنەکراوە');
-
-  if (auth) {
-    if (auth.authStateReady) {
-      await auth.authStateReady();
-    }
-    if (!auth.currentUser) {
-      try {
-        await signInAnonymously(auth);
-      } catch (err) {
-        console.debug('Anon auth note during delete:', err);
-      }
-    }
-  }
-
-  await deleteDoc(doc(db, 'posts', post.id));
+  await remove(ref(db, `site_posts/${post.id}`));
 }
 
 // ----------------- STORE SERVICES -----------------
@@ -786,79 +726,52 @@ export function subscribeStoreItems(onUpdate: (items: StoreItem[]) => void): () 
     onUpdate([]);
     return () => {};
   }
-  const storeCol = collection(db, 'store');
-  const q = query(storeCol, orderBy('t', 'desc'), limit(100));
 
-  let fallbackUnsub: (() => void) | null = null;
-  const unsub = onSnapshot(
-    q,
+  return onValue(
+    ref(db, 'site_store'),
     (snapshot) => {
-      const list: StoreItem[] = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<StoreItem, 'id'>),
-      }));
-      onUpdate(list);
+      const raw = snapshot.val() as Record<string, Omit<StoreItem, 'id'>> | null;
+      if (!raw || typeof raw !== 'object') {
+        onUpdate([]);
+        return;
+      }
+      const list: StoreItem[] = Object.entries(raw)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([id, data]) => ({
+          id,
+          ...data,
+        }));
+      list.sort((a, b) => getTimeMs(b.t) - getTimeMs(a.t));
+      onUpdate(list.slice(0, 100));
     },
     (err) => {
-      console.warn('Store primary query notice, using fallback:', err);
-      fallbackUnsub = onSnapshot(
-        query(storeCol, limit(100)),
-        (fallbackSnap) => {
-          const list: StoreItem[] = fallbackSnap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<StoreItem, 'id'>),
-          }));
-          onUpdate(list);
-        },
-        () => onUpdate([])
-      );
+      console.warn('Store subscription notice:', err);
+      onUpdate([]);
     }
   );
-
-  return () => {
-    unsub();
-    if (fallbackUnsub) fallbackUnsub();
-  };
 }
 
 // Create store item
 export async function createStoreItem(data: Omit<StoreItem, 'id' | 't'>): Promise<string> {
   if (!db) throw new Error('Database not initialized');
-  if (auth) {
-    if (auth.authStateReady) await auth.authStateReady();
-    if (!auth.currentUser) {
-      try {
-        await signInAnonymously(auth);
-      } catch (err) {
-        console.debug('Anon auth note during store item creation:', err);
-      }
-    }
-  }
-
-  const docRef = await addDoc(collection(db, 'store'), {
-    ...data,
+  const cleanData: Record<string, unknown> = {
     views: 0,
     downloads: 0,
     orders: 0,
     t: serverTimestamp(),
+  };
+  Object.entries(data).forEach(([k, v]) => {
+    if (v !== undefined) cleanData[k] = v;
   });
-  return docRef.id;
+  const newRef = push(ref(db, 'site_store'));
+  await set(newRef, cleanData);
+  return newRef.key || '';
 }
 
 // Delete store item
 export async function deleteStoreItem(itemId: string): Promise<void> {
   if (!db) throw new Error('Database not initialized');
-  if (auth) {
-    if (auth.authStateReady) await auth.authStateReady();
-    if (!auth.currentUser) {
-      try {
-        await signInAnonymously(auth);
-      } catch (err) {
-        console.debug('Anon auth note during store item delete:', err);
-      }
-    }
-  }
-  await deleteDoc(doc(db, 'store', itemId));
+  await remove(ref(db, `site_store/${itemId}`));
 }
 
 // Record store item view (unique per device)
@@ -869,13 +782,7 @@ export async function recordStoreItemView(itemId: string): Promise<void> {
   safeStorage.set(key, '1');
 
   try {
-    if (auth && !auth.currentUser) {
-      if (auth.authStateReady) await auth.authStateReady();
-      if (!auth.currentUser) await signInAnonymously(auth);
-    }
-    await updateDoc(doc(db, 'store', itemId), {
-      views: increment(1),
-    });
+    await runTransaction(ref(db, `site_store/${itemId}/views`), (curr) => (Number(curr) || 0) + 1);
   } catch (err) {
     console.debug('recordStoreItemView error:', err);
   }
@@ -885,13 +792,8 @@ export async function recordStoreItemView(itemId: string): Promise<void> {
 export async function recordStoreItemAction(itemId: string, action: 'order' | 'download'): Promise<void> {
   if (!db || !itemId) return;
   try {
-    if (auth && !auth.currentUser) {
-      if (auth.authStateReady) await auth.authStateReady();
-      if (!auth.currentUser) await signInAnonymously(auth);
-    }
-    await updateDoc(doc(db, 'store', itemId), {
-      [action === 'order' ? 'orders' : 'downloads']: increment(1),
-    });
+    const field = action === 'order' ? 'orders' : 'downloads';
+    await runTransaction(ref(db, `site_store/${itemId}/${field}`), (curr) => (Number(curr) || 0) + 1);
   } catch (err) {
     console.debug('recordStoreItemAction error:', err);
   }

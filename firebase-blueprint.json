@@ -178,8 +178,11 @@
         "breakingHeadline": { "type": "string" },
         "isBreaking": { "type": "boolean" },
         "clockMode": { "type": "string", "enum": ["local", "gmt"] },
+        "showQr": { "type": "boolean" },
         "qrUrl": { "type": "string" },
         "qrLabel": { "type": "string" },
+        "audioEnabled": { "type": "boolean" },
+        "audioUrl": { "type": "string" },
         "tickerItems": { "type": "array", "items": { "type": "string" } },
         "updatedAt": { "type": "string", "format": "date-time" }
       }
