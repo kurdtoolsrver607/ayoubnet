@@ -1763,11 +1763,11 @@
       <form class="modal-body" id="admin-login-form">
         <div class="form-field">
           <label class="form-label" for="admin-email-input">ئیمەیڵی ئەدمین</label>
-          <input type="email" id="admin-email-input" class="form-input" placeholder="tafteshok@gmail.com" required autocomplete="username" dir="ltr" />
+          <input type="email" id="admin-email-input" class="form-input" placeholder="ئیمێڵەکەت بنوسە" required autocomplete="off" />
         </div>
         <div class="form-field">
           <label class="form-label" for="admin-pass-input">وشەی نهێنی (پاسۆرد)</label>
-          <input type="password" id="admin-pass-input" class="form-input" placeholder="••••••••" required autocomplete="current-password" dir="ltr" />
+          <input type="password" id="admin-pass-input" class="form-input" placeholder="••••••••" required autocomplete="off" dir="ltr" />
         </div>
         <div id="admin-login-error" style="color:#fca5a5;font-size:0.84rem;display:none;"></div>
         <button type="submit" class="btn-primary" id="admin-login-submit">چوونەژوورەوە بۆ ستۆدیۆ</button>
@@ -1906,6 +1906,23 @@
             <div class="form-field">
               <label class="form-label" for="tv-inp-qr-label">تێکستی تەنیشت QR</label>
               <input type="text" id="tv-inp-qr-label" class="form-input" value="AYOUBI.NEWS" dir="ltr" />
+            </div>
+
+            <!-- Auto-Pilot Live Kurdish & World Economy News Controls -->
+            <div class="form-field full" style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.34);border-radius:12px;padding:14px;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <label class="toggle-row">
+                  <input type="checkbox" id="tv-inp-auto-news" checked />
+                  <span>پەخشی خۆکاری هەواڵ (Auto News — کوردستان و ئابووری جیهان)</span>
+                </label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-ghost" id="tv-auto-news-toggle-btn" style="font-size:0.78rem;">کوژاندنەوە / هەڵکردن</button>
+                  <button type="button" class="btn-ghost" id="tv-auto-news-refresh-btn" style="font-size:0.78rem;">هێنانی هەواڵی تازە ئێستا</button>
+                </div>
+              </div>
+              <div id="tv-auto-news-hint" style="font-size:0.78rem;color:var(--text-muted);">
+                سەرەتا داگیرساوە: کاتێک تیڤی بەتاڵ بێت خۆکارانە نوێترین هەواڵی کوردستان و ئابووری جیهان دەهێنێت و بڵاوی دەکاتەوە. هەرکات خۆت پۆست یان پەخشێک دابنێیت، هی خۆت هەمیشە لە پێشتر دەبێت.
+              </div>
             </div>
 
             <!-- Background Channel Music / Audio Controls -->
@@ -2084,6 +2101,13 @@
         { id: 'sunset', label: 'خۆرئاوابوون', c1: '#831843', c2: '#ea580c' }
       ];
 
+      function extractYouTubeVideoId(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) return '';
+        const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        return (ytMatch && ytMatch[1]) ? ytMatch[1] : '';
+      }
+
       function parseVideoEmbedUrl(rawUrl) {
         const url = String(rawUrl || '').trim();
         if (!url) return { type: 'none', src: '' };
@@ -2095,12 +2119,12 @@
         }
 
         // YouTube (watch, youtu.be, shorts, live, embed)
-        const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-        if (ytMatch && ytMatch[1]) {
+        const ytId = extractYouTubeVideoId(url);
+        if (ytId) {
           return {
             type: 'iframe',
             provider: 'youtube',
-            src: 'https://www.youtube.com/embed/' + ytMatch[1] + '?autoplay=1&mute=1&rel=0&playsinline=1'
+            src: 'https://www.youtube.com/embed/' + ytId + '?autoplay=1&mute=1&rel=0&playsinline=1'
           };
         }
 
@@ -2464,14 +2488,74 @@
         return { activeIndex: playlist.length - 1, item: playlist[playlist.length - 1], nextSwitchInMs: null };
       }
 
+      function classifyAutoNewsCategory(title, sourceDefaultCat) {
+        const text = String(title || '').toLowerCase();
+        if (/دۆلار|دینار|زێڕ|نەوت|ئابوور|بانک|بازاڕ|بۆرسە|مووچە|بودجە|وەبەرهێنان|gold|oil|market|stock|fed|economy|inflation|crypto|bitcoin|dollar/i.test(text)) {
+          return 'ئابووری';
+        }
+        if (/تەکنەلۆژیا|زیرەکی دەستکرد|ئایفۆن|ئەندرۆید|\bai\b|tech|openai|apple|google|nvidia/i.test(text)) {
+          return 'تەکنەلۆژیا';
+        }
+        if (/وەرزش|تۆپی پێ|خولی|گۆڵ|یاریزان|football|soccer|fifa|champions/i.test(text)) {
+          return 'وەرزش';
+        }
+        if (/کوردستان|هەولێر|سلێمانی|دهۆک|هەڵەبجە|کەرکووک|کەرکوک|هەرێم|پێشمەرگە|بەغدا|عێراق|مەزڵووم|ڕۆژئاوا|رۆژئاوا/i.test(text)) {
+          return 'کوردستان';
+        }
+        return sourceDefaultCat || 'جیهان';
+      }
+
+      function mergePostsWithAdminPriority(manualPosts, autoPosts, autoEnabled) {
+        const manual = Array.isArray(manualPosts)
+          ? manualPosts.filter(function (p) { return p && !p.isAuto; })
+          : [];
+        // Keep manual admin posts strictly on top (pinned first, then newest)
+        const sortedManual = manual.slice().sort(function (a, b) {
+          if (Boolean(b.isPinned) !== Boolean(a.isPinned)) return b.isPinned ? 1 : -1;
+          return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+        });
+        if (autoEnabled === false) {
+          return sortedManual;
+        }
+        const seenTitles = new Set(sortedManual.map(function (p) { return String(p.title || '').trim().toLowerCase(); }));
+        const autoList = Array.isArray(autoPosts)
+          ? autoPosts.filter(function (p) {
+              if (!p || !p.title) return false;
+              const key = String(p.title).trim().toLowerCase();
+              if (seenTitles.has(key)) return false;
+              seenTitles.add(key);
+              return true;
+            })
+          : [];
+        return sortedManual.concat(autoList);
+      }
+
+      function shouldUseAutoNewsOnTv(tvState, autoPosts) {
+        if (!tvState || tvState.autoNewsEnabled === false) return false;
+        if (!Array.isArray(autoPosts) || autoPosts.length === 0) return false;
+        // If Admin configured a Timed Playlist Queue, Admin's playlist ALWAYS takes priority
+        if (tvState.visualMode !== 'clear' && Array.isArray(tvState.playlist) && tvState.playlist.length > 0) {
+          return false;
+        }
+        // If Admin explicitly published a custom TV broadcast (and didn't clear it), Admin takes priority
+        if (tvState.hasCustomTvBroadcast === true && tvState.visualMode !== 'clear') {
+          return false;
+        }
+        return true;
+      }
+
       window.__NEWS_CORE__ = {
         BG_PRESETS: BG_PRESETS,
+        extractYouTubeVideoId: extractYouTubeVideoId,
         parseVideoEmbedUrl: parseVideoEmbedUrl,
         parseBackgroundAudioUrl: parseBackgroundAudioUrl,
         computeTickerAdd: computeTickerAdd,
         buildHeadlineRotationList: buildHeadlineRotationList,
         getNextHeadlineIndex: getNextHeadlineIndex,
         resolveScheduledMedia: resolveScheduledMedia,
+        classifyAutoNewsCategory: classifyAutoNewsCategory,
+        mergePostsWithAdminPriority: mergePostsWithAdminPriority,
+        shouldUseAutoNewsOnTv: shouldUseAutoNewsOnTv,
         shouldTriggerAdminDialog: shouldTriggerAdminDialog,
         buildSharePayload: buildSharePayload,
         wrapCanvasLines: wrapCanvasLines,
@@ -2529,12 +2613,22 @@
         playlist: [],
         playlistStartedAtMs: 0,
         playlistLoop: false,
+        autoNewsEnabled: true,
+        hasCustomTvBroadcast: false,
         tickerItems: [
           'کەشێکی ئارام لە شەقامە سەرەکییەکانی هەولێر و ڕێکارە خزمەتگوزارییەکان چڕتر دەکرێنەوە',
           'بەهای دینار و بازاڕە داراییەکان لە هەرێمی کوردستان لە ئاستێکی جێگیردان',
           'پەخشی ڕاستەوخۆی هەواڵەکان لە کەناڵی هەواڵەکانی ئەیوبی — هەموو هەواڵێکی نوێ بە خێرایی و ڕاستەوخۆ'
         ]
       };
+
+      const AUTO_NEWS_FEEDS = [
+        { url: 'https://www.kurdistan24.net/ckb/rss.xml', source: 'کوردستان ٢٤', defaultCat: 'کوردستان' },
+        { url: 'https://www.knnc.net/rss.aspx', source: 'KNN کوردستان', defaultCat: 'کوردستان' },
+        { url: 'https://www.sharpress.net/rss.aspx', source: 'شارپرێس', defaultCat: 'کوردستان' },
+        { url: 'https://rojnews.news/feed/', source: 'ڕۆژنیوز', defaultCat: 'کوردستان' },
+        { url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', source: 'ئابووری جیهان · CNBC', defaultCat: 'ئابووری' }
+      ];
 
       const DEMO_POSTS = [
         {
@@ -2604,6 +2698,10 @@
       let appState = {
         tv: Object.assign({}, DEFAULT_TV_STATE),
         posts: [],
+        autoPosts: [],
+        autoTvIndex: 0,
+        autoNewsFetching: false,
+        postsInitializedFromDb: false,
         selectedCategory: 'هەموو',
         searchQuery: '',
         isAdmin: IS_PREVIEW_ADMIN,
@@ -2975,6 +3073,429 @@
         return canvas;
       }
 
+      function drawCoverSource(ctx, srcEl, srcW, srcH, targetW, targetH) {
+        if (!srcEl || !srcW || !srcH) return false;
+        const srcRatio = srcW / srcH;
+        const targetRatio = targetW / targetH;
+        let sx = 0, sy = 0, sw = srcW, sh = srcH;
+        if (srcRatio > targetRatio) {
+          sw = srcH * targetRatio;
+          sx = (srcW - sw) / 2;
+        } else {
+          sh = srcW / targetRatio;
+          sy = (srcH - sh) / 2;
+        }
+        ctx.drawImage(srcEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
+        return true;
+      }
+
+      function fillRoundedRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      async function captureLiveTvScreenshotCanvas() {
+        if (document.fonts && document.fonts.ready) {
+          try { await document.fonts.ready; } catch (_) {}
+        }
+        const W = 1280;
+        const H = 720;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Read the exact live TV state (including Auto-Pilot if currently airing) & active scheduled media
+        const tv = getEffectiveTvState();
+        const sched = (tv.visualMode !== 'clear' && Array.isArray(tv.playlist) && tv.playlist.length > 0)
+          ? resolveScheduledMedia(tv.playlist, tv.playlistStartedAtMs, Date.now(), Boolean(tv.playlistLoop))
+          : { item: null };
+        const activeMedia = sched.item || tv;
+
+        const visualHost = document.getElementById('tv-visual-layer');
+        const liveVideoEl = visualHost ? visualHost.querySelector('video') : null;
+        const liveImgEl = visualHost ? visualHost.querySelector('img') : null;
+        const liveSlideEl = visualHost ? visualHost.querySelector('.tv-slide-text') : null;
+        const liveClearEl = visualHost ? visualHost.querySelector('.tv-clear-slate') : null;
+        const liveIframeEl = visualHost ? visualHost.querySelector('iframe') : null;
+
+        const channelName = (document.getElementById('tv-bug-logo') && document.getElementById('tv-bug-logo').textContent.trim()) || tv.channelName || 'AYOUBI';
+        const channelSub = (document.getElementById('tv-bug-sub') && document.getElementById('tv-bug-sub').textContent.trim()) || tv.channelSub || 'هەواڵەکان';
+
+        // 1. Base Backdrop & Exact Live Visual Stage
+        const baseGrad = ctx.createLinearGradient(0, 0, W, H);
+        baseGrad.addColorStop(0, '#070914');
+        baseGrad.addColorStop(1, '#0d1328');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        let drewVisualFrame = false;
+
+        if (liveClearEl || tv.visualMode === 'clear') {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 44px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.fillText(channelName, W / 2, H * 0.44);
+          ctx.direction = 'rtl';
+          ctx.font = '600 22px K24Kurdish, Vazirmatn, sans-serif';
+          ctx.fillStyle = 'rgba(226,232,240,0.62)';
+          ctx.fillText('شاشەی پەخش پاککرایەوە — ئامادەیە بۆ پەخشی نوێ', W / 2, H * 0.54);
+          ctx.restore();
+          drewVisualFrame = true;
+        } else if (liveVideoEl && liveVideoEl.readyState >= 2 && liveVideoEl.videoWidth > 0) {
+          // Exact live HTML5 <video> frame currently playing on TV
+          try {
+            drewVisualFrame = drawCoverSource(ctx, liveVideoEl, liveVideoEl.videoWidth, liveVideoEl.videoHeight, W, H);
+          } catch (_) {
+            drewVisualFrame = false;
+          }
+        } else if (liveSlideEl || activeMedia.visualMode === 'text') {
+          // Exact styled text slide currently shown on TV
+          const preset = BG_PRESETS.find(function (p) { return p.id === activeMedia.bgPreset; }) || BG_PRESETS[0];
+          const c1 = activeMedia.bgColor1 || preset.c1;
+          const c2 = activeMedia.bgColor2 || preset.c2;
+          const slideGrad = ctx.createLinearGradient(0, 0, W, H);
+          slideGrad.addColorStop(0, c1);
+          slideGrad.addColorStop(1, c2);
+          ctx.fillStyle = slideGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          const rad = ctx.createRadialGradient(W * 0.25, H * 0.22, 40, W * 0.25, H * 0.22, W * 0.72);
+          rad.addColorStop(0, 'rgba(255,255,255,0.14)');
+          rad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = rad;
+          ctx.fillRect(0, 0, W, H);
+
+          const slideTxt = (liveSlideEl && liveSlideEl.textContent.trim()) || activeMedia.slideText || '';
+          if (slideTxt) {
+            ctx.save();
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 46px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = 18;
+            const lines = wrapCanvasLines(slideTxt, 34, 4);
+            const centerY = H * 0.36;
+            const lineH = 66;
+            const startY = centerY - ((lines.length - 1) * lineH) / 2;
+            lines.forEach(function (ln, idx) {
+              ctx.fillText(ln, W / 2, startY + idx * lineH);
+            });
+            ctx.restore();
+          }
+          drewVisualFrame = true;
+        } else if (liveImgEl) {
+          // Exact live photo currently visible inside #tv-visual-layer
+          const srcUrl = liveImgEl.currentSrc || liveImgEl.getAttribute('src') || activeMedia.imageUrl || '';
+          const safeImg = srcUrl ? await loadImageSafe(srcUrl) : null;
+          if (safeImg && safeImg.width > 0) {
+            drewVisualFrame = drawCoverSource(ctx, safeImg, safeImg.width, safeImg.height, W, H);
+          } else if (liveImgEl.complete && liveImgEl.naturalWidth > 0) {
+            try {
+              drewVisualFrame = drawCoverSource(ctx, liveImgEl, liveImgEl.naturalWidth, liveImgEl.naturalHeight, W, H);
+            } catch (_) {}
+          }
+        } else if (liveIframeEl || activeMedia.visualMode === 'video') {
+          // Embedded YouTube / TikTok / Facebook stream — capture YouTube HD frame (CORS-enabled) instead of wrong photo
+          const ytId = extractYouTubeVideoId(activeMedia.videoUrl || (liveIframeEl ? liveIframeEl.src : ''));
+          if (ytId) {
+            let ytImg = await loadImageSafe('https://i.ytimg.com/vi/' + ytId + '/maxresdefault.jpg');
+            if (!ytImg || ytImg.width <= 120) {
+              ytImg = await loadImageSafe('https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg');
+            }
+            if (ytImg && ytImg.width > 0) {
+              drewVisualFrame = drawCoverSource(ctx, ytImg, ytImg.width, ytImg.height, W, H);
+            }
+          }
+          if (!drewVisualFrame) {
+            // Sleek dark cinema studio broadcast slate for cross-origin iframes (never substitutes an unrelated photo)
+            const glow = ctx.createRadialGradient(W * 0.5, H * 0.35, 30, W * 0.5, H * 0.35, W * 0.55);
+            glow.addColorStop(0, 'rgba(99, 102, 241, 0.28)');
+            glow.addColorStop(1, 'rgba(7, 9, 20, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, W, H);
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '700 42px "JetBrains Mono", monospace';
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillText(channelName + ' LIVE', W / 2, H * 0.36);
+            ctx.restore();
+            drewVisualFrame = true;
+          }
+        }
+
+        // 2. Live Broadcast Vignette (only if visible on TV)
+        const vignetteEl = document.getElementById('tv-vignette');
+        const showVignette = vignetteEl ? (vignetteEl.style.display !== 'none') : true;
+        if (showVignette && tv.visualMode !== 'clear') {
+          const vig = ctx.createLinearGradient(0, 0, 0, H);
+          vig.addColorStop(0, 'rgba(4, 6, 16, 0.42)');
+          vig.addColorStop(0.28, 'rgba(4, 6, 16, 0.04)');
+          vig.addColorStop(0.62, 'rgba(4, 6, 16, 0.16)');
+          vig.addColorStop(1, 'rgba(4, 6, 16, 0.72)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 3. Top-Right Broadcast Channel Bug (matching live #tv-bug)
+        const bugW = 240;
+        const bugH = 46;
+        const bugX = W - bugW - 26;
+        const bugY = 22;
+        ctx.save();
+        fillRoundedRectPath(ctx, bugX, bugY, bugW, bugH, 10);
+        ctx.fillStyle = 'rgba(6, 9, 24, 0.76)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        const logoGrad = ctx.createLinearGradient(bugX + 122, bugY, bugX + 230, bugY);
+        logoGrad.addColorStop(0, '#38bdf8');
+        logoGrad.addColorStop(1, '#e879f9');
+        ctx.fillStyle = logoGrad;
+        ctx.fillText(channelName, bugX + 178, bugY + bugH / 2 + 1);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.38)';
+        ctx.fillRect(bugX + 114, bugY + 10, 1.5, 26);
+
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 18px K24Kurdish, Vazirmatn, sans-serif';
+        ctx.fillText(channelSub, bugX + 58, bugY + bugH / 2 + 1);
+        ctx.restore();
+
+        // 4. Exact Live Lower-Third Stack (only if #tv-lower-stack is visible)
+        const lowerStackEl = document.getElementById('tv-lower-stack');
+        const lowerVisible = lowerStackEl ? !lowerStackEl.classList.contains('hidden') : (tv.visualMode !== 'clear');
+
+        if (lowerVisible) {
+          const locBarEl = document.getElementById('tv-location-bar');
+          const locVisible = locBarEl ? !locBarEl.classList.contains('hidden') : Boolean(tv.locationText);
+          const locText = (document.getElementById('tv-location-text') && document.getElementById('tv-location-text').textContent.trim()) || tv.locationText || '';
+          const locSide = (document.getElementById('tv-location-side') && document.getElementById('tv-location-side').textContent.trim()) || 'ستۆدیۆی هەواڵەکان';
+
+          const hlBarEl = document.getElementById('tv-headline-bar');
+          const isBreakingLive = hlBarEl ? hlBarEl.classList.contains('breaking-mode') : Boolean(tv.isBreaking);
+          const liveHeadlineText = (document.getElementById('tv-headline-text') && document.getElementById('tv-headline-text').textContent.trim()) || tv.breakingHeadline || '';
+
+          const qrBoxEl = document.getElementById('tv-qr-box');
+          const showQrLive = qrBoxEl ? !qrBoxEl.classList.contains('hidden') : (tv.showQr !== false);
+          const qrLabelLive = (document.getElementById('tv-qr-label') && document.getElementById('tv-qr-label').textContent.trim()) || tv.qrLabel || 'AYOUBI.NEWS';
+
+          const clockTimeLive = (document.getElementById('tv-clock-time') && document.getElementById('tv-clock-time').textContent.trim()) || '00:00:00';
+          const clockTzLive = (document.getElementById('tv-clock-tz') && document.getElementById('tv-clock-tz').textContent.trim()) || 'ERB';
+
+          const tickerH = 44;
+          const headlineH = 122;
+          const locH = (locVisible && locText) ? 38 : 0;
+
+          const tickerY = H - tickerH;
+          const headlineY = tickerY - headlineH;
+          const locY = headlineY - locH;
+
+          // 4a. White Metallic Location Bar
+          if (locH > 0) {
+            const locGrad = ctx.createLinearGradient(0, locY, 0, locY + locH);
+            locGrad.addColorStop(0, '#f8fafc');
+            locGrad.addColorStop(1, '#dce3ee');
+            ctx.fillStyle = locGrad;
+            ctx.fillRect(0, locY, W, locH);
+
+            // Red live dot on right
+            ctx.fillStyle = '#dc2626';
+            fillRoundedRectPath(ctx, W - 36, locY + 13, 11, 11, 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 19px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.fillText(locText, W - 48, locY + locH / 2 + 1);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#334155';
+            ctx.font = '600 16px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.fillText(locSide, 26, locY + locH / 2 + 1);
+            ctx.restore();
+          }
+
+          // 4b. Main Headline Bar (Royal Indigo OR Breaking Crimson)
+          const hlGrad = ctx.createLinearGradient(0, headlineY, W, headlineY);
+          if (isBreakingLive) {
+            hlGrad.addColorStop(0, '#7f102d');
+            hlGrad.addColorStop(0.55, '#be123c');
+            hlGrad.addColorStop(1, '#6c0d24');
+          } else {
+            hlGrad.addColorStop(0, '#161458');
+            hlGrad.addColorStop(0.55, '#28208a');
+            hlGrad.addColorStop(1, '#14114c');
+          }
+          ctx.fillStyle = hlGrad;
+          ctx.fillRect(0, headlineY, W, headlineH);
+
+          // Top hairline highlight
+          ctx.fillStyle = isBreakingLive ? '#fb7185' : '#b94cff';
+          ctx.fillRect(0, headlineY, W, 3);
+
+          // QR Code + Label on left (matching live #tv-qr-box)
+          if (showQrLive) {
+            const qrSize = 78;
+            const qrX = 24;
+            const qrY = headlineY + (headlineH - qrSize) / 2;
+            ctx.save();
+            fillRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, 6);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            const qrMat = generateQrMatrix(tv.qrUrl || 'https://ayoubi.site/news');
+            const cell = (qrSize - 10) / qrMat.length;
+            ctx.fillStyle = '#090d1b';
+            for (let r = 0; r < qrMat.length; r++) {
+              for (let c = 0; c < qrMat.length; c++) {
+                if (qrMat[r][c]) {
+                  ctx.fillRect(qrX + 5 + c * cell, qrY + 5 + r * cell, Math.ceil(cell), Math.ceil(cell));
+                }
+              }
+            }
+            ctx.direction = 'ltr';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.font = '700 13px "JetBrains Mono", monospace';
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fillText(qrLabelLive, qrX + qrSize + 10, headlineY + headlineH - 28);
+            ctx.restore();
+          }
+
+          // Breaking Badge + Exact Current Headline Text (RTL)
+          let textRightX = W - 28;
+          if (isBreakingLive) {
+            ctx.save();
+            fillRoundedRectPath(ctx, W - 122, headlineY + 38, 94, 44, 6);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#9f1239';
+            ctx.font = '800 22px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.fillText('بەپەلە', W - 75, headlineY + 61);
+            ctx.restore();
+            textRightX = W - 140;
+          }
+
+          const hlLines = wrapCanvasLines(liveHeadlineText, isBreakingLive ? 42 : 48, 2);
+          ctx.save();
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = hlLines.length > 1 ? '700 33px K24Kurdish, Vazirmatn, sans-serif' : '700 38px K24Kurdish, Vazirmatn, sans-serif';
+          if (hlLines.length === 1) {
+            ctx.fillText(hlLines[0], textRightX, headlineY + headlineH / 2 + 2);
+          } else if (hlLines.length >= 2) {
+            ctx.fillText(hlLines[0], textRightX, headlineY + 40);
+            ctx.fillText(hlLines[1], textRightX, headlineY + 86);
+          }
+          ctx.restore();
+
+          // 4c. Bottom Clock + Ticker Strip (matching live #tv-ticker-bar)
+          ctx.fillStyle = '#110e42';
+          ctx.fillRect(0, tickerY, W, tickerH);
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillRect(0, tickerY, W, 1);
+
+          // Live Clock Box on left (HH:MM:SS ERB/GMT)
+          const clockW = 196;
+          ctx.fillStyle = '#09072b';
+          ctx.fillRect(0, tickerY, clockW, tickerH);
+          ctx.fillStyle = '#b94cff';
+          ctx.fillRect(clockW, tickerY, 4, tickerH);
+
+          ctx.save();
+          ctx.direction = 'ltr';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 18px "JetBrains Mono", monospace';
+          ctx.fillText(clockTimeLive + ' ' + clockTzLive, clockW / 2, tickerY + tickerH / 2 + 1);
+
+          // Live Ticker items clipped neatly to the right of clock box
+          ctx.beginPath();
+          ctx.rect(clockW + 12, tickerY, W - clockW - 24, tickerH);
+          ctx.clip();
+
+          const liveTickerItems = (Array.isArray(tv.tickerItems) && tv.tickerItems.length)
+            ? tv.tickerItems.filter(Boolean)
+            : (liveHeadlineText ? [liveHeadlineText] : ['پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی']);
+
+          let cursorX = W - 22;
+          ctx.textBaseline = 'middle';
+          for (let ti = 0; ti < liveTickerItems.length && cursorX > clockW + 40; ti++) {
+            const pillTxt = channelName;
+            ctx.font = '700 13px "JetBrains Mono", monospace';
+            const pillW = Math.max(62, ctx.measureText(pillTxt).width + 18);
+            const pillX = cursorX - pillW;
+            fillRoundedRectPath(ctx, pillX, tickerY + 10, pillW, 24, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.direction = 'ltr';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#151357';
+            ctx.fillText(pillTxt, pillX + pillW / 2, tickerY + tickerH / 2 + 1);
+
+            cursorX = pillX - 12;
+            const itemTxt = String(liveTickerItems[ti]);
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'right';
+            ctx.font = '600 18px K24Kurdish, Vazirmatn, sans-serif';
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillText(itemTxt, cursorX, tickerY + tickerH / 2 + 1);
+            const txtW = ctx.measureText(itemTxt).width;
+            cursorX = cursorX - txtW - 26;
+          }
+          ctx.restore();
+        }
+
+        return canvas;
+      }
+
+      window.__CAPTURE_TV_SCREENSHOT__ = captureLiveTvScreenshotCanvas;
+
+      async function downloadLiveTvScreenshot() {
+        try {
+          showToast('ئامادەکردنی سکرینشۆتی ڕاستەوخۆی تیڤی...', '');
+          const canvas = await captureLiveTvScreenshotCanvas();
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = 'ayoubi-tv-screenshot-' + Date.now() + '.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('سکرینشۆتی ڕاستەوخۆی تیڤی دابەزێنرا!', 'success');
+        } catch (err) {
+          showToast('کێشە لە گرتنی سکرینشۆتی تیڤی: ' + (err && err.message ? err.message : ''), 'error');
+        }
+      }
+
       async function downloadBroadcastPng(item, filenamePrefix) {
         try {
           showToast('ئامادەکردنی وێنەی HD...', '');
@@ -3047,7 +3568,7 @@
       }
 
       function syncHeadlineRotationLoop() {
-        const tv = appState.tv;
+        const tv = getEffectiveTvState();
         const nextList = tv.visualMode === 'clear'
           ? []
           : buildHeadlineRotationList(tv.breakingHeadline, tv.tickerItems);
@@ -3067,7 +3588,7 @@
           }
           if (headlineRotationList.length > 1) {
             headlineRotateTimer = setInterval(function () {
-              if (!headlineRotationList.length || appState.tv.visualMode === 'clear') return;
+              if (!headlineRotationList.length || getEffectiveTvState().visualMode === 'clear') return;
               headlineRotationIndex = getNextHeadlineIndex(headlineRotationList.length, headlineRotationIndex);
               applyCurrentHeadlineText(true);
             }, HEADLINE_ROTATE_MS);
@@ -3142,9 +3663,178 @@
       }
 
       let tvPlaylistTimer = null;
+      let autoTvRotateTimer = null;
+      let autoNewsRefreshTimer = null;
+
+      function stripHtmlText(htmlStr) {
+        return String(htmlStr || '')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&quot;/gi, '"')
+          .replace(/&#39;/gi, "'")
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function extractImgFromRssItem(item) {
+        if (!item) return '';
+        if (item.thumbnail && /^https?:\/\//i.test(item.thumbnail)) return item.thumbnail;
+        if (item.enclosure && item.enclosure.link && /^https?:\/\//i.test(item.enclosure.link) && (!item.enclosure.type || /image/i.test(item.enclosure.type))) {
+          return item.enclosure.link;
+        }
+        const html = String(item.description || '') + ' ' + String(item.content || '');
+        const m = html.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+        return (m && m[1]) ? m[1] : '';
+      }
+
+      function getEffectiveTvState() {
+        const tv = appState.tv || DEFAULT_TV_STATE;
+        if (!shouldUseAutoNewsOnTv(tv, appState.autoPosts)) {
+          return tv;
+        }
+        const list = appState.autoPosts;
+        const idx = appState.autoTvIndex % list.length;
+        const story = list[idx] || list[0];
+        const autoTickers = list.slice(0, 12).map(function (p) { return p.title; }).filter(Boolean);
+        return Object.assign({}, tv, {
+          visualMode: story.visualMode === 'tv_video' ? 'video' : (story.visualMode === 'tv_photo' && story.imageUrl ? 'photo' : 'text'),
+          videoUrl: story.videoUrl || '',
+          imageUrl: story.imageUrl || './erbil.jpg',
+          bgPreset: story.bgPreset || 'royal',
+          bgColor1: story.bgColor1 || '#151357',
+          bgColor2: story.bgColor2 || '#3724a3',
+          slideText: story.title || '',
+          locationText: story.locationText || ('ئۆتۆماتیک - ' + (story.category || 'کوردستان')),
+          breakingHeadline: story.title || tv.breakingHeadline,
+          isBreaking: Boolean(story.isBreaking),
+          tickerItems: autoTickers.length ? autoTickers : tv.tickerItems,
+          playlist: []
+        });
+      }
+
+      async function fetchAutoPilotNews(showFeedbackToast) {
+        if (appState.autoNewsFetching) return;
+        if (appState.tv.autoNewsEnabled === false && !showFeedbackToast) return;
+        appState.autoNewsFetching = true;
+        try {
+          const collected = [];
+          const presetCycle = ['royal', 'emerald', 'obsidian', 'aurora', 'crimson'];
+          const results = await Promise.all(AUTO_NEWS_FEEDS.map(async function (feed) {
+            try {
+              const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(feed.url);
+              const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              const tId = ctrl ? setTimeout(function () { ctrl.abort(); }, 7500) : null;
+              const resp = await fetch(apiUrl, ctrl ? { signal: ctrl.signal } : undefined);
+              if (tId) clearTimeout(tId);
+              if (!resp.ok) return [];
+              const json = await resp.json();
+              if (!json || json.status !== 'ok' || !Array.isArray(json.items)) return [];
+              return json.items.slice(0, 5).map(function (it, idx) {
+                const title = stripHtmlText(it.title || '');
+                if (!title) return null;
+                const cleanDesc = stripHtmlText(it.description || it.content || '').slice(0, 320);
+                const imgUrl = extractImgFromRssItem(it);
+                const linkUrl = String(it.link || '').trim();
+                const ytId = extractYouTubeVideoId(linkUrl);
+                const cat = classifyAutoNewsCategory(title, feed.defaultCat);
+                const preset = BG_PRESETS.find(function (p) { return p.id === presetCycle[idx % presetCycle.length]; }) || BG_PRESETS[0];
+                const parsedMs = it.pubDate ? Date.parse(it.pubDate.replace(' ', 'T') + 'Z') : NaN;
+                const createdMs = Number.isFinite(parsedMs) ? parsedMs : (Date.now() - idx * 120000);
+                return {
+                  id: 'auto_' + feed.source.replace(/\s+/g, '') + '_' + idx + '_' + Math.abs(title.split('').reduce(function (a, c) { return ((a << 5) - a) + c.charCodeAt(0); }, 0)),
+                  title: title,
+                  subtitle: cleanDesc || ('سەرچاوە: ' + feed.source + ' · هەواڵی ڕاستەوخۆی خۆکار'),
+                  body: (cleanDesc ? cleanDesc + '\n\n' : '') + 'سەرچاوەی هەواڵ: ' + feed.source + (linkUrl ? ('\n' + linkUrl) : ''),
+                  category: cat,
+                  visualMode: ytId ? 'tv_video' : (imgUrl ? 'tv_photo' : 'tv_text'),
+                  isBreaking: idx === 0 && feed.defaultCat === 'کوردستان',
+                  isPinned: false,
+                  isAuto: true,
+                  sourceName: feed.source,
+                  sourceLink: linkUrl,
+                  locationText: 'ئۆتۆماتیک - ' + feed.source,
+                  bgPreset: preset.id,
+                  bgColor1: preset.c1,
+                  bgColor2: preset.c2,
+                  imageUrl: ytId ? ('https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg') : imgUrl,
+                  videoUrl: ytId ? linkUrl : '',
+                  tickerLines: [feed.source + ' · ' + cat],
+                  createdAtMs: createdMs
+                };
+              }).filter(Boolean);
+            } catch (_) {
+              return [];
+            }
+          }));
+
+          results.forEach(function (arr) {
+            arr.forEach(function (item) { collected.push(item); });
+          });
+
+          // Deduplicate and sort newest first (prioritize items with real images slightly for richer TV look)
+          const seen = new Set();
+          const unique = [];
+          collected.sort(function (a, b) { return (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+          collected.forEach(function (p) {
+            const k = p.title.toLowerCase();
+            if (!seen.has(k)) {
+              seen.add(k);
+              unique.push(p);
+            }
+          });
+
+          if (unique.length > 0) {
+            appState.autoPosts = unique.slice(0, 20);
+            appState.autoTvIndex = 0;
+            renderTvStage();
+            renderNewsFeed();
+            if (showFeedbackToast) {
+              showToast('نوێترین هەواڵەکانی کوردستان و ئابووری جیهان هێنران (' + appState.autoPosts.length + ' هەواڵ)!', 'success');
+            }
+          } else if (showFeedbackToast) {
+            showToast('نەتوانرا ئێستا هەواڵی نوێ لە سەرچاوەکان بهێنرێت، دواتر خۆی هەوڵدەداتەوە.', 'error');
+          }
+        } finally {
+          appState.autoNewsFetching = false;
+        }
+      }
+
+      function ensureAutoNewsScheduler() {
+        if (autoNewsRefreshTimer) {
+          clearInterval(autoNewsRefreshTimer);
+          autoNewsRefreshTimer = null;
+        }
+        if (appState.tv.autoNewsEnabled !== false) {
+          if (!appState.autoPosts.length && !IS_AUTOSTART_PREVIEW) {
+            fetchAutoPilotNews(false);
+          }
+          autoNewsRefreshTimer = setInterval(function () {
+            if (appState.tv.autoNewsEnabled !== false && !IS_AUTOSTART_PREVIEW) {
+              fetchAutoPilotNews(false);
+            }
+          }, 5 * 60 * 1000);
+        }
+      }
 
       function renderTvStage() {
-        const tv = appState.tv;
+        const tv = getEffectiveTvState();
+        const usingAutoPilot = shouldUseAutoNewsOnTv(appState.tv, appState.autoPosts);
+
+        // Rotate automatically across live Auto-Pilot stories when TV is in Auto-Pilot mode
+        if (autoTvRotateTimer) {
+          clearTimeout(autoTvRotateTimer);
+          autoTvRotateTimer = null;
+        }
+        if (usingAutoPilot && appState.autoPosts.length > 1) {
+          autoTvRotateTimer = setTimeout(function () {
+            if (shouldUseAutoNewsOnTv(appState.tv, appState.autoPosts)) {
+              appState.autoTvIndex = (appState.autoTvIndex + 1) % appState.autoPosts.length;
+              renderTvStage();
+            }
+          }, 14000);
+        }
+
         document.getElementById('tv-bug-logo').textContent = tv.channelName || 'AYOUBI';
         document.getElementById('tv-bug-sub').textContent = tv.channelSub || 'هەواڵەکان';
         document.getElementById('tv-qr-label').textContent = tv.qrLabel || 'AYOUBI.NEWS';
@@ -3164,7 +3854,7 @@
         let activeMedia = {
           visualMode: tv.visualMode || 'photo',
           videoUrl: tv.videoUrl || '',
-          imageUrl: tv.imageUrl || './og-cover.jpg',
+          imageUrl: tv.imageUrl || './erbil.jpg',
           bgPreset: tv.bgPreset || 'royal',
           bgColor1: tv.bgColor1 || '#151357',
           bgColor2: tv.bgColor2 || '#3724a3',
@@ -3176,7 +3866,7 @@
             activeMedia = {
               visualMode: sched.item.visualMode || 'photo',
               videoUrl: sched.item.videoUrl || '',
-              imageUrl: sched.item.imageUrl || './og-cover.jpg',
+              imageUrl: sched.item.imageUrl || './erbil.jpg',
               bgPreset: sched.item.bgPreset || 'royal',
               bgColor1: sched.item.bgColor1 || '#151357',
               bgColor2: sched.item.bgColor2 || '#3724a3',
@@ -3227,7 +3917,7 @@
               '</div>';
           } else {
             vignetteEl.style.display = 'block';
-            const imgSrc = activeMedia.imageUrl || './og-cover.jpg';
+            const imgSrc = activeMedia.imageUrl || './erbil.jpg';
             visualHost.innerHTML = '<img class="tv-visual-photo" src="' + esc(imgSrc) + '" alt="پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی" />';
           }
         }
@@ -3340,16 +4030,29 @@
         document.getElementById('mobile-cat-nav').innerHTML = html;
       }
 
+      function getVisibleFeedPosts() {
+        const merged = mergePostsWithAdminPriority(
+          appState.posts,
+          appState.autoPosts,
+          appState.tv.autoNewsEnabled !== false
+        );
+        if (!merged.length && !appState.postsInitializedFromDb && IS_AUTOSTART_PREVIEW) {
+          return DEMO_POSTS.slice();
+        }
+        return merged;
+      }
+
       function renderPinnedStrip() {
         const strip = document.getElementById('pinned-strip');
-        const pinned = appState.posts.find(function (p) { return p.isPinned; }) || appState.posts[0];
+        const visible = getVisibleFeedPosts();
+        const pinned = visible.find(function (p) { return p.isPinned; }) || visible[0];
         if (!pinned) {
           strip.classList.add('hidden');
           return;
         }
         strip.classList.remove('hidden');
         document.getElementById('pinned-meta').textContent =
-          (pinned.isPinned ? 'پینکراو' : 'نوێترین') + ' · ' + (pinned.category || 'هەواڵ') + ' · ' + formatRelativeTimeKu(pinned.createdAtMs);
+          (pinned.isPinned ? 'پینکراو' : (pinned.isAuto ? 'ئۆتۆماتیک' : 'نوێترین')) + ' · ' + (pinned.category || 'هەواڵ') + ' · ' + formatRelativeTimeKu(pinned.createdAtMs);
         const titleEl = document.getElementById('pinned-title');
         titleEl.textContent = pinned.title;
         titleEl.onclick = function () { openArticleReader(pinned.id); };
@@ -3364,8 +4067,9 @@
         const grid = document.getElementById('news-grid');
         const q = appState.searchQuery.trim().toLowerCase();
         const cat = appState.selectedCategory;
+        const allVisible = getVisibleFeedPosts();
 
-        const filtered = appState.posts.filter(function (p) {
+        const filtered = allVisible.filter(function (p) {
           const catMatch = cat === 'هەموو' || (cat === 'بەپەلە' ? (p.isBreaking || p.category === 'بەپەلە') : p.category === cat);
           if (!catMatch) return false;
           if (!q) return true;
@@ -3384,6 +4088,7 @@
         grid.innerHTML = filtered.map(function (post) {
           const metaParts = [post.category || 'هەواڵ', formatRelativeTimeKu(post.createdAtMs)];
           if (post.isPinned) metaParts.unshift('پینکراو');
+          else if (post.isAuto) metaParts.unshift('ئۆتۆماتیک · ' + (post.sourceName || 'هەواڵی خۆکار'));
           return (
             '<article class="news-card">' +
               renderCardTvFrameHtml(post, false) +
@@ -3467,7 +4172,7 @@
       }
 
       async function openArticleReader(postId) {
-        let post = appState.posts.find(function (p) { return p.id === postId; });
+        let post = getVisibleFeedPosts().find(function (p) { return p.id === postId; });
         openModal('reader-modal');
 
         if (window.history && window.history.replaceState) {
@@ -3513,11 +4218,12 @@
       }
 
       function openShareModal(postOrNull) {
+        const effTv = getEffectiveTvState();
         const target = postOrNull || {
           id: '',
-          title: appState.tv.breakingHeadline || 'پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی',
-          subtitle: appState.tv.locationText || '',
-          isBreaking: appState.tv.isBreaking
+          title: effTv.breakingHeadline || 'پەخشی ڕاستەوخۆی کەناڵی هەواڵەکانی ئەیوبی',
+          subtitle: effTv.locationText || '',
+          isBreaking: effTv.isBreaking
         };
         const payload = buildSharePayload(target, window.location.origin + window.location.pathname);
         const body = document.getElementById('share-modal-body');
@@ -3538,7 +4244,7 @@
         document.getElementById('share-modal-native-btn').onclick = async function () {
           if (navigator.share) {
             try {
-              const canvas = await buildBroadcastCardCanvas(postOrNull || appState.tv);
+              const canvas = postOrNull ? await buildBroadcastCardCanvas(postOrNull) : await captureLiveTvScreenshotCanvas();
               const blob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
               if (blob && navigator.canShare) {
                 const file = new File([blob], 'ayoubi-news.png', { type: 'image/png' });
@@ -3656,6 +4362,8 @@
         document.getElementById('tv-inp-audio-enabled').checked = Boolean(tv.audioEnabled);
         document.getElementById('tv-inp-audio-url').value = tv.audioUrl || '';
         document.getElementById('tv-inp-playlist-loop').checked = Boolean(tv.playlistLoop);
+        const autoChk = document.getElementById('tv-inp-auto-news');
+        if (autoChk) autoChk.checked = tv.autoNewsEnabled !== false;
 
         updateTvFormVisibility();
         renderSwatches('tv-bg-swatches', appState.tvEditBgPreset, function (presetId) {
@@ -3908,21 +4616,27 @@
             appState.tv = normalized;
             try { localStorage.setItem(CACHE_TV_KEY, JSON.stringify(appState.tv)); } catch (_) {}
             renderTvStage();
+            renderNewsFeed();
+            ensureAutoNewsScheduler();
+          } else {
+            ensureAutoNewsScheduler();
           }
         }, function (err) {
           console.warn('TV live listener error:', err);
+          ensureAutoNewsScheduler();
         });
 
         // Real-time News Posts Listener (RTDB ayoubi_news/posts — instant push to every viewer!)
         let postsInitialized = false;
         db.ref(RTDB_META_PATH + '/initialized').on('value', function (metaSnap) {
           postsInitialized = Boolean(metaSnap.val());
+          appState.postsInitializedFromDb = postsInitialized;
         });
 
         db.ref(RTDB_POSTS_PATH).on('value', function (snap) {
           const raw = snap.val();
           if (!raw || typeof raw !== 'object') {
-            appState.posts = postsInitialized ? [] : DEMO_POSTS.slice();
+            appState.posts = [];
             try { localStorage.setItem(CACHE_POSTS_KEY, JSON.stringify(appState.posts)); } catch (_) {}
             renderNewsFeed();
             if (appState.isAdmin) renderManagePostsList();
@@ -3951,10 +4665,6 @@
           if (appState.isAdmin) renderManagePostsList();
         }, function (err) {
           console.warn('Posts live listener error:', err);
-          if (!appState.posts.length) {
-            appState.posts = DEMO_POSTS.slice();
-            renderNewsFeed();
-          }
         });
       }
 
@@ -3980,14 +4690,14 @@
 
           const pngPostEl = ev.target.closest('[data-png-post]');
           if (pngPostEl) {
-            const p = appState.posts.find(function (x) { return x.id === pngPostEl.getAttribute('data-png-post'); });
+            const p = getVisibleFeedPosts().find(function (x) { return x.id === pngPostEl.getAttribute('data-png-post'); });
             if (p) downloadBroadcastPng(p, 'ayoubi-news');
             return;
           }
 
           const sharePostEl = ev.target.closest('[data-share-post]');
           if (sharePostEl) {
-            const p = appState.posts.find(function (x) { return x.id === sharePostEl.getAttribute('data-share-post'); });
+            const p = getVisibleFeedPosts().find(function (x) { return x.id === sharePostEl.getAttribute('data-share-post'); });
             if (p) openShareModal(p);
             return;
           }
@@ -4053,7 +4763,8 @@
                 locationText: p.locationText || 'ڕاستەوخۆ - کەناڵی هەواڵەکانی ئەیوبی',
                 breakingHeadline: tickUpdate.breakingHeadline,
                 isBreaking: Boolean(p.isBreaking),
-                tickerItems: tickUpdate.tickerItems
+                tickerItems: tickUpdate.tickerItems,
+                hasCustomTvBroadcast: true
               }), 'پۆستەکە نێردرا بۆ سەر شاشەی تیڤی!');
             }
             return;
@@ -4159,27 +4870,7 @@
         });
 
         document.getElementById('tv-download-btn').addEventListener('click', function () {
-          const sched = resolveScheduledMedia(
-            appState.tv.playlist,
-            appState.tv.playlistStartedAtMs,
-            Date.now(),
-            Boolean(appState.tv.playlistLoop)
-          );
-          const activeMedia = sched.item || appState.tv;
-          downloadBroadcastPng({
-            visualMode: activeMedia.visualMode === 'text' ? 'tv_text' : 'tv_photo',
-            title: (document.getElementById('tv-headline-text') && document.getElementById('tv-headline-text').textContent) || appState.tv.breakingHeadline,
-            slideText: activeMedia.slideText || appState.tv.slideText,
-            imageUrl: activeMedia.imageUrl || appState.tv.imageUrl,
-            bgPreset: activeMedia.bgPreset || appState.tv.bgPreset,
-            bgColor1: activeMedia.bgColor1 || appState.tv.bgColor1,
-            bgColor2: activeMedia.bgColor2 || appState.tv.bgColor2,
-            locationText: appState.tv.locationText,
-            isBreaking: appState.tv.isBreaking,
-            showQr: appState.tv.showQr !== false,
-            tickerLines: (appState.tv.tickerItems || []).slice(0, 2),
-            qrUrl: appState.tv.qrUrl
-          }, 'ayoubi-tv-live');
+          downloadLiveTvScreenshot();
         });
 
         document.getElementById('tv-share-btn').addEventListener('click', function () {
@@ -4195,10 +4886,13 @@
               openAdminStudio();
             } else {
               document.getElementById('admin-login-error').style.display = 'none';
+              const emailInp = document.getElementById('admin-email-input');
+              const passInp = document.getElementById('admin-pass-input');
+              if (emailInp) emailInp.value = '';
+              if (passInp) passInp.value = '';
               openModal('admin-login-modal');
               setTimeout(function () {
-                const inp = document.getElementById('admin-email-input');
-                if (inp) inp.focus();
+                if (emailInp) emailInp.focus();
               }, 80);
             }
           }
@@ -4279,7 +4973,8 @@
           renderTickerAdminList();
           persistTvState(Object.assign({}, collectTvFormState(), {
             breakingHeadline: updated.breakingHeadline,
-            tickerItems: updated.tickerItems
+            tickerItems: updated.tickerItems,
+            hasCustomTvBroadcast: true
           }), 'هەواڵە نوێیەکە چووە سەر سەردێڕی شاشە و تیکەر!');
         });
 
@@ -4364,7 +5059,7 @@
           renderPlaylistAdminList();
           const shouldStartTimerNow = appState.tvEditPlaylist.length === 1;
           persistTvState(
-            Object.assign({}, collectTvFormState(), shouldStartTimerNow ? { playlistStartedAtMs: Date.now() } : {}),
+            Object.assign({}, collectTvFormState(), { hasCustomTvBroadcast: true }, shouldStartTimerNow ? { playlistStartedAtMs: Date.now() } : {}),
             durVal > 0 ? ('زیادکرا بۆ خشتەی پەخش (' + durVal + ' خولەک)!') : 'بە جێگیر (سابت) زیادکرا بۆ خشتەی پەخش!'
           );
         });
@@ -4379,7 +5074,7 @@
               appState.tvEditPlaylist.unshift(moved);
             }
             renderPlaylistAdminList();
-            persistTvState(Object.assign({}, collectTvFormState(), { playlistStartedAtMs: Date.now() }), 'پەخش دەستیپێکرد و کاتەکە ڕێستکرایەوە!');
+            persistTvState(Object.assign({}, collectTvFormState(), { hasCustomTvBroadcast: true, playlistStartedAtMs: Date.now() }), 'پەخش دەستیپێکرد و کاتەکە ڕێستکرایەوە!');
             return;
           }
           const upBtn = ev.target.closest('[data-pl-up]');
@@ -4433,18 +5128,47 @@
           persistTvState(collectTvFormState(), this.checked ? 'دووبارەبوونەوەی خشتەی پەخش هەڵکرا.' : 'خشتەی پەخش لەسەر کۆتا بابەت دەوەستێت.');
         });
 
-        // Save TV Broadcast
+        // Auto-Pilot News ON/OFF Checkbox & Quick Buttons
+        const autoNewsChk = document.getElementById('tv-inp-auto-news');
+        if (autoNewsChk) {
+          autoNewsChk.addEventListener('change', function () {
+            const enabled = this.checked;
+            persistTvState(
+              Object.assign({}, collectTvFormState(), { autoNewsEnabled: enabled }),
+              enabled ? 'پەخشی خۆکاری هەواڵ هەڵکرا!' : 'پەخشی خۆکاری هەواڵ کوژێنرایەوە!'
+            ).then(function () {
+              renderNewsFeed();
+              ensureAutoNewsScheduler();
+            });
+          });
+        }
+        const autoNewsToggleBtn = document.getElementById('tv-auto-news-toggle-btn');
+        if (autoNewsToggleBtn) {
+          autoNewsToggleBtn.addEventListener('click', function () {
+            if (!autoNewsChk) return;
+            autoNewsChk.checked = !autoNewsChk.checked;
+            autoNewsChk.dispatchEvent(new Event('change'));
+          });
+        }
+        const autoNewsRefreshBtn = document.getElementById('tv-auto-news-refresh-btn');
+        if (autoNewsRefreshBtn) {
+          autoNewsRefreshBtn.addEventListener('click', function () {
+            fetchAutoPilotNews(true);
+          });
+        }
+
+        // Save TV Broadcast (Admin custom broadcast ALWAYS takes priority over Auto-Pilot!)
         document.getElementById('tv-save-broadcast-btn').addEventListener('click', function () {
           viewerLocalAudioMuted = false;
           const nextState = collectTvFormState();
-          // If user updated main media without playlist, ensure it broadcasts immediately
+          nextState.hasCustomTvBroadcast = nextState.visualMode !== 'clear';
           if (!nextState.playlistStartedAtMs && nextState.playlist.length > 0) {
             nextState.playlistStartedAtMs = Date.now();
           }
           persistTvState(nextState, 'شاشەی تیڤی بۆ هەموو بینەران بە سەرکەوتوویی نوێکرایەوە!');
         });
 
-        // Clear Entire TV Screen (also clears playlist and stops background music)
+        // Clear Entire TV Screen (hands back to Auto-Pilot if Auto-Pilot is ON, else blank slate)
         document.getElementById('tv-clear-screen-btn').addEventListener('click', function () {
           appState.tvEditMode = 'clear';
           appState.tvEditTickers = [];
@@ -4458,7 +5182,16 @@
           updateTvFormVisibility();
           renderTickerAdminList();
           renderPlaylistAdminList();
-          persistTvState(Object.assign({}, collectTvFormState(), { playlistStartedAtMs: 0 }), 'شاشەی تیڤی و خشتە و دەنگ بە تەواوی پاککرانەوە!');
+          const clearedState = Object.assign({}, collectTvFormState(), {
+            playlistStartedAtMs: 0,
+            hasCustomTvBroadcast: false
+          });
+          persistTvState(
+            clearedState,
+            clearedState.autoNewsEnabled !== false
+              ? 'شاشەکە پاککرایەوە و گەڕایەوە سەر پەخشی خۆکاری هەواڵ!'
+              : 'شاشەی تیڤی و خشتە و دەنگ بە تەواوی پاککرانەوە!'
+          );
         });
 
         // Post Composer Live Preview Inputs
@@ -4525,6 +5258,8 @@
           playlist: appState.tvEditPlaylist.map(function (x) { return Object.assign({}, x); }),
           playlistStartedAtMs: appState.tv.playlistStartedAtMs || Date.now(),
           playlistLoop: document.getElementById('tv-inp-playlist-loop').checked,
+          autoNewsEnabled: document.getElementById('tv-inp-auto-news') ? document.getElementById('tv-inp-auto-news').checked : (appState.tv.autoNewsEnabled !== false),
+          hasCustomTvBroadcast: Boolean(appState.tv.hasCustomTvBroadcast),
           tickerItems: appState.tvEditTickers.slice()
         };
       }

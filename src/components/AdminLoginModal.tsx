@@ -284,8 +284,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={lang === 'en' ? 'Email' : lang === 'ar' ? 'البريد الإلكتروني' : 'ئیمێڵ'}
-                dir="ltr"
+                placeholder={lang === 'en' ? 'Enter your email' : lang === 'ar' ? 'أدخل بريدك الإلكتروني' : 'ئیمێڵەکەت بنوسە'}
+                autoComplete="off"
+                dir={lang === 'en' ? 'ltr' : 'rtl'}
                 disabled={isLocked || loading}
                 style={{
                   width: '100%',

@@ -29,6 +29,16 @@ function staticTradingRoute(): Plugin {
             return;
           }
         }
+        if (cleanPath === '/slfa' || cleanPath === '/slfa/' || cleanPath === '/slfa/index.html') {
+          const htmlPath = path.resolve(process.cwd(), 'slfa/index.html');
+          if (fs.existsSync(htmlPath)) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            return;
+          }
+        }
         if (cleanPath.startsWith('/news/') && /\.(jpg|jpeg|png|webp|svg)$/i.test(cleanPath)) {
           const safeName = path.basename(cleanPath);
           const assetPath = path.resolve(process.cwd(), 'news', safeName);

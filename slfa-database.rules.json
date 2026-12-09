@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "slfa_private": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "groups": {
+          "$groupId": {
+            ".validate": "newData.hasChildren(['id', 'ownerUid', 'title', 'totalAmount', 'memberCount', 'startMonth']) && newData.child('ownerUid').val() === auth.uid && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 120 && newData.child('totalAmount').isNumber() && newData.child('totalAmount').val() > 0 && newData.child('memberCount').isNumber() && newData.child('memberCount').val() >= 2 && newData.child('memberCount').val() <= 120"
+          }
+        }
+      }
+    },
+    "slfa_public": {
+      ".read": false,
+      "$shareToken": {
+        ".read": "$shareToken.length >= 16 && data.exists() && data.child('shareEnabled').val() === true",
+        ".write": "auth != null && (!newData.exists() ? data.child('ownerUid').val() === auth.uid : (newData.child('ownerUid').val() === auth.uid && (!data.exists() || data.child('ownerUid').val() === auth.uid)))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['groupId', 'ownerUid', 'title', 'shareEnabled', 'members']) && newData.child('ownerUid').val() === auth.uid && newData.child('shareEnabled').isBoolean())"
+      }
+    }
+  }
+}
