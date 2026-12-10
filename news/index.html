@@ -1540,6 +1540,7 @@
       .tv-icon-btn svg { width: 13px; height: 13px; }
 
       .tv-location-bar { padding: 4px 10px; font-size: 0.72rem; min-height: 26px; }
+      #tv-location-side { display: none; }
       .tv-headline-bar { padding: 8px 10px; gap: 10px; min-height: 54px; }
       .tv-headline-text { font-size: 0.9rem; -webkit-line-clamp: 2; }
       .tv-qr-card { width: 42px; height: 42px; padding: 2px; }
@@ -1922,7 +1923,7 @@
                 </div>
               </div>
               <div id="tv-auto-news-hint" style="font-size:0.78rem;color:var(--text-muted);">
-                سەرەتا داگیرساوە: کاتێک تیڤی بەتاڵ بێت خۆکارانە نوێترین هەواڵی کوردستان و ئابووری جیهان دەهێنێت و بڵاوی دەکاتەوە. هەرکات خۆت پۆست یان پەخشێک دابنێیت، هی خۆت هەمیشە لە پێشتر دەبێت.
+                سەرەتا داگیرساوە: هەرکات هەواڵی تازە بێت (وەک AVA Media و K24)، ئەگەر ڤیدیۆی یوتوبی لەگەڵ بێت ڕاستەوخۆ لە شاشەی تیڤی پەخشی دەکات و سەردێڕەکەشی لە خوارەوەی شاشە دەردەکەوێت (بەپەلە بێت یان نا). هەرکات خۆت پەخشێک دابنێیت، هی خۆت لە پێشتر دەبێت.
               </div>
             </div>
 
@@ -2059,6 +2060,10 @@
                   <input type="checkbox" id="post-inp-pinned" />
                   <span>پینکردن لە سەرەوەی سایت</span>
                 </label>
+                <label class="toggle-row">
+                  <input type="checkbox" id="post-inp-push-tv" checked />
+                  <span>ڕاستەوخۆ لە شاشەی تیڤیش پەخشبکرێت</span>
+                </label>
               </div>
 
               <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:6px;">
@@ -2192,7 +2197,26 @@
         const url = String(rawUrl || '').trim();
         if (!url) return '';
         const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-        return (ytMatch && ytMatch[1]) ? ytMatch[1] : '';
+        if (ytMatch && ytMatch[1]) return ytMatch[1];
+        const guidMatch = url.match(/yt:video:([A-Za-z0-9_-]{11})/i);
+        return (guidMatch && guidMatch[1]) ? guidMatch[1] : '';
+      }
+
+      function extractYouTubeVideoIdFromRssItem(item) {
+        if (!item || typeof item !== 'object') return '';
+        const directFields = [
+          item.link,
+          item.guid,
+          item.enclosure && item.enclosure.link
+        ];
+        for (let i = 0; i < directFields.length; i++) {
+          const found = extractYouTubeVideoId(directFields[i]);
+          if (found) return found;
+        }
+        const blob = String(item.description || '') + ' ' + String(item.content || '');
+        if (!blob) return '';
+        const m = blob.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s"'<>]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+        return (m && m[1]) ? m[1] : '';
       }
 
       function parseVideoEmbedUrl(rawUrl) {
@@ -2211,7 +2235,7 @@
           return {
             type: 'iframe',
             provider: 'youtube',
-            src: 'https://www.youtube.com/embed/' + ytId + '?autoplay=1&mute=1&rel=0&playsinline=1'
+            src: 'https://www.youtube.com/embed/' + ytId + '?autoplay=1&mute=1&loop=1&playlist=' + ytId + '&rel=0&playsinline=1&enablejsapi=1&modestbranding=1'
           };
         }
 
@@ -2548,7 +2572,7 @@
         if (/بەپەلە|هەواڵی بەپەلە|عاجل|لە ئێستادا|تەقینەوە|هێرش|بوومەلەرزە|زەمینلەرزە|breaking news|urgent alert/.test(text)) {
           return true;
         }
-        if (isPriorityKurdish && createdAtMs && (Date.now() - createdAtMs) <= 75 * 60 * 1000) {
+        if (isPriorityKurdish && createdAtMs && (Date.now() - createdAtMs) <= 25 * 60 * 1000) {
           return true;
         }
         return false;
@@ -2676,6 +2700,49 @@
         return true;
       }
 
+      function resolveAutoTvVisual(story) {
+        if (!story || typeof story !== 'object') {
+          return { visualMode: 'photo', videoUrl: '', imageUrl: './erbil.jpg' };
+        }
+        const ytId = extractYouTubeVideoId(story.videoUrl || story.sourceLink || '');
+        if (ytId) {
+          return {
+            visualMode: 'video',
+            videoUrl: 'https://www.youtube.com/watch?v=' + ytId,
+            imageUrl: story.imageUrl || ('https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg')
+          };
+        }
+        if (story.videoUrl) {
+          const parsed = parseVideoEmbedUrl(story.videoUrl);
+          if (parsed && (parsed.type === 'video' || parsed.type === 'iframe')) {
+            return {
+              visualMode: 'video',
+              videoUrl: story.videoUrl,
+              imageUrl: story.imageUrl || (story.category === 'ئابووری' ? './economy.jpg' : './erbil.jpg')
+            };
+          }
+        }
+        if (story.imageUrl) {
+          return {
+            visualMode: 'photo',
+            videoUrl: '',
+            imageUrl: story.imageUrl
+          };
+        }
+        return {
+          visualMode: 'text',
+          videoUrl: '',
+          imageUrl: story.category === 'ئابووری' ? './economy.jpg' : './erbil.jpg'
+        };
+      }
+
+      function resolveAutoTvRotateMs(effectiveTv) {
+        if (effectiveTv && effectiveTv.visualMode === 'video' && effectiveTv.videoUrl) {
+          return 60000;
+        }
+        return 14000;
+      }
+
       function formatTelegramNewsText(post, baseUrl) {
         const prefix = post && post.isBreaking ? '🔴 هەواڵی بەپەلە' : '📺 هەواڵی نوێ';
         const src = (post && post.sourceName) ? post.sourceName : 'کەناڵی هەواڵەکانی ئەیوبی';
@@ -2800,6 +2867,7 @@
         BG_PRESETS: BG_PRESETS,
         AUTO_NEWS_FEEDS: null,
         extractYouTubeVideoId: extractYouTubeVideoId,
+        extractYouTubeVideoIdFromRssItem: extractYouTubeVideoIdFromRssItem,
         extractAudioAssetId: extractAudioAssetId,
         isTikTokUrl: isTikTokUrl,
         parseVideoEmbedUrl: parseVideoEmbedUrl,
@@ -2819,6 +2887,8 @@
         classifyAutoNewsCategory: classifyAutoNewsCategory,
         mergePostsWithAdminPriority: mergePostsWithAdminPriority,
         shouldUseAutoNewsOnTv: shouldUseAutoNewsOnTv,
+        resolveAutoTvVisual: resolveAutoTvVisual,
+        resolveAutoTvRotateMs: resolveAutoTvRotateMs,
         shouldTriggerAdminDialog: shouldTriggerAdminDialog,
         buildSharePayload: buildSharePayload,
         wrapCanvasLines: wrapCanvasLines,
@@ -3829,6 +3899,7 @@
       let lastRenderedTvMediaKey = '';
       let lastRenderedAudioKey = '';
       let viewerLocalAudioMuted = false;
+      let viewerYtVideoUnmuted = false;
       let headlineRotationList = [];
       let headlineRotationIndex = 0;
       let lastHeadlineSignature = '';
@@ -3852,15 +3923,18 @@
 
       function syncHeadlineRotationLoop() {
         const tv = getEffectiveTvState();
+        const lockToStoryHeadline = shouldUseAutoNewsOnTv(appState.tv, appState.autoPosts) || (tv.visualMode === 'video' && Boolean((tv.breakingHeadline || '').trim()));
         const nextList = tv.visualMode === 'clear'
           ? []
-          : buildHeadlineRotationList(tv.breakingHeadline, tv.tickerItems);
+          : (lockToStoryHeadline
+              ? buildHeadlineRotationList(tv.breakingHeadline, [])
+              : buildHeadlineRotationList(tv.breakingHeadline, tv.tickerItems));
         const sig = nextList.join('||');
 
         if (sig !== lastHeadlineSignature) {
           lastHeadlineSignature = sig;
           headlineRotationList = nextList;
-          // Always show the NEWEST headline immediately whenever updated
+          // Always show the NEWEST / active story headline immediately
           headlineRotationIndex = 0;
           if (headlineRotateTimer) {
             clearInterval(headlineRotateTimer);
@@ -3879,17 +3953,50 @@
         }
       }
 
+      function isTvStagePlayingVideo() {
+        const tv = getEffectiveTvState();
+        return tv.visualMode === 'video' && Boolean((tv.videoUrl || '').trim());
+      }
+
+      function applyActiveTvVideoMuteState() {
+        const videoEl = document.querySelector('#tv-visual-layer .tv-visual-video');
+        if (videoEl) {
+          videoEl.muted = !viewerYtVideoUnmuted;
+        }
+        const iframeEl = document.querySelector('#tv-visual-layer .tv-visual-iframe');
+        if (iframeEl && iframeEl.contentWindow && /youtube\.com\/embed\//i.test(iframeEl.src || '')) {
+          try {
+            iframeEl.contentWindow.postMessage(JSON.stringify({
+              event: 'command',
+              func: viewerYtVideoUnmuted ? 'unMute' : 'mute',
+              args: []
+            }), '*');
+            if (viewerYtVideoUnmuted) {
+              iframeEl.contentWindow.postMessage(JSON.stringify({
+                event: 'command',
+                func: 'playVideo',
+                args: []
+              }), '*');
+            }
+          } catch (_) {}
+        }
+      }
+
       function updateSoundButtonUI() {
         const btn = document.getElementById('tv-sound-btn');
         const lbl = document.getElementById('tv-sound-lbl');
         const icon = document.getElementById('tv-sound-icon');
         if (!btn) return;
-        const hasActiveChannelAudio = Boolean(appState.tv.audioEnabled && (appState.tv.audioUrl || '').trim());
-        btn.classList.toggle('hidden', !hasActiveChannelAudio);
-        if (!hasActiveChannelAudio) return;
+        const playingVideo = isTvStagePlayingVideo();
+        const hasBgAudio = Boolean(appState.tv.audioEnabled && (appState.tv.audioUrl || '').trim());
+        btn.classList.toggle('hidden', !playingVideo && !hasBgAudio);
+        if (!playingVideo && !hasBgAudio) return;
 
-        const isPlaying = !viewerLocalAudioMuted;
+        const isPlaying = playingVideo ? viewerYtVideoUnmuted : !viewerLocalAudioMuted;
         btn.classList.toggle('sound-active', isPlaying);
+        btn.title = playingVideo
+          ? (isPlaying ? 'بێدەنگکردنی ڤیدیۆی هەواڵ' : 'لادانی بێدەنگی ڤیدیۆی هەواڵ')
+          : 'دەنگی میوزیکی کەناڵ';
         if (lbl) lbl.textContent = isPlaying ? 'دەنگ: کراوە' : 'دەنگ: بێدەنگ';
         if (icon) {
           icon.innerHTML = isPlaying
@@ -3969,7 +4076,8 @@
         const tv = appState.tv;
         const host = document.getElementById('tv-bg-audio-host');
         if (!host) return;
-        const shouldPlay = Boolean(tv.audioEnabled && (tv.audioUrl || '').trim() && !viewerLocalAudioMuted);
+        const videoSpeaking = isTvStagePlayingVideo() && viewerYtVideoUnmuted;
+        const shouldPlay = Boolean(tv.audioEnabled && (tv.audioUrl || '').trim() && !viewerLocalAudioMuted && !videoSpeaking);
         const audioKey = shouldPlay ? ('ON|' + tv.audioUrl.trim()) : 'OFF';
 
         updateSoundButtonUI();
@@ -4069,15 +4177,14 @@
           const prefix = p.isBreaking ? '🔴 بەپەلە: ' : '';
           return prefix + p.title + (p.sourceName ? (' (' + p.sourceName + ')') : '');
         }).filter(Boolean);
-        // Show rich photo on TV stage (even for YouTube news reports via HD thumbnail) so TV is never dark/blocked
-        const hasPhoto = Boolean(story.imageUrl);
-        const visualMode = hasPhoto ? 'photo' : 'text';
+        // Directly play YouTube / embeddable video on the live TV channel when present, with lower-third headline always shown
+        const resolvedVisual = resolveAutoTvVisual(story);
         const timeStr = formatPublishDateTimeKu(story.createdAtMs);
-        const locPrefix = story.isBreaking ? '🔴 هەواڵی بەپەلە · ' : '';
+        const locPrefix = story.isBreaking ? 'هەواڵی بەپەلە · ' : (resolvedVisual.visualMode === 'video' ? 'پەخشی ڤیدیۆیی · ' : '');
         return Object.assign({}, tv, {
-          visualMode: visualMode,
-          videoUrl: '',
-          imageUrl: story.imageUrl || (story.category === 'ئابووری' ? './economy.jpg' : './erbil.jpg'),
+          visualMode: resolvedVisual.visualMode,
+          videoUrl: resolvedVisual.videoUrl,
+          imageUrl: resolvedVisual.imageUrl,
           bgPreset: story.isBreaking ? 'crimson' : (story.bgPreset || 'royal'),
           bgColor1: story.isBreaking ? '#6e0d25' : (story.bgColor1 || '#151357'),
           bgColor2: story.isBreaking ? '#be123c' : (story.bgColor2 || '#3724a3'),
@@ -4113,7 +4220,8 @@
                 const cleanDesc = stripHtmlText(it.description || it.content || '').slice(0, 320);
                 const imgUrl = extractImgFromRssItem(it);
                 const linkUrl = String(it.link || '').trim();
-                const ytId = extractYouTubeVideoId(linkUrl);
+                const ytId = extractYouTubeVideoIdFromRssItem(it);
+                const videoWatchUrl = ytId ? ('https://www.youtube.com/watch?v=' + ytId) : '';
                 const cat = classifyAutoNewsCategory(title, feed.defaultCat);
                 const preset = BG_PRESETS.find(function (p) { return p.id === presetCycle[idx % presetCycle.length]; }) || BG_PRESETS[0];
                 const parsedMs = parseFeedPubDateMs(it.pubDate, feed.tzOffsetMin || 0);
@@ -4133,13 +4241,13 @@
                   isKurdish: Boolean(feed.isKurdish),
                   feedPriority: feed.priority || 2,
                   sourceName: feed.source,
-                  sourceLink: linkUrl,
+                  sourceLink: linkUrl || videoWatchUrl,
                   locationText: feed.source + ' · ' + formatPublishDateTimeKu(createdMs),
                   bgPreset: isBreaking ? 'crimson' : preset.id,
                   bgColor1: isBreaking ? '#6e0d25' : preset.c1,
                   bgColor2: isBreaking ? '#be123c' : preset.c2,
                   imageUrl: fallbackImg,
-                  videoUrl: ytId ? linkUrl : '',
+                  videoUrl: videoWatchUrl,
                   tickerLines: [feed.source + ' · ' + formatPublishDateTimeKu(createdMs)],
                   createdAtMs: createdMs
                 };
@@ -4153,7 +4261,7 @@
             arr.forEach(function (item) { collected.push(item); });
           });
 
-          // Deduplicate and sort: fresh Kurdish breaking news on top, then newest publish timestamp (boosting AVA Media & K24 on close timestamps)
+          // Deduplicate and sort: fresh Kurdish breaking news on top, then newest publish timestamp (boosting AVA Media / K24 & fresh YouTube reports on close timestamps)
           const seen = new Set();
           const unique = [];
           const nowMs = Date.now();
@@ -4161,8 +4269,10 @@
             const aUrgent = a.isBreaking && a.isKurdish && (nowMs - (a.createdAtMs || 0)) < 6 * 3600000 ? 1 : 0;
             const bUrgent = b.isBreaking && b.isKurdish && (nowMs - (b.createdAtMs || 0)) < 6 * 3600000 ? 1 : 0;
             if (bUrgent !== aUrgent) return bUrgent - aUrgent;
-            const aScore = (a.createdAtMs || 0) + (a.feedPriority === 1 ? 35 * 60000 : 0);
-            const bScore = (b.createdAtMs || 0) + (b.feedPriority === 1 ? 35 * 60000 : 0);
+            const aVidBoost = (a.videoUrl && (nowMs - (a.createdAtMs || 0)) < 4 * 3600000) ? 20 * 60000 : 0;
+            const bVidBoost = (b.videoUrl && (nowMs - (b.createdAtMs || 0)) < 4 * 3600000) ? 20 * 60000 : 0;
+            const aScore = (a.createdAtMs || 0) + (a.feedPriority === 1 ? 35 * 60000 : 0) + aVidBoost;
+            const bScore = (b.createdAtMs || 0) + (b.feedPriority === 1 ? 35 * 60000 : 0) + bVidBoost;
             return bScore - aScore;
           });
           collected.forEach(function (p) {
@@ -4174,8 +4284,12 @@
           });
 
           if (unique.length > 0) {
-            appState.autoPosts = unique.slice(0, 24);
-            appState.autoTvIndex = 0;
+            const prevTopId = (appState.autoPosts && appState.autoPosts[0]) ? appState.autoPosts[0].id : '';
+            const nextList = unique.slice(0, 24);
+            appState.autoPosts = nextList;
+            if (!prevTopId || (nextList[0] && nextList[0].id !== prevTopId)) {
+              appState.autoTvIndex = 0;
+            }
             try {
               localStorage.setItem(CACHE_AUTO_POSTS_KEY, JSON.stringify(appState.autoPosts.slice(0, 15)));
             } catch (_) {}
@@ -4206,7 +4320,7 @@
         }
         if (appState.tv.autoNewsEnabled !== false) {
           if (!IS_AUTOSTART_PREVIEW) {
-            if (!appState.autoPosts.length || !appState.autoNewsLastFetchedAt || (Date.now() - appState.autoNewsLastFetchedAt > 120000)) {
+            if (!appState.autoPosts.length || !appState.autoNewsLastFetchedAt || (Date.now() - appState.autoNewsLastFetchedAt > 90000)) {
               appState.autoNewsLastFetchedAt = Date.now();
               fetchAutoPilotNews(false);
             }
@@ -4216,7 +4330,7 @@
               appState.autoNewsLastFetchedAt = Date.now();
               fetchAutoPilotNews(false);
             }
-          }, 3 * 60 * 1000);
+          }, 90 * 1000);
         }
       }
 
@@ -4224,18 +4338,19 @@
         const tv = getEffectiveTvState();
         const usingAutoPilot = shouldUseAutoNewsOnTv(appState.tv, appState.autoPosts);
 
-        // Rotate automatically across live Auto-Pilot stories when TV is in Auto-Pilot mode
+        // Rotate automatically across live Auto-Pilot stories when TV is in Auto-Pilot mode (60s for YouTube videos, 14s for photo/text)
         if (autoTvRotateTimer) {
           clearTimeout(autoTvRotateTimer);
           autoTvRotateTimer = null;
         }
         if (usingAutoPilot && appState.autoPosts.length > 1) {
+          const rotateWaitMs = resolveAutoTvRotateMs(tv);
           autoTvRotateTimer = setTimeout(function () {
             if (shouldUseAutoNewsOnTv(appState.tv, appState.autoPosts)) {
               appState.autoTvIndex = (appState.autoTvIndex + 1) % appState.autoPosts.length;
               renderTvStage();
             }
-          }, 14000);
+          }, rotateWaitMs);
         }
 
         document.getElementById('tv-bug-logo').textContent = tv.channelName || 'AYOUBI';
@@ -4301,12 +4416,20 @@
             const parsed = parseVideoEmbedUrl(activeMedia.videoUrl);
             if (parsed.type === 'video') {
               vignetteEl.style.display = 'none';
-              visualHost.innerHTML = '<video class="tv-visual-video" src="' + esc(parsed.src) + '" controls autoplay muted playsinline></video>';
+              visualHost.innerHTML = '<video class="tv-visual-video" src="' + esc(parsed.src) + '" controls autoplay ' + (viewerYtVideoUnmuted ? '' : 'muted ') + 'playsinline></video>';
             } else if (parsed.type === 'iframe') {
               vignetteEl.style.display = 'none';
               visualHost.innerHTML =
                 '<iframe class="tv-visual-iframe" src="' + esc(parsed.src) + '" ' +
                 'allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>';
+              const newIframe = visualHost.querySelector('.tv-visual-iframe');
+              if (newIframe) {
+                newIframe.addEventListener('load', function () {
+                  if (viewerYtVideoUnmuted) {
+                    applyActiveTvVideoMuteState();
+                  }
+                });
+              }
             } else {
               vignetteEl.style.display = 'block';
               visualHost.innerHTML = '<div class="tv-clear-slate"><div>لینکی ڤیدیۆ گونجاو نییە</div></div>';
@@ -4865,6 +4988,7 @@
       function readComposerDraft() {
         const rawLines = document.getElementById('post-inp-lines').value || '';
         const tickerLines = rawLines.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+        const pushChk = document.getElementById('post-inp-push-tv');
         return {
           id: document.getElementById('post-edit-id').value || '',
           title: document.getElementById('post-inp-title').value.trim(),
@@ -4874,6 +4998,7 @@
           visualMode: appState.composerMode,
           isBreaking: document.getElementById('post-inp-breaking').checked,
           isPinned: document.getElementById('post-inp-pinned').checked,
+          pushToTv: pushChk ? pushChk.checked : true,
           locationText: document.getElementById('post-inp-location').value.trim(),
           bgPreset: appState.composerBgPreset,
           bgColor1: document.getElementById('post-inp-c1').value,
@@ -4903,6 +5028,8 @@
       function resetComposerForm() {
         document.getElementById('post-edit-id').value = '';
         document.getElementById('post-composer-form').reset();
+        const pushChk = document.getElementById('post-inp-push-tv');
+        if (pushChk) pushChk.checked = true;
         appState.composerMode = 'tv_photo';
         appState.composerBgPreset = 'royal';
         document.getElementById('post-inp-c1').value = '#151357';
@@ -4941,6 +5068,8 @@
         document.getElementById('post-inp-body').value = post.body || '';
         document.getElementById('post-inp-breaking').checked = Boolean(post.isBreaking);
         document.getElementById('post-inp-pinned').checked = Boolean(post.isPinned);
+        const pushChk = document.getElementById('post-inp-push-tv');
+        if (pushChk) pushChk.checked = false;
         document.getElementById('post-submit-btn').textContent = 'نوێکردنەوەی هەواڵ';
         renderPostBgSwatches();
         updateComposerModeUI();
@@ -5866,10 +5995,17 @@
           }
         });
 
-        // Viewer local sound toggle (mutes/unmutes active channel background music)
+        // Viewer local sound toggle (unmutes/mutes active YouTube/HTML5 video on TV, or background channel music)
         document.getElementById('tv-sound-btn').addEventListener('click', function () {
-          viewerLocalAudioMuted = !viewerLocalAudioMuted;
-          syncTvBackgroundAudio(true);
+          if (isTvStagePlayingVideo()) {
+            viewerYtVideoUnmuted = !viewerYtVideoUnmuted;
+            applyActiveTvVideoMuteState();
+            syncTvBackgroundAudio(true);
+            updateSoundButtonUI();
+          } else {
+            viewerLocalAudioMuted = !viewerLocalAudioMuted;
+            syncTvBackgroundAudio(true);
+          }
         });
 
         document.getElementById('tv-download-btn').addEventListener('click', function () {
@@ -6481,6 +6617,24 @@
           } else {
             appState.posts.unshift(previewPost);
           }
+          if (draft.pushToTv && (record.visualMode === 'tv_video' && record.videoUrl || !editId)) {
+            const tickUpdate = computeTickerAdd(appState.tv.tickerItems, record.title);
+            await persistTvState(Object.assign({}, appState.tv, {
+              visualMode: record.visualMode === 'tv_video' ? 'video' : (record.visualMode === 'tv_text' ? 'text' : 'photo'),
+              videoUrl: record.videoUrl || '',
+              imageUrl: record.imageUrl || appState.tv.imageUrl,
+              bgPreset: record.bgPreset || 'royal',
+              bgColor1: record.bgColor1 || '#151357',
+              bgColor2: record.bgColor2 || '#3724a3',
+              slideText: record.subtitle || record.title,
+              locationText: record.locationText || 'ڕاستەوخۆ - کەناڵی هەواڵەکانی ئەیوبی',
+              breakingHeadline: tickUpdate.breakingHeadline,
+              isBreaking: Boolean(record.isBreaking),
+              tickerItems: tickUpdate.tickerItems,
+              playlist: [],
+              hasCustomTvBroadcast: true
+            }), 'هەواڵەکە بڵاوکرایەوە و خرایە سەر شاشەی تیڤی!');
+          }
           renderNewsFeed();
           renderManagePostsList();
           resetComposerForm();
@@ -6503,6 +6657,24 @@
             await db.ref(RTDB_POSTS_PATH + '/' + docId).update(payload);
           }
           await db.ref(RTDB_META_PATH + '/initialized').set(true);
+          if (draft.pushToTv && (record.visualMode === 'tv_video' && record.videoUrl || !editId)) {
+            const tickUpdate = computeTickerAdd(appState.tv.tickerItems, record.title);
+            await persistTvState(Object.assign({}, appState.tv, {
+              visualMode: record.visualMode === 'tv_video' ? 'video' : (record.visualMode === 'tv_text' ? 'text' : 'photo'),
+              videoUrl: record.videoUrl || '',
+              imageUrl: record.imageUrl || appState.tv.imageUrl,
+              bgPreset: record.bgPreset || 'royal',
+              bgColor1: record.bgColor1 || '#151357',
+              bgColor2: record.bgColor2 || '#3724a3',
+              slideText: record.subtitle || record.title,
+              locationText: record.locationText || 'ڕاستەوخۆ - کەناڵی هەواڵەکانی ئەیوبی',
+              breakingHeadline: tickUpdate.breakingHeadline,
+              isBreaking: Boolean(record.isBreaking),
+              tickerItems: tickUpdate.tickerItems,
+              playlist: [],
+              hasCustomTvBroadcast: true
+            }), 'هەواڵەکە بڵاوکرایەوە و ڕاستەوخۆ خرایە سەر شاشەی تیڤی!');
+          }
           if (!editId && tgState.enabled) {
             runTelegramDispatchCycle(false, [Object.assign({ id: docId }, payload)]);
           }
