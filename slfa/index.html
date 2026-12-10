@@ -442,7 +442,7 @@
       font-size: 0.85rem;
       font-weight: 600;
       padding: 4px 0;
-      text-align: right;
+      text-align: start;
     }
     .link-btn:hover { text-decoration: underline; }
 
@@ -732,7 +732,7 @@
     }
 
     .data-table th {
-      text-align: right;
+      text-align: start;
       padding: 12px 14px;
       background: var(--bg-elevated);
       color: var(--text-secondary);
@@ -964,6 +964,90 @@
       }
     }
 
+    /* ==================== LANGUAGE SWITCHER & GUIDE ==================== */
+    .lang-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      min-height: 30px;
+      padding: 4px 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .lang-btn:hover {
+      color: var(--text-primary);
+    }
+    .lang-btn.active {
+      background: var(--accent-indigo);
+      color: #ffffff;
+    }
+
+    .guide-steps-list {
+      display: grid;
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .guide-step-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+    .guide-step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .guide-step-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+    .guide-step-desc {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+    .guide-example-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      line-height: 1.7;
+    }
+
     @media (max-width: 640px) {
       .header-inner {
         height: auto;
@@ -977,6 +1061,9 @@
         width: 100%;
         gap: 16px;
         padding-top: 4px;
+      }
+      .header-action-zone {
+        flex-wrap: wrap;
       }
       .feature-list, .form-row-2, .form-row-3 {
         grid-template-columns: 1fr;
@@ -999,15 +1086,23 @@
     <div class="container header-inner">
       <a href="/slfa/" class="brand-wordmark" id="brand-home-link">سلفەی ئەیوبی</a>
 
-      <nav class="header-nav hidden" id="header-workspace-nav" aria-label="بەشەکانی سلفە">
-        <a href="#section-overview" class="header-nav-link active">کورتە</a>
-        <a href="#section-collection" class="header-nav-link">پارەکۆکردنەوەی مانگ</a>
-        <a href="#section-schedule" class="header-nav-link">خشتەی سرەکان</a>
-        <a href="#section-share" class="header-nav-link">لینکی شەیر و پاراستن</a>
+      <nav class="header-nav hidden" id="header-workspace-nav" aria-label="Navigation">
+        <a href="#section-overview" class="header-nav-link active" id="nav-link-overview">کورتە</a>
+        <a href="#section-collection" class="header-nav-link" id="nav-link-collection">پارەکۆکردنەوەی مانگ</a>
+        <a href="#section-schedule" class="header-nav-link" id="nav-link-schedule">خشتەی سرەکان</a>
+        <a href="#section-share" class="header-nav-link" id="nav-link-share">لینکی شەیر و پاراستن</a>
       </nav>
 
       <div class="header-action-zone" id="header-action-zone">
-        <a href="/" class="btn btn-secondary btn-sm">گەڕانەوە بۆ ماڵپەڕ</a>
+        <div class="lang-switcher" id="header-lang-switcher" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-set-lang="ku">کوردی</button>
+          <button type="button" class="lang-btn" data-set-lang="ar">عربي</button>
+          <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="hdr-guide-btn">؟ چۆن بەکاردێت</button>
+        <div id="header-auth-actions" style="display:flex;align-items:center;gap:8px;">
+          <a href="/" class="btn btn-secondary btn-sm" id="hdr-home-link">گەڕانەوە بۆ ماڵپەڕ</a>
+        </div>
       </div>
     </div>
   </header>
@@ -1016,43 +1111,55 @@
     <!-- LOADING CURTAIN -->
     <section id="view-loading" class="loading-curtain" aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
-      <div style="color: var(--text-secondary); font-size: 0.95rem;">پەیوەندیکردن بە داتابەیس و پشکنینی هەژمار...</div>
+      <div id="loading-text" style="color: var(--text-secondary); font-size: 0.95rem;">پەیوەندیکردن بە داتابەیس و پشکنینی هەژمار...</div>
     </section>
 
     <!-- VIEW 1: PUBLIC READ-ONLY LIVE LINK (?s=token) -->
-    <section id="view-public" class="workspace hidden" aria-label="بینینی ڕاستەوخۆی سلفە">
+    <section id="view-public" class="workspace hidden" aria-label="Live View">
       <div id="public-content"></div>
     </section>
 
     <!-- VIEW 2: AUTHENTICATION GATE (CREATE ACCOUNT OR LOGIN) -->
-    <section id="view-auth" class="auth-shell hidden" aria-label="چوونەژوورەوە یان دروستکردنی ئەکاونت">
+    <section id="view-auth" class="auth-shell hidden" aria-label="Sign in or Register">
       <div class="auth-intro">
-        <span class="auth-kicker">سیستەمی پارێزراوی سلفەی مانگانە · ayoubi.site/slfa</span>
-        <h1 class="auth-title">سلفەکەت بە ڕێکوپێکی و ئارامی بەڕێوەببە، خشتەکە ڕاستەوخۆ شەیر بکە</h1>
-        <p class="auth-desc">
+        <span class="auth-kicker" id="auth-kicker">سیستەمی پارێزراوی سلفەی مانگانە · ayoubi.site/slfa</span>
+        <h1 class="auth-title" id="auth-title">سلفەکەت بە ڕێکوپێکی و ئارامی بەڕێوەببە، خشتەکە ڕاستەوخۆ شەیر بکە</h1>
+        <p class="auth-desc" id="auth-desc">
           هەر کەسێک دەتوانێت بە خۆڕایی ئەکاونتێکی تایبەت بە خۆی دروستبکات، سلفەیەکی نوێ دابنێت، ناوی بەشداربووان و بڕی پارە و مانگی دەستپێک و کۆتایی ڕێکبخات، هەموو مانگێک پارەدان و وەرگرتن سەح بکات و لینکی تەنها بۆ ڤیو بۆ بەشداربووان بنێرێت.
         </p>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="auth-open-guide-btn">شێوازی بەکارهێنان (هەنگاو بە هەنگاو)</button>
+        </div>
         <ul class="feature-list">
           <li class="feature-item">
-            <h3>حیسابی خۆکاری سلفە</h3>
-            <p>نووسینی کۆی سلفە، ژمارەی نەفەر، پشکی مانگانە، مانگی دەستپێک و کۆتایی بە خۆکار.</p>
+            <h3 id="feat-1-title">حیسابی خۆکاری سلفە</h3>
+            <p id="feat-1-desc">نووسینی کۆی سلفە، ژمارەی نەفەر، پشکی مانگانە، مانگی دەستپێک و کۆتایی بە خۆکار.</p>
           </li>
           <li class="feature-item">
-            <h3>پارەکۆکردنەوە و سەحی مانگ</h3>
-            <p>کاتێک پارە کۆدەکەیتەوە بۆ خاوەن سرە، سەح لە ناوی ئەوانە بدە کە پارەیان داوە.</p>
+            <h3 id="feat-2-title">پارەکۆکردنەوە و سەحی مانگ</h3>
+            <p id="feat-2-desc">کاتێک پارە کۆدەکەیتەوە بۆ خاوەن سرە، سەح لە ناوی ئەوانە بدە کە پارەیان داوە.</p>
           </li>
           <li class="feature-item">
-            <h3>لینکی ڕاستەوخۆی تەنها بۆ ڤیو</h3>
-            <p>بەشداربووان بێ هیچ ئەگەرێکی گۆڕانکاری دەتوانن ڕاستەوخۆ خشتە و ژمارەی وەرگرتن ببینن.</p>
+            <h3 id="feat-3-title">لینکی ڕاستەوخۆی تەنها بۆ ڤیو</h3>
+            <p id="feat-3-desc">بەشداربووان بێ هیچ ئەگەرێکی گۆڕانکاری دەتوانن ڕاستەوخۆ خشتە و ژمارەی وەرگرتن ببینن.</p>
           </li>
           <li class="feature-item">
-            <h3>کۆنتڕۆڵی کوژاندنەوەی لینک</h3>
-            <p>کەی بتەوێت لینکەکە بکوژێنەرەوە یان پیشاندانی کۆکردنەوەی ئەم مانگە هەڵبکە و بکوژێنەوە.</p>
+            <h3 id="feat-4-title">کۆنتڕۆڵی کوژاندنەوەی لینک</h3>
+            <p id="feat-4-desc">کەی بتەوێت لینکەکە بکوژێنەرەوە یان پیشاندانی کۆکردنەوەی ئەم مانگە هەڵبکە و بکوژێنەوە.</p>
           </li>
         </ul>
       </div>
 
       <div class="auth-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+          <span style="font-size:0.82rem;color:var(--text-secondary);font-weight:600;" id="auth-lang-label">زمان / اللغة / Language</span>
+          <div class="lang-switcher" id="auth-lang-switcher" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-set-lang="ku">کوردی</button>
+            <button type="button" class="lang-btn" data-set-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+          </div>
+        </div>
+
         <div class="segmented-tabs" role="tablist">
           <button type="button" class="segmented-btn active" id="auth-tab-register" role="tab" aria-selected="true">دروستکردنی ئەکاونت</button>
           <button type="button" class="segmented-btn" id="auth-tab-login" role="tab" aria-selected="false">چوونەژوورەوە</button>
@@ -1061,19 +1168,19 @@
         <!-- REGISTER FORM -->
         <form id="register-form" class="form-grid" autocomplete="off">
           <div class="field">
-            <label class="field-label" for="reg-name">ناوی تەواوت (وەک سەرۆکی سلفە دەردەکەوێت)</label>
+            <label class="field-label" for="reg-name" id="lbl-reg-name">ناوی تەواوت (وەک سەرۆکی سلفە دەردەکەوێت)</label>
             <input class="input" id="reg-name" type="text" required maxlength="80" placeholder="نموونە: کاروان ئەحمەد" autocomplete="off" />
           </div>
           <div class="field">
-            <label class="field-label" for="reg-email">ئیمێڵ</label>
+            <label class="field-label" for="reg-email" id="lbl-reg-email">ئیمێڵ</label>
             <input class="input" id="reg-email" type="email" required maxlength="120" placeholder="ئیمێڵەکەت بنوسە" autocomplete="off" dir="ltr" />
           </div>
           <div class="field">
-            <label class="field-label" for="reg-password">وشەی نهێنی (لایەنی کەم ٦ پیت یان ژمارە)</label>
+            <label class="field-label" for="reg-password" id="lbl-reg-password">وشەی نهێنی (لایەنی کەم ٦ پیت یان ژمارە)</label>
             <input class="input" id="reg-password" type="password" required minlength="6" maxlength="100" placeholder="وشەی نهێنی دابنێ" autocomplete="new-password" dir="ltr" />
           </div>
           <div class="field">
-            <label class="field-label" for="reg-password-confirm">دووبارەکردنەوەی وشەی نهێنی</label>
+            <label class="field-label" for="reg-password-confirm" id="lbl-reg-pass2">دووبارەکردنەوەی وشەی نهێنی</label>
             <input class="input" id="reg-password-confirm" type="password" required minlength="6" maxlength="100" placeholder="وشەی نهێنی بنوسەرەوە" autocomplete="new-password" dir="ltr" />
           </div>
           <div id="reg-error" class="form-error hidden" role="alert"></div>
@@ -1083,11 +1190,11 @@
         <!-- LOGIN FORM -->
         <form id="login-form" class="form-grid hidden" autocomplete="off">
           <div class="field">
-            <label class="field-label" for="login-email">ئیمێڵ</label>
+            <label class="field-label" for="login-email" id="lbl-login-email">ئیمێڵ</label>
             <input class="input" id="login-email" type="email" required maxlength="120" placeholder="ئیمێڵەکەت بنوسە" autocomplete="off" dir="ltr" />
           </div>
           <div class="field">
-            <label class="field-label" for="login-password">وشەی نهێنی</label>
+            <label class="field-label" for="login-password" id="lbl-login-password">وشەی نهێنی</label>
             <input class="input" id="login-password" type="password" required maxlength="100" placeholder="وشەی نهێنیت بنوسە" autocomplete="current-password" dir="ltr" />
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1100,14 +1207,14 @@
     </section>
 
     <!-- VIEW 3: AUTHENTICATED OWNER WORKSPACE -->
-    <section id="view-dashboard" class="workspace hidden" aria-label="پانێڵی بەڕێوەبردنی سلفە">
+    <section id="view-dashboard" class="workspace hidden" aria-label="Workspace">
       <div id="dashboard-content"></div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>سلفەی ئەیوبی — هەموو داتاکان بە پارێزراوی لە داتابەیس هەڵدەگیرێن</span>
+      <span id="footer-copy">سلفەی ئەیوبی — هەموو داتاکان بە پارێزراوی لە داتابەیس هەڵدەگیرێن</span>
       <span>ayoubi.site/slfa</span>
     </div>
   </footer>
@@ -1122,46 +1229,46 @@
       <form id="salfa-form" class="form-grid">
         <div class="form-row-2">
           <div class="field">
-            <label class="field-label" for="sf-title">ناوی سلفە</label>
+            <label class="field-label" for="sf-title" id="lbl-sf-title">ناوی سلفە</label>
             <input class="input" id="sf-title" type="text" required maxlength="100" placeholder="نموونە: سلفەی مانگانەی هاوڕێیان" />
           </div>
           <div class="field">
-            <label class="field-label" for="sf-currency">جۆری دراو</label>
+            <label class="field-label" for="sf-currency" id="lbl-sf-currency">جۆری دراو</label>
             <select class="select" id="sf-currency">
-              <option value="IQD">دیناری عێراقی (د.ع)</option>
-              <option value="USD">دۆلاری ئەمریکی ($)</option>
+              <option value="IQD" id="opt-cur-iqd">دیناری عێراقی (د.ع)</option>
+              <option value="USD" id="opt-cur-usd">دۆلاری ئەمریکی ($)</option>
             </select>
           </div>
         </div>
 
         <div class="form-row-3">
           <div class="field">
-            <label class="field-label" for="sf-per-person">پشکی مانگانەی هەر نەفەرێک</label>
+            <label class="field-label" for="sf-per-person" id="lbl-sf-per-person">پشکی مانگانەی هەر نەفەرێک</label>
             <input class="input tabular" id="sf-per-person" type="number" min="1" step="any" required placeholder="100000" />
           </div>
           <div class="field">
-            <label class="field-label" for="sf-member-count">چەند نەفەرە (مانگ)</label>
+            <label class="field-label" for="sf-member-count" id="lbl-sf-member-count">چەند نەفەرە (مانگ)</label>
             <input class="input tabular" id="sf-member-count" type="number" min="2" max="120" step="1" required placeholder="15" />
           </div>
           <div class="field">
-            <label class="field-label" for="sf-total">کۆی گشتی سلفەکە (بۆ هەر سرەیەک)</label>
+            <label class="field-label" for="sf-total" id="lbl-sf-total">کۆی گشتی سلفەکە (بۆ هەر سرەیەک)</label>
             <input class="input tabular" id="sf-total" type="number" min="1" step="any" required placeholder="1500000" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div class="field">
-            <label class="field-label" for="sf-start-month">مانگی دەستپێکردن</label>
+            <label class="field-label" for="sf-start-month" id="lbl-sf-start-month">مانگی دەستپێکردن</label>
             <input class="input tabular" id="sf-start-month" type="month" required />
           </div>
           <div class="field">
-            <label class="field-label">مانگی تەواوبوون (بە خۆکار هەژمار دەکرێت)</label>
+            <label class="field-label" id="lbl-sf-end-month">مانگی تەواوبوون (بە خۆکار هەژمار دەکرێت)</label>
             <div class="input" id="sf-end-preview" style="display:flex;align-items:center;color:var(--accent-cyan);font-weight:600;">—</div>
           </div>
         </div>
 
         <div class="field" id="sf-members-wrap">
-          <label class="field-label" for="sf-members-bulk">ناوی بەشداربووان بە ڕیزبەندی سرە (هەر دێڕێک ناوێک — یان بە خۆکار ژمارە دەدرێت ئەگەر کەمتر بێت)</label>
+          <label class="field-label" for="sf-members-bulk" id="lbl-sf-members-bulk">ناوی بەشداربووان بە ڕیزبەندی سرە (هەر دێڕێک ناوێک — یان بە خۆکار ژمارە دەدرێت ئەگەر کەمتر بێت)</label>
           <textarea class="textarea" id="sf-members-bulk" placeholder="ئارام محەمەد&#10;سارا عەلی&#10;هێمن عومەر&#10;..."></textarea>
         </div>
 
@@ -1186,15 +1293,15 @@
       <form id="member-form" class="form-grid">
         <input type="hidden" id="edit-member-id" />
         <div class="field">
-          <label class="field-label" for="edit-member-name">ناوی بەشداربوو</label>
+          <label class="field-label" for="edit-member-name" id="lbl-edit-member-name">ناوی بەشداربوو</label>
           <input class="input" id="edit-member-name" type="text" required maxlength="80" />
         </div>
         <div class="field">
-          <label class="field-label" for="edit-member-phone">ژمارە مۆبایل یان تێبینی (ئارەزوومەندانە)</label>
+          <label class="field-label" for="edit-member-phone" id="lbl-edit-member-phone">ژمارە مۆبایل یان تێبینی (ئارەزوومەندانە)</label>
           <input class="input" id="edit-member-phone" type="text" maxlength="60" placeholder="0750..." />
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-          <button type="submit" class="btn btn-primary">نوێکردنەوە</button>
+          <button type="submit" class="btn btn-primary" id="save-member-btn">نوێکردنەوە</button>
         </div>
       </form>
     </div>
@@ -1211,6 +1318,20 @@
     </div>
   </div>
 
+  <!-- HOW TO USE GUIDE MODAL (KURDISH / ARABIC / ENGLISH) -->
+  <div class="modal-backdrop" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-card" style="max-width:720px;">
+      <div class="modal-head">
+        <div>
+          <h2 class="panel-title" id="guide-modal-title">شێوازی بەکارهێنانی بەرنامەی سلفە</h2>
+          <p class="panel-subtitle" id="guide-modal-subtitle">ڕێنمایی ئاسان و هەنگاو بە هەنگاو بە هەر سێ زمانی کوردی، عەرەبی و ئینگلیزی</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-guide-modal-btn">داخستن</button>
+      </div>
+      <div id="guide-modal-body"></div>
+    </div>
+  </div>
+
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
 
   <script>
@@ -1221,20 +1342,797 @@
       // 1. PURE CALCULATION, SCHEDULE & SECURITY PROJECTION CORE
       //    Exposed on window.__SLFA_CORE__ for unit verification
       // =========================================================================
-      const KURDISH_MONTHS = [
-        'کانوونی دووەم',
-        'شوبات',
-        'ئادار',
-        'نیسان',
-        'ئایار',
-        'حوزەیران',
-        'تەمووز',
-        'ئاب',
-        'ئەیلوول',
-        'تشرینی یەکەم',
-        'تشرینی دووەم',
-        'کانوونی یەکەم'
-      ];
+      const STORAGE_LANG_KEY = 'slfa_lang_v1';
+
+      const I18N = {
+        ku: {
+          dir: 'rtl',
+          htmlLang: 'ckb',
+          pageTitle: 'سلفەی ئەیوبی | سیستەمی پارێزراوی بەڕێوەبردنی سلفە — ayoubi.site/slfa',
+          brandName: 'سلفەی ئەیوبی',
+          navOverview: 'کورتە',
+          navCollection: 'پارەکۆکردنەوەی مانگ',
+          navSchedule: 'خشتەی سرەکان',
+          navShare: 'لینکی شەیر و پاراستن',
+          guideBtnHdr: '؟ چۆن بەکاردێت',
+          homeLink: 'گەڕانەوە بۆ ماڵپەڕ',
+          newSalfaHdr: '+ سلفەی نوێ',
+          logoutBtn: 'چوونەدەرەوە',
+          createYourOwnBtn: 'دروستکردنی سلفەی خۆت',
+          loadingText: 'پەیوەندیکردن بە داتابەیس و پشکنینی هەژمار...',
+          footerCopy: 'سلفەی ئەیوبی — هەموو داتاکان بە پارێزراوی لە داتابەیس هەڵدەگیرێن',
+          currencySymbolIqd: 'د.ع',
+          currencyOptIqd: 'دیناری عێراقی (د.ع)',
+          currencyOptUsd: 'دۆلاری ئەمریکی ($)',
+          months: [
+            'کانوونی دووەم', 'شوبات', 'ئادار', 'نیسان', 'ئایار', 'حوزەیران',
+            'تەمووز', 'ئاب', 'ئەیلوول', 'تشرینی یەکەم', 'تشرینی دووەم', 'کانوونی یەکەم'
+          ],
+          monthWord: 'مانگ',
+          memberPrefix: 'بەشداربووی ',
+          defaultLeader: 'سەرۆکی سلفە',
+
+          // Auth Gate
+          authKicker: 'سیستەمی پارێزراوی سلفەی مانگانە · ayoubi.site/slfa',
+          authTitle: 'سلفەکەت بە ڕێکوپێکی و ئارامی بەڕێوەببە، خشتەکە ڕاستەوخۆ شەیر بکە',
+          authDesc: 'هەر کەسێک دەتوانێت بە خۆڕایی ئەکاونتێکی تایبەت بە خۆی دروستبکات، سلفەیەکی نوێ دابنێت، ناوی بەشداربووان و بڕی پارە و مانگی دەستپێک و کۆتایی ڕێکبخات، هەموو مانگێک پارەدان و وەرگرتن سەح بکات و لینکی تەنها بۆ ڤیو بۆ بەشداربووان بنێرێت.',
+          authOpenGuideBtn: 'شێوازی بەکارهێنان (هەنگاو بە هەنگاو)',
+          authLangLabel: 'زمان / اللغة / Language',
+          feat1Title: 'حیسابی خۆکاری سلفە',
+          feat1Desc: 'نووسینی کۆی سلفە، ژمارەی نەفەر، پشکی مانگانە، مانگی دەستپێک و کۆتایی بە خۆکار.',
+          feat2Title: 'پارەکۆکردنەوە و سەحی مانگ',
+          feat2Desc: 'کاتێک پارە کۆدەکەیتەوە بۆ خاوەن سرە، سەح لە ناوی ئەوانە بدە کە پارەیان داوە.',
+          feat3Title: 'لینکی ڕاستەوخۆی تەنها بۆ ڤیو',
+          feat3Desc: 'بەشداربووان بێ هیچ ئەگەرێکی گۆڕانکاری دەتوانن ڕاستەوخۆ خشتە و ژمارەی وەرگرتن ببینن.',
+          feat4Title: 'کۆنتڕۆڵی کوژاندنەوەی لینک',
+          feat4Desc: 'کەی بتەوێت لینکەکە بکوژێنەرەوە یان پیشاندانی کۆکردنەوەی ئەم مانگە هەڵبکە و بکوژێنەوە.',
+          tabRegister: 'دروستکردنی ئەکاونت',
+          tabLogin: 'چوونەژوورەوە',
+          lblRegName: 'ناوی تەواوت (وەک سەرۆکی سلفە دەردەکەوێت)',
+          phRegName: 'نموونە: کاروان ئەحمەد',
+          lblEmail: 'ئیمێڵ',
+          phEmail: 'ئیمێڵەکەت بنوسە',
+          lblRegPass: 'وشەی نهێنی (لایەنی کەم ٦ پیت یان ژمارە)',
+          phRegPass: 'وشەی نهێنی دابنێ',
+          lblRegPass2: 'دووبارەکردنەوەی وشەی نهێنی',
+          phRegPass2: 'وشەی نهێنی بنوسەرەوە',
+          regSubmitBtn: 'دروستکردنی ئەکاونت و دەستپێکردن',
+          regSubmitting: 'لە دروستکردندایە...',
+          lblLoginPass: 'وشەی نهێنی',
+          phLoginPass: 'وشەی نهێنیت بنوسە',
+          forgotPassBtn: 'وشەی نهێنیت لەبیرچووە؟',
+          loginSubmitBtn: 'چوونەژوورەوە بۆ ئەکاونتەکەم',
+          checking: 'پشکنین...',
+
+          // Modals
+          salfaModalCreate: 'دروستکردنی سلفەی نوێ',
+          salfaModalEdit: 'دەستکاری زانیاری سلفە',
+          close: 'داخستن',
+          cancel: 'پاشگەزبوونەوە',
+          saveToDb: 'پاشەکەوتکردن لە داتابەیس',
+          lblSfTitle: 'ناوی سلفە',
+          phSfTitle: 'نموونە: سلفەی مانگانەی هاوڕێیان',
+          lblSfCurrency: 'جۆری دراو',
+          lblSfPerPerson: 'پشکی مانگانەی هەر نەفەرێک',
+          lblSfMemberCount: 'چەند نەفەرە (مانگ)',
+          lblSfTotal: 'کۆی گشتی سلفەکە (بۆ هەر سرەیەک)',
+          lblSfStartMonth: 'مانگی دەستپێکردن',
+          lblSfEndMonth: 'مانگی تەواوبوون (بە خۆکار هەژمار دەکرێت)',
+          lblSfMembersBulk: 'ناوی بەشداربووان بە ڕیزبەندی سرە (هەر دێڕێک ناوێک — یان بە خۆکار ژمارە دەدرێت ئەگەر کەمتر بێت)',
+          phSfMembersBulk: 'ئارام محەمەد\nسارا عەلی\nهێمن عومەر',
+          memberModalTitle: 'دەستکاری بەشداربوو',
+          lblMemberName: 'ناوی بەشداربوو',
+          lblMemberPhone: 'ژمارە مۆبایل یان تێبینی (ئارەزوومەندانە)',
+          updateBtn: 'نوێکردنەوە',
+          previewModalTitle: 'پێشبینینی لینکی شەیرکراو (ئەوەی بەشداربووان دەیبینن)',
+
+          // Guide Modal
+          guideTitle: 'شێوازی بەکارهێنانی بەرنامەی سلفە',
+          guideSubtitle: 'ڕێنمایی ئاسان و هەنگاو بە هەنگاو بۆ بەڕێوەبردنی سلفە لە یەک خولەکدا',
+          guideCloseGotIt: 'تێگەیشتم، دەستپێبکە',
+          guideSteps: [
+            {
+              title: '١. ئەکاونت دروست بکە و بچۆ ژوورەوە',
+              desc: 'سەرەتا بە ئیمێڵ و وشەی نهێنی ئەکاونتێکی تایبەت بە خۆت دروستبکە. داتاکانی تۆ تەنها بۆ خۆت پارێزراون و کەس ناتوانێت بیانبینێت یان دەستکاریان بکات.'
+            },
+            {
+              title: '٢. سلفەکە دروست بکە و ناوەکان بنووسە',
+              desc: 'کلیک لە «+ سلفەی نوێ» بکە، پشکی مانگانە (بۆ نموونە ١٠٠,٠٠٠)، ژمارەی نەفەر (بۆ نموونە ١٥) و مانگی دەستپێک بنووسە؛ کۆی گشتی و مانگی کۆتایی بە خۆکار هەژمار دەکرێن.'
+            },
+            {
+              title: '٣. کۆکردنەوەی پارەی مانگانە (سەح لێدان)',
+              desc: 'هەموو مانگێک لە بەشی «پارەکۆکردنەوەی مانگ»، هەر بەشداربوویەک پشکی خۆی دا، سەح لە ناوەکەی بدە تا بزانیت چەند کەس پارەی داوە و چەند ماوە.'
+            },
+            {
+              title: '٤. پێدانی پارە بە خاوەن سرە',
+              desc: 'کاتێک پارەکەت کۆکردەوە و دات بە خاوەن سرەکە، دوگمەی «سەحی وەرگرتن» دابگرە تا لای هەمووان و لە خشتەکە دەربکەوێت کە وەریگرتووە.'
+            },
+            {
+              title: '٥. شەیرکردنی لینکی تەنها بۆ ڤیو (پارێزراو)',
+              desc: 'لینکی سلفەکە لە خوارەوە کۆپی بکە یان بینێرە بۆ گروپی واتساپ. بەشداربووان ڕاستەوخۆ خشتە و ژمارەی وەرگرتن دەبینن بێ هیچ دەستکارییەک، هەرکاتیش بتەوێت لینکەکە بکوژێنەوە یان بینینی پارەدانی ئەم مانگە هەڵبکە.'
+            }
+          ],
+          guideExampleTitle: 'نموونەیەکی خێرا:',
+          guideExampleText: 'ئەگەر سلفەکە ١٥ نەفەر بێت و هەر نەفەرێک مانگانە ١٠٠,٠٠٠ د.ع بدات: هەموو مانگێک ١,٥٠٠,٠٠٠ د.ع دەدرێتە خاوەن سرە و دوای ١٥ مانگ سلفەکە تەواو دەبێت.',
+
+          // Dashboard & Public View
+          welcomeUser: 'بەخێربێیت',
+          emptyTitle: 'هێشتا هیچ سلفەیەکت دروست نەکردووە',
+          emptyDesc: 'یەکەمین سلفەکەت دروستبکە: بڕی پارە، ژمارەی نەفەر، مانگی دەستپێک و ناوی بەشداربووان داخڵ بکە تا بە خۆکار هەژمار بکرێت.',
+          emptyCreateBtn: '+ دروستکردنی یەکەمین سلفە',
+          leaderLabel: 'بەڕێوەبەر:',
+          shareActiveBadge: 'لینکی ڤیو چالاکە',
+          shareClosedBadge: 'لینکی ڤیو داخراوە',
+          editInfoBtn: 'دەستکاری زانیاری',
+          deleteSalfaBtn: 'سڕینەوەی سلفە',
+          confirmDeleteSalfaBtn: 'دڵنیایت؟ سڕینەوە',
+          kpiTotalTitle: 'سلفەکە لەسەر چەندە (کۆی گشتی)',
+          kpiTotalSub: 'بڕی وەرگرتن بۆ هەر مانگێک',
+          kpiMonthlyTitle: 'پشکی مانگانەی هەر نەفەرێک',
+          kpiMembersCount: 'کۆی بەشداربووان:',
+          personUnit: 'نەفەر',
+          kpiReceivedTitle: 'چەند کەس پارەکەی وەرگرتووە',
+          ofWord: 'لە',
+          receivedPhrase: 'وەریانگرتووە',
+          kpiDatesTitle: 'دەستپێک و تەواوبوونی سلفە',
+          startPrefix: 'دەستپێک:',
+          durationPrefix: 'ماوە:',
+          collectionTitle: 'کۆکردنەوەی پارەی مانگانە و سەحلێدان',
+          collectionSub: 'مانگەکە هەڵبژێرە، هەر بەشداربوویەک پارەی مانگانەی خۆی دا سەح لە ناوەکەی بدە، پاشان کاتێک پارەکە دەدەیت بە خاوەن سرە سەحی وەرگرتنی بۆ لێبدە',
+          markAllPaid: 'هەمووان پارەیان دا ✓',
+          clearAllPaid: 'پاککردنەوەی سەحی ئەم مانگە',
+          turnOfMonth: 'سرەی مانگی',
+          salfaAmountInline: 'بڕی سلفە:',
+          paidThisMonthPhrase: 'نەفەر پارەی ئەم مانگەیان داوە',
+          collectedWord: 'کۆکراوەتەوە:',
+          remainingWord: 'ماوە:',
+          markReceivedFor: 'سەحی وەرگرتن لێبدە بۆ ',
+          paidToPersonDone: '✓ پارەکە درا بە ',
+          receivedBracket: ' (وەریگرتووە)',
+          recipientThisMonth: 'خاوەن سرەی ئەم مانگەیە',
+          turnNumberPrefix: 'مانگی سرە: #',
+          paidCheckBtn: '✓ پارەی دا',
+          unpaidBtn: 'پارەی نەداوە',
+          scheduleTitle: 'خشتەی تەواوی سلفە و وەرگرتنی پارە',
+          scheduleSub: 'گۆڕینی ڕیزبەندی سرەکان، زیادکردنی بەشداربووی نوێ و سەحلێدانی هەر کەسێک سلفەکەی وەرگرتبێت',
+          searchNamesPh: 'گەڕان لە ناوەکان...',
+          thTurn: 'سرە',
+          thMonth: 'مانگ',
+          thMemberName: 'ناوی بەشداربوو',
+          thMonthCollection: 'کۆکردنەوەی مانگەکەی',
+          thPayoutStatus: 'وەرگرتنی سلفە (سەح)',
+          thActions: 'ڕێکخستن',
+          thAmount: 'بڕی وەرگرتن',
+          thStatus: 'بارودۆخ (وەرگرتن)',
+          payersSuffix: 'پارەداو',
+          receivedShort: '✓ وەریگرت',
+          markReceiptShort: 'سەحی وەرگرتن',
+          moveUpTitle: 'بەرەو سەرەوە',
+          moveDownTitle: 'بەرەو خوارەوە',
+          editMemberBtn: 'گۆڕین',
+          removeTitle: 'لابردن',
+          addMemberNamePh: 'ناوی بەشداربووی نوێ زیاد بکە...',
+          addMemberPhonePh: 'مۆبایل یان تێبینی (ئارەزوومەندانە)',
+          addMemberSubmit: '+ زیادکردن بۆ سلفە',
+          shareTitle: 'شەیرکردنی لینکی تەنها بۆ ڤیو و پاراستن',
+          shareSub: 'هەموو گۆڕانکارییەک لەم پانێڵەدا بە ڕاستەوخۆ لای بینەرانی لینکەکە دەردەکەوێت بێ ئەوەی بتوانن هیچ دەستکارییەک بکەن',
+          copyLinkBtn: 'کۆپی لینک',
+          previewGuestBtn: 'پێشبینینی شاشەی ڤیو (میوان)',
+          sendWhatsappBtn: 'ناردن لە واتساپ',
+          rotateCodeBtn: 'گۆڕینی کۆدی لینک',
+          confirmRotateCodeBtn: 'دڵنیایت؟ کۆدی کۆن دەسڕێتەوە',
+          shareEnableTitle: 'لینکی شەیرکراو چالاک بێت',
+          shareEnableDesc: 'ئەگەر بیکوژێنیتەوە، لینکەکە لە داتابەیس لادەبرێت و هیچ کەس ناتوانێت سەیری بکات',
+          monthlyLiveTitle: 'پیشاندانی پارەکۆکردنەوەی ئەم مانگە بە ڕاستەوخۆ',
+          monthlyLiveDesc: 'کاتێک هەڵیبکەیت، بینەران دەبینن چەند نەفەر پارەی ئەم مانگەیان داوە',
+          publicBadge: 'سلفەی تەنها بۆ ڤیو (ڕاستەوخۆ)',
+          publicClosedTitle: 'ئەم لینکە داخراوە یان بوونی نییە',
+          publicClosedDesc: 'خاوەنی سلفە پەخشی ئەم لینکەی کوژاندۆتەوە یاخود کۆدی لینکەکە گۆڕدراوە.',
+          publicGoHomeBtn: 'چوونە سەر سلفەی ئەیوبی',
+          publicColHeading: 'پارەکۆکردنەوەی مانگی ',
+          publicColRecipient: 'سرەی ئەم مانگە:',
+          publicLiveWord: 'کۆکردنەوەی ڕاستەوخۆ',
+          publicPaidCount: 'نەفەر پارەیان داوە',
+          publicCollectedSoFar: 'بڕی کۆکراوە تا ئێستا',
+          publicRemainingToCollect: 'پارەی ماوە کۆبکرێتەوە',
+          publicRecipientTag: ' (خاوەن سرە)',
+          publicPaidBadge: '✓ پارەی داوە',
+          publicWaitingBadge: 'چاوەڕوانە',
+          publicKpiTotalSub: 'بڕی وەرگیراو بۆ هەر سرەیەک',
+          publicKpiMembersPrefix: 'بەشداربووان:',
+          publicKpiReceivedTitle: 'وەرگرتنی پارەی سلفە',
+          publicKpiDatesTitle: 'کاتی دەستپێک و تەواوبوون',
+          publicScheduleTitle: 'خشتەی سرە و وەرگرتنی سلفە',
+          publicScheduleSub: 'هەر کەسێک پارەی سلفەکەی وەرگرتبێت لەسەر ناوەکەی نیشانەی (✓ وەریگرتووە) دەردەکەوێت',
+          publicSearchPh: 'گەڕان بە ناوی بەشداربوو...',
+          publicEmptySearch: 'هیچ ناوێک نەدۆزرایەوە',
+          publicCurrentTurnTag: 'سرەی ئێستا',
+          publicReceivedStatus: '✓ وەریگرتووە',
+          publicWaitingTurnStatus: '• لە نۆرەدایە',
+          publicLoading: 'بارکردنی خشتەی ڕاستەوخۆ...',
+          publicErrReadTitle: 'نەتوانرا زانیاری بخوێندرێتەوە',
+          publicBackMain: 'گەڕانەوە بۆ سەرەکی',
+          publicDbUnavailable: 'پەیوەندی داتابەیس بەردەست نییە.',
+          modalSummaryTotal: 'کۆی سلفەکە:',
+          modalSummaryPerPerson: 'مانگانەی نەفەرێک:',
+          modalSummaryFrom: 'لە',
+          modalSummaryTo: 'هەتا',
+
+          // Toasts & Auth Errors
+          toastLoginRequired: 'پێویستە سەرەتا بچیتە ژوورەوە.',
+          toastOwnerOnly: 'تەنها خاوەنی ئەم سلفەیە مافی دەستکاری هەیە.',
+          toastDbSaveErr: 'هەڵە لە پاشەکەوتکردن لە داتابەیس: ',
+          toastDeleted: 'سلفەکە و لینکەکەی بە تەواوی سڕانەوە.',
+          toastDeleteErr: 'سڕینەوە سەرکەوتوو نەبوو.',
+          toastRotated: 'لینکی کۆن پووچەڵ کرایەوە و لینکی نوێی پارێزراو دروستکرا!',
+          toastPaidMarked: 'پارەدان سەح کرا!',
+          toastPaidUnmarked: 'سەحی پارەدان لادرا.',
+          toastAllPaid: 'هەموو بەشداربووان وەک پارەدراو سەح کران!',
+          toastAllCleared: 'سەحەکانی ئەم مانگە پاککرانەوە.',
+          toastReceivedMarked: ' وەریگرت — سەح لە ناوەکەی درا ✓',
+          toastReceivedUnmarked: 'سەحی وەرگرتن لادرا.',
+          toastOrderUpdated: 'ڕیزبەندی سرە نوێکرایەوە.',
+          toastMemberRemoved: 'بەشداربوو لادرا و کۆی سلفە نوێکرایەوە.',
+          toastMemberAdded: 'بەشداربووی نوێ زیادکرا!',
+          toastMemberUpdated: 'ناوی بەشداربوو نوێکرایەوە.',
+          toastCopied: 'لینکی ڤیو کۆپی کرا!',
+          toastCopyReady: 'لینکەکە ئامادەیە: ',
+          toastShareOn: 'لینکی شەیر هەڵکرا — ئێستا بەشداربووان دەتوانن بیبینن!',
+          toastShareOff: 'لینکەکە کوژێنرایەوە — هیچ کەس ناتوانێت سەیری بکات.',
+          toastMonthlyLiveOn: 'پارەکۆکردنەوەی ئەم مانگە لە لینکەکە پیشان دەدرێت!',
+          toastMonthlyLiveOff: 'پارەکۆکردنەوەی ئەم مانگە لە لینکە شەیرکراوەکە شاردرایەوە.',
+          toastSalfaCreated: 'سلفەی نوێ دروستکرا و پاشەکەوت کرا!',
+          toastSalfaUpdated: 'زانیاری سلفەکە نوێکرایەوە!',
+          toastFormInvalid: 'تکایە ناو و بڕی پارە و ژمارەی بەشداربووان (لانیکەم ٢) بە دروستی بنووسە.',
+          toastAccountCreated: 'ئەکاونتەکەت بە سەرکەوتوویی دروستکرا!',
+          toastWelcomeBack: 'بەخێربێیتەوە!',
+          toastResetSent: 'لینکی گۆڕینی وشەی نهێنی نێردرا بۆ ئیمێڵەکەت!',
+          errRegInvalid: 'تکایە ناو و ئیمێڵ و وشەی نهێنی دروست (لانیکەم ٦ پیت) بنووسە.',
+          errPassMismatch: 'وشە نهێنییەکان وەک یەک نین.',
+          errFirebaseNotReady: 'خزمەتگوزاری فایەربەیس ئامادە نییە.',
+          errEnterEmailFirst: 'سەرەتا ئیمێڵەکەت بنووسە ئینجا کلیک بکە.',
+          authErrEmailInUse: 'ئەم ئیمێڵە پێشتر ئەکاونتی پێ دروستکراوە، تکایە بچۆ ژوورەوە.',
+          authErrInvalidEmail: 'شێوازی ئیمێڵەکە دروست نییە.',
+          authErrWeakPass: 'وشەی نهێنی لاوازە — دەبێت لانیکەم ٦ پیت یان ژمارە بێت.',
+          authErrWrongCreds: 'ئیمێڵ یان وشەی نهێنی هەڵەیە، تکایە دڵنیابەرەوە.',
+          authErrTooMany: 'هەوڵی زۆر دراوە، تکایە کەمێکی تر دووبارە هەوڵبدەرەوە.',
+          authErrDefault: 'هەڵەیەک ڕوویدا، تکایە دووبارە هەوڵبدەرەوە.',
+          waShareText: 'بینینی خشتەی سلفەی ڕاستەوخۆ:'
+        },
+
+        ar: {
+          dir: 'rtl',
+          htmlLang: 'ar',
+          pageTitle: 'سلفة أيوبي | نظام إدارة الجمعية الشهرية الآمن — ayoubi.site/slfa',
+          brandName: 'سلفة أيوبي',
+          navOverview: 'نظرة عامة',
+          navCollection: 'تحصيل الشهر',
+          navSchedule: 'جدول الأدوار',
+          navShare: 'رابط المشاركة والحماية',
+          guideBtnHdr: '؟ طريقة الاستخدام',
+          homeLink: 'العودة للرئيسية',
+          newSalfaHdr: '+ سلفة جديدة',
+          logoutBtn: 'تسجيل الخروج',
+          createYourOwnBtn: 'أنشئ سلفتك الخاصة',
+          loadingText: 'جاري الاتصال بقاعدة البيانات والتحقق من الحساب...',
+          footerCopy: 'سلفة أيوبي — جميع البيانات محفوظة ومحمية في قاعدة البيانات',
+          currencySymbolIqd: 'د.ع',
+          currencyOptIqd: 'دينار عراقي (د.ع)',
+          currencyOptUsd: 'دولار أمريكي ($)',
+          months: [
+            'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+            'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'
+          ],
+          monthWord: 'شهر',
+          memberPrefix: 'المشترك ',
+          defaultLeader: 'مدير السلفة',
+
+          // Auth Gate
+          authKicker: 'نظام إدارة السلفة الشهرية المحمي · ayoubi.site/slfa',
+          authTitle: 'أدِر جمعيتك (السلفة) بدقة وأمان، وشارك الجدول المباشر مع المشتركين',
+          authDesc: 'يمكن لأي شخص إنشاء حساب خاص مجاناً، وتحديد مبلغ السلفة وعدد الأشهر وأسماء المشتركين وتاريخ البداية والنهاية، مع وضع علامة صح للدفع والاستلام شهرياً ومشاركة رابط للعرض فقط.',
+          authOpenGuideBtn: 'طريقة الاستخدام (خطوة بخطوة)',
+          authLangLabel: 'زمان / اللغة / Language',
+          feat1Title: 'حساب تلقائي للسلفة',
+          feat1Desc: 'أدخل حصة الفرد وعدد المشتركين ليتم حساب الإجمالي وتاريخ الانتهاء تلقائياً.',
+          feat2Title: 'التحصيل الشهري وعلامة الصح',
+          feat2Desc: 'عند جمع الأموال لصاحب الدور، ضع علامة صح أمام كل مشترك قام بالدفع.',
+          feat3Title: 'رابط مباشر للعرض فقط',
+          feat3Desc: 'يشاهد المشتركون الجدول وعدد المستلمين مباشرةً دون القدرة على أي تعديل.',
+          feat4Title: 'التحكم بإغلاق الرابط',
+          feat4Desc: 'أغلق الرابط العام أو فعّل إظهار مدفوعات هذا الشهر للمشاهدين في أي وقت.',
+          tabRegister: 'إنشاء حساب',
+          tabLogin: 'تسجيل الدخول',
+          lblRegName: 'الاسم الكامل (يظهر كمدير للسلفة)',
+          phRegName: 'مثال: أحمد علي',
+          lblEmail: 'البريد الإلكتروني',
+          phEmail: 'أكتب بريدك الإلكتروني',
+          lblRegPass: 'كلمة المرور (6 أحرف أو أرقام على الأقل)',
+          phRegPass: 'أنشئ كلمة مرور',
+          lblRegPass2: 'تأكيد كلمة المرور',
+          phRegPass2: 'أعد كتابة كلمة المرور',
+          regSubmitBtn: 'إنشاء الحساب والبدء',
+          regSubmitting: 'جاري إنشاء الحساب...',
+          lblLoginPass: 'كلمة المرور',
+          phLoginPass: 'أكتب كلمة المرور',
+          forgotPassBtn: 'هل نسيت كلمة المرور؟',
+          loginSubmitBtn: 'دخول إلى حسابي',
+          checking: 'جاري التحقق...',
+
+          // Modals
+          salfaModalCreate: 'إنشاء سلفة جديدة',
+          salfaModalEdit: 'تعديل معلومات السلفة',
+          close: 'إغلاق',
+          cancel: 'إلغاء',
+          saveToDb: 'حفظ في قاعدة البيانات',
+          lblSfTitle: 'اسم السلفة',
+          phSfTitle: 'مثال: سلفة الأصدقاء الشهرية',
+          lblSfCurrency: 'العملة',
+          lblSfPerPerson: 'الحصة الشهرية للفرد',
+          lblSfMemberCount: 'عدد المشتركين (الأشهر)',
+          lblSfTotal: 'المبلغ الإجمالي للسلفة (لكل دور)',
+          lblSfStartMonth: 'شهر البداية',
+          lblSfEndMonth: 'شهر الانتهاء (يُحسب تلقائياً)',
+          lblSfMembersBulk: 'أسماء المشتركين حسب ترتيب الدور (اسم في كل سطر)',
+          phSfMembersBulk: 'أحمد علي\nسارة محمد\nعمر حسن',
+          memberModalTitle: 'تعديل المشترك',
+          lblMemberName: 'اسم المشترك',
+          lblMemberPhone: 'رقم الهاتف أو ملاحظة (اختياري)',
+          updateBtn: 'تحديث',
+          previewModalTitle: 'معاينة الرابط المشترك (ما يراه المشتركون)',
+
+          // Guide Modal
+          guideTitle: 'طريقة استخدام برنامج السلفة',
+          guideSubtitle: 'دليل سريع وواضح خطوة بخطوة لإدارة السلفة بسهولة وأمان',
+          guideCloseGotIt: 'فهمت، لنبدأ',
+          guideSteps: [
+            {
+              title: '1. أنشئ حسابك وسجّل الدخول',
+              desc: 'قم بالتسجيل ببريدك الإلكتروني وكلمة مرور لحفظ جميع جداول السلفة الخاصة بك بأمان بحيث لا يستطيع أحد تعديلها غيرك.'
+            },
+            {
+              title: '2. أنشئ السلفة وأدخل الأسماء والمبلغ',
+              desc: 'اضغط على «+ سلفة جديدة»، ثم اكتب حصة الشخص الشهرية وعدد الأشخاص وشهر البداية؛ سيتم حساب الإجمالي وشهر النهاية تلقائياً.'
+            },
+            {
+              title: '3. متابعة الدفع الشهري (علامة الصح)',
+              desc: 'في قسم «تحصيل الشهر»، اختر الشهر وضع علامة صح ✓ أمام كل مشترك دفع حصته لمتابعة المبلغ المجمّع والمتبقي بدقة.'
+            },
+            {
+              title: '4. تسليم المبلغ لصاحب الدور',
+              desc: 'عند تسليم كامل مبلغ السلفة لصاحب الدور في هذا الشهر، اضغط زر «تأكيد الاستلام ✓» ليظهر أمام اسمه أنه استلم.'
+            },
+            {
+              title: '5. مشاركة رابط العرض فقط مع المشتركين',
+              desc: 'انسخ الرابط المباشر أو أرسله عبر واتساب ليرى الجميع الجدول لحظياً بدون أي صلاحية تعديل، ويمكنك إيقاف الرابط أو إخفاء تحصيل الشهر بنقرة واحدة.'
+            }
+          ],
+          guideExampleTitle: 'مثال سريع:',
+          guideExampleText: 'إذا كانت السلفة لـ 15 شخصاً ويدفع كل فرد 100,000 د.ع شهرياً: يستلم صاحب الدور 1,500,000 د.ع كل شهر وتنتهي السلفة بعد 15 شهراً.',
+
+          // Dashboard & Public View
+          welcomeUser: 'أهلاً بك',
+          emptyTitle: 'لم تقم بإنشاء أي سلفة بعد',
+          emptyDesc: 'أنشئ سلفتك الأولى: أدخل المبلغ، عدد المشتركين، شهر البداية والأسماء ليتم تنظيم الجدول تلقائياً.',
+          emptyCreateBtn: '+ إنشاء السلفة الأولى',
+          leaderLabel: 'المدير:',
+          shareActiveBadge: 'رابط العرض مفعّل',
+          shareClosedBadge: 'رابط العرض مغلق',
+          editInfoBtn: 'تعديل المعلومات',
+          deleteSalfaBtn: 'حذف السلفة',
+          confirmDeleteSalfaBtn: 'تأكيد الحذف؟',
+          kpiTotalTitle: 'إجمالي مبلغ السلفة',
+          kpiTotalSub: 'المبلغ المستلم لكل دور شهري',
+          kpiMonthlyTitle: 'الحصة الشهرية لكل شخص',
+          kpiMembersCount: 'عدد المشتركين:',
+          personUnit: 'مشترك',
+          kpiReceivedTitle: 'عدد المستلمين للسلفة',
+          ofWord: 'من',
+          receivedPhrase: 'استلموا',
+          kpiDatesTitle: 'تاريخ البداية والنهاية',
+          startPrefix: 'البداية:',
+          durationPrefix: 'المدة:',
+          collectionTitle: 'تحصيل الدفعات الشهرية وعلامة الصح',
+          collectionSub: 'اختر الشهر، ضع علامة صح على كل مشترك قام بالدفع، وعند تسليم المبلغ لصاحب الدور اضغط تأكيد الاستلام',
+          markAllPaid: 'دفع الجميع ✓',
+          clearAllPaid: 'مسح علامات هذا الشهر',
+          turnOfMonth: 'دور الشهر',
+          salfaAmountInline: 'مبلغ السلفة:',
+          paidThisMonthPhrase: 'مشترك دفعوا هذا الشهر',
+          collectedWord: 'المجمّع:',
+          remainingWord: 'المتبقي:',
+          markReceivedFor: 'وضع علامة الاستلام لـ ',
+          paidToPersonDone: '✓ تم تسليم المبلغ لـ ',
+          receivedBracket: ' (تم الاستلام)',
+          recipientThisMonth: 'صاحب الدور لهذا الشهر',
+          turnNumberPrefix: 'دوره رقم: #',
+          paidCheckBtn: '✓ تم الدفع',
+          unpaidBtn: 'لم يدفع',
+          scheduleTitle: 'جدول الأدوار الكامل والاستلام',
+          scheduleSub: 'إعادة ترتيب الأدوار، إضافة مشتركين جدد ووضع علامة الاستلام لكل شخص استلم حصته',
+          searchNamesPh: 'ابحث عن اسم...',
+          thTurn: 'الدور',
+          thMonth: 'الشهر',
+          thMemberName: 'اسم المشترك',
+          thMonthCollection: 'تحصيل شهره',
+          thPayoutStatus: 'استلام السلفة (صح)',
+          thActions: 'إدارة',
+          thAmount: 'مبلغ الاستلام',
+          thStatus: 'الحالة (الاستلام)',
+          payersSuffix: 'دفعوا',
+          receivedShort: '✓ استلم',
+          markReceiptShort: 'تأكيد الاستلام',
+          moveUpTitle: 'تحريك للأعلى',
+          moveDownTitle: 'تحريك للأسفل',
+          editMemberBtn: 'تعديل',
+          removeTitle: 'إزالة',
+          addMemberNamePh: 'أضف اسم مشترك جديد...',
+          addMemberPhonePh: 'رقم الهاتف أو ملاحظة (اختياري)',
+          addMemberSubmit: '+ إضافة للسلفة',
+          shareTitle: 'مشاركة رابط العرض فقط وإعدادات الحماية',
+          shareSub: 'كل تحديث تقوم به هنا يظهر مباشرةً لدى حاملي الرابط دون السماح لهم بإجراء أي تعديل',
+          copyLinkBtn: 'نسخ الرابط',
+          previewGuestBtn: 'معاينة شاشة الضيف',
+          sendWhatsappBtn: 'إرسال عبر واتساب',
+          rotateCodeBtn: 'تغيير رمز الرابط',
+          confirmRotateCodeBtn: 'تأكيد؟ سيتم إلغاء الرابط القديم',
+          shareEnableTitle: 'تفعيل رابط المشاركة',
+          shareEnableDesc: 'عند الإيقاف يتم حذف الرابط العام فوراً ولا يمكن لأحد مشاهدته',
+          monthlyLiveTitle: 'إظهار تحصيل هذا الشهر مباشرةً',
+          monthlyLiveDesc: 'عند التفعيل يرى المشاهدون عدد وأسماء من دفعوا في الشهر الحالي',
+          publicBadge: 'سلفة للعرض فقط (مباشر)',
+          publicClosedTitle: 'هذا الرابط مغلق أو غير موجود',
+          publicClosedDesc: 'قام مدير السلفة بإيقاف هذا الرابط أو تغيير رمزه.',
+          publicGoHomeBtn: 'الانتقال إلى سلفة أيوبي',
+          publicColHeading: 'تحصيل الشهر رقم ',
+          publicColRecipient: 'صاحب الدور:',
+          publicLiveWord: 'تحديث مباشر',
+          publicPaidCount: 'مشتركين دفعوا',
+          publicCollectedSoFar: 'المبلغ المجمّع حتى الآن',
+          publicRemainingToCollect: 'المبلغ المتبقي للتحصيل',
+          publicRecipientTag: ' (صاحب الدور)',
+          publicPaidBadge: '✓ دفع',
+          publicWaitingBadge: 'بانتظار الدفع',
+          publicKpiTotalSub: 'المبلغ المستلم لكل دور',
+          publicKpiMembersPrefix: 'المشتركون:',
+          publicKpiReceivedTitle: 'حالة استلام السلفة',
+          publicKpiDatesTitle: 'فترة البداية والانتهاء',
+          publicScheduleTitle: 'جدول الأدوار وحالة الاستلام',
+          publicScheduleSub: 'كل من استلم مبلغ السلفة تظهر بجانب اسمه علامة (✓ تم الاستلام)',
+          publicSearchPh: 'بحث باسم المشترك...',
+          publicEmptySearch: 'لم يتم العثور على أي اسم',
+          publicCurrentTurnTag: 'الدور الحالي',
+          publicReceivedStatus: '✓ تم الاستلام',
+          publicWaitingTurnStatus: '• في الانتظار',
+          publicLoading: 'جاري تحميل الجدول المباشر...',
+          publicErrReadTitle: 'تعذّر قراءة البيانات',
+          publicBackMain: 'العودة للرئيسية',
+          publicDbUnavailable: 'الاتصال بقاعدة البيانات غير متاح.',
+          modalSummaryTotal: 'الإجمالي:',
+          modalSummaryPerPerson: 'الحصة الشهرية:',
+          modalSummaryFrom: 'من',
+          modalSummaryTo: 'إلى',
+
+          // Toasts & Auth Errors
+          toastLoginRequired: 'يرجى تسجيل الدخول أولاً.',
+          toastOwnerOnly: 'فقط مالك السلفة يملك صلاحية التعديل.',
+          toastDbSaveErr: 'خطأ في الحفظ بقاعدة البيانات: ',
+          toastDeleted: 'تم حذف السلفة ورابطها بالكامل.',
+          toastDeleteErr: 'تعذّر الحذف.',
+          toastRotated: 'تم إلغاء الرابط القديم وإنشاء رابط جديد آمن!',
+          toastPaidMarked: 'تم تأكيد الدفع ✓',
+          toastPaidUnmarked: 'تمت إزالة علامة الدفع.',
+          toastAllPaid: 'تم تحديد جميع المشتركين كمدفوعين!',
+          toastAllCleared: 'تم مسح علامات الدفع لهذا الشهر.',
+          toastReceivedMarked: ' استلم المبلغ — تم وضع الصح ✓',
+          toastReceivedUnmarked: 'تمت إزالة علامة الاستلام.',
+          toastOrderUpdated: 'تم تحديث ترتيب الأدوار.',
+          toastMemberRemoved: 'تمت إزالة المشترك وتحديث المجموع.',
+          toastMemberAdded: 'تمت إضافة المشترك الجديد!',
+          toastMemberUpdated: 'تم تحديث بيانات المشترك.',
+          toastCopied: 'تم نسخ رابط العرض!',
+          toastCopyReady: 'الرابط جاهز: ',
+          toastShareOn: 'تم تفعيل الرابط — يمكن للمشتركين المشاهدة الآن!',
+          toastShareOff: 'تم إغلاق الرابط — لا يمكن لأحد مشاهدته الآن.',
+          toastMonthlyLiveOn: 'يتم الآن عرض تحصيل هذا الشهر في الرابط العام!',
+          toastMonthlyLiveOff: 'تم إخفاء تفاصيل تحصيل الشهر من الرابط العام.',
+          toastSalfaCreated: 'تم إنشاء السلفة الجديدة وحفظها!',
+          toastSalfaUpdated: 'تم تحديث معلومات السلفة!',
+          toastFormInvalid: 'يرجى إدخال الاسم والمبلغ وعدد المشتركين (2 على الأقل) بشكل صحيح.',
+          toastAccountCreated: 'تم إنشاء حسابك بنجاح!',
+          toastWelcomeBack: 'مرحباً بعودتك!',
+          toastResetSent: 'تم إرسال رابط إعادة تعيين كلمة المرور لبريدك!',
+          errRegInvalid: 'يرجى كتابة الاسم والبريد الإلكتروني وكلمة مرور صحيحة (6 أحرف على الأقل).',
+          errPassMismatch: 'كلمتا المرور غير متطابقتين.',
+          errFirebaseNotReady: 'خدمة قاعدة البيانات غير جاهزة حالياً.',
+          errEnterEmailFirst: 'أكتب بريدك الإلكتروني أولاً ثم اضغط هنا.',
+          authErrEmailInUse: 'هذا البريد مسجل مسبقاً، يرجى تسجيل الدخول.',
+          authErrInvalidEmail: 'صيغة البريد الإلكتروني غير صحيحة.',
+          authErrWeakPass: 'كلمة المرور ضعيفة — يجب أن تكون 6 أحرف أو أرقام على الأقل.',
+          authErrWrongCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+          authErrTooMany: 'محاولات كثيرة، يرجى المحاولة لاحقاً.',
+          authErrDefault: 'حدث خطأ، يرجى المحاولة مرة أخرى.',
+          waShareText: 'متابعة جدول السلفة المباشر:'
+        },
+
+        en: {
+          dir: 'ltr',
+          htmlLang: 'en',
+          pageTitle: 'Ayoubi Slfa | Secure Monthly Savings Circle Manager — ayoubi.site/slfa',
+          brandName: 'Ayoubi Slfa',
+          navOverview: 'Overview',
+          navCollection: 'Monthly Collection',
+          navSchedule: 'Turn Schedule',
+          navShare: 'Share & Privacy',
+          guideBtnHdr: '? How to Use',
+          homeLink: 'Main Site',
+          newSalfaHdr: '+ New Salfa',
+          logoutBtn: 'Sign Out',
+          createYourOwnBtn: 'Create Your Own Salfa',
+          loadingText: 'Connecting to database and verifying account...',
+          footerCopy: 'Ayoubi Slfa — All data is securely stored in the database',
+          currencySymbolIqd: 'IQD',
+          currencyOptIqd: 'Iraqi Dinar (IQD)',
+          currencyOptUsd: 'US Dollar ($)',
+          months: [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+          ],
+          monthWord: 'months',
+          memberPrefix: 'Member ',
+          defaultLeader: 'Group Organizer',
+
+          // Auth Gate
+          authKicker: 'Secure Monthly ROSCA / Savings Circle · ayoubi.site/slfa',
+          authTitle: 'Manage your monthly Salfa cleanly and share a live read-only view',
+          authDesc: 'Create a private organizer account in seconds, set the total payout, monthly share, participant list, and start/end dates, check off monthly payers and recipients, and share a live read-only link with members.',
+          authOpenGuideBtn: 'How to Use (Step-by-Step Guide)',
+          authLangLabel: 'زمان / اللغة / Language',
+          feat1Title: 'Automatic Math & Dates',
+          feat1Desc: 'Set per-person share, member count, and start month to auto-calculate totals and end month.',
+          feat2Title: 'Monthly Collection Checks',
+          feat2Desc: 'Check off each member as they pay the organizer before handing over that month’s pool.',
+          feat3Title: 'Live Read-Only Share Link',
+          feat3Desc: 'Participants see who got paid and how many contributed in real time without edit access.',
+          feat4Title: 'Privacy & Kill Switch',
+          feat4Desc: 'Turn off the share link or hide live monthly collection details with a single toggle.',
+          tabRegister: 'Create Account',
+          tabLogin: 'Sign In',
+          lblRegName: 'Full Name (shown as group organizer)',
+          phRegName: 'Example: Karwan Ahmed',
+          lblEmail: 'Email',
+          phEmail: 'Enter your email',
+          lblRegPass: 'Password (min 6 characters)',
+          phRegPass: 'Create a password',
+          lblRegPass2: 'Confirm Password',
+          phRegPass2: 'Re-enter your password',
+          regSubmitBtn: 'Create Account & Start',
+          regSubmitting: 'Creating account...',
+          lblLoginPass: 'Password',
+          phLoginPass: 'Enter your password',
+          forgotPassBtn: 'Forgot password?',
+          loginSubmitBtn: 'Sign In to My Account',
+          checking: 'Signing in...',
+
+          // Modals
+          salfaModalCreate: 'Create New Salfa',
+          salfaModalEdit: 'Edit Salfa Settings',
+          close: 'Close',
+          cancel: 'Cancel',
+          saveToDb: 'Save to Database',
+          lblSfTitle: 'Salfa Name',
+          phSfTitle: 'Example: Friends Monthly Circle',
+          lblSfCurrency: 'Currency',
+          lblSfPerPerson: 'Monthly Share per Person',
+          lblSfMemberCount: 'Members Count (Months)',
+          lblSfTotal: 'Total Pool (Per Turn)',
+          lblSfStartMonth: 'Start Month',
+          lblSfEndMonth: 'End Month (Auto-calculated)',
+          lblSfMembersBulk: 'Member Names by Turn Order (one per line — auto-filled if fewer)',
+          phSfMembersBulk: 'Aram Mohammed\nSara Ali\nHemn Omar',
+          memberModalTitle: 'Edit Participant',
+          lblMemberName: 'Participant Name',
+          lblMemberPhone: 'Phone Number or Note (optional)',
+          updateBtn: 'Update',
+          previewModalTitle: 'Guest View Preview (Exact Participant View)',
+
+          // Guide Modal
+          guideTitle: 'How to Use Ayoubi Slfa',
+          guideSubtitle: 'Quick step-by-step instructions to run a savings circle cleanly',
+          guideCloseGotIt: 'Got It, Start Now',
+          guideSteps: [
+            {
+              title: '1. Create an Organizer Account',
+              desc: 'Register with your email and password. Only you can edit or delete your Salfa groups; your private workspace is protected.'
+            },
+            {
+              title: '2. Set Pool Amount, Members & Dates',
+              desc: 'Click "+ New Salfa", enter monthly contribution (e.g. 100,000), number of people (e.g. 15), start month, and participant names. Total payout and end month calculate automatically.'
+            },
+            {
+              title: '3. Track Monthly Payments',
+              desc: 'Under "Monthly Collection", pick the current turn month and check off each participant as they hand in their monthly share.'
+            },
+            {
+              title: '4. Mark Payout Received',
+              desc: 'Once the full amount is collected and given to that month’s recipient, click "Mark Payout Received ✓" so it updates across the schedule.'
+            },
+            {
+              title: '5. Share Live Read-Only Link',
+              desc: 'Copy the read-only link or send it via WhatsApp. Members can watch progress live (e.g. 4 of 15 paid) without changing anything, and you can disable the link anytime.'
+            }
+          ],
+          guideExampleTitle: 'Quick Example:',
+          guideExampleText: 'With 15 members contributing 100,000 IQD/month: one person receives 1,500,000 IQD each month until all 15 turns finish.',
+
+          // Dashboard & Public View
+          welcomeUser: 'Welcome',
+          emptyTitle: 'You have not created a Salfa yet',
+          emptyDesc: 'Create your first Salfa circle: enter contribution amount, member count, start month, and names for automatic scheduling.',
+          emptyCreateBtn: '+ Create First Salfa',
+          leaderLabel: 'Organizer:',
+          shareActiveBadge: 'View Link Active',
+          shareClosedBadge: 'View Link Off',
+          editInfoBtn: 'Edit Details',
+          deleteSalfaBtn: 'Delete Salfa',
+          confirmDeleteSalfaBtn: 'Confirm Delete?',
+          kpiTotalTitle: 'Total Pool Amount',
+          kpiTotalSub: 'Payout per monthly turn',
+          kpiMonthlyTitle: 'Monthly Share per Member',
+          kpiMembersCount: 'Total members:',
+          personUnit: 'members',
+          kpiReceivedTitle: 'Payouts Completed',
+          ofWord: 'of',
+          receivedPhrase: 'received',
+          kpiDatesTitle: 'Start & End Dates',
+          startPrefix: 'Start:',
+          durationPrefix: 'Duration:',
+          collectionTitle: 'Monthly Collection & Checkmarks',
+          collectionSub: 'Select a month, check off each member who paid their monthly share, then confirm payout when handed to the turn recipient',
+          markAllPaid: 'Mark All Paid ✓',
+          clearAllPaid: 'Clear Month Checks',
+          turnOfMonth: 'Turn Month',
+          salfaAmountInline: 'Pool:',
+          paidThisMonthPhrase: 'members paid this month',
+          collectedWord: 'Collected:',
+          remainingWord: 'Remaining:',
+          markReceivedFor: 'Mark Payout Received for ',
+          paidToPersonDone: '✓ Paid to ',
+          receivedBracket: ' (Received)',
+          recipientThisMonth: 'Recipient for this month',
+          turnNumberPrefix: 'Turn order: #',
+          paidCheckBtn: '✓ Paid',
+          unpaidBtn: 'Unpaid',
+          scheduleTitle: 'Full Turn & Payout Schedule',
+          scheduleSub: 'Reorder turns, add new members, or toggle payout receipt checkmarks',
+          searchNamesPh: 'Search members...',
+          thTurn: 'Turn',
+          thMonth: 'Month',
+          thMemberName: 'Member Name',
+          thMonthCollection: 'Month Collection',
+          thPayoutStatus: 'Payout Receipt',
+          thActions: 'Manage',
+          thAmount: 'Payout Amount',
+          thStatus: 'Payout Status',
+          payersSuffix: 'paid',
+          receivedShort: '✓ Received',
+          markReceiptShort: 'Mark Received',
+          moveUpTitle: 'Move Up',
+          moveDownTitle: 'Move Down',
+          editMemberBtn: 'Edit',
+          removeTitle: 'Remove',
+          addMemberNamePh: 'Add new participant name...',
+          addMemberPhonePh: 'Phone or note (optional)',
+          addMemberSubmit: '+ Add to Salfa',
+          shareTitle: 'Read-Only Live Share Link & Privacy',
+          shareSub: 'All updates appear live for viewers holding this link, with zero edit permissions',
+          copyLinkBtn: 'Copy Link',
+          previewGuestBtn: 'Preview Guest View',
+          sendWhatsappBtn: 'Send via WhatsApp',
+          rotateCodeBtn: 'Rotate Share Code',
+          confirmRotateCodeBtn: 'Confirm? Old link stops working',
+          shareEnableTitle: 'Share Link Enabled',
+          shareEnableDesc: 'When switched off, the public node is deleted from the database immediately',
+          monthlyLiveTitle: 'Show Current Month Collection Live',
+          monthlyLiveDesc: 'When enabled, viewers see how many members paid for the active month',
+          publicBadge: 'Read-Only Live View',
+          publicClosedTitle: 'This link is disabled or does not exist',
+          publicClosedDesc: 'The group organizer turned off public sharing or rotated the share token.',
+          publicGoHomeBtn: 'Go to Ayoubi Slfa',
+          publicColHeading: 'Collection for Month ',
+          publicColRecipient: 'Turn Recipient:',
+          publicLiveWord: 'Live Updates',
+          publicPaidCount: 'members paid',
+          publicCollectedSoFar: 'Collected So Far',
+          publicRemainingToCollect: 'Remaining to Collect',
+          publicRecipientTag: ' (Recipient)',
+          publicPaidBadge: '✓ Paid',
+          publicWaitingBadge: 'Pending',
+          publicKpiTotalSub: 'Amount paid per turn',
+          publicKpiMembersPrefix: 'Members:',
+          publicKpiReceivedTitle: 'Payout Progress',
+          publicKpiDatesTitle: 'Start & End Schedule',
+          publicScheduleTitle: 'Turn Order & Payout Roster',
+          publicScheduleSub: 'Members who received their payout show a (✓ Received) checkmark',
+          publicSearchPh: 'Search by member name...',
+          publicEmptySearch: 'No matching members found',
+          publicCurrentTurnTag: 'Current Turn',
+          publicReceivedStatus: '✓ Received',
+          publicWaitingTurnStatus: '• Upcoming',
+          publicLoading: 'Loading live Salfa schedule...',
+          publicErrReadTitle: 'Could Not Load Schedule',
+          publicBackMain: 'Back to Home',
+          publicDbUnavailable: 'Database connection unavailable.',
+          modalSummaryTotal: 'Total Pool:',
+          modalSummaryPerPerson: 'Monthly Share:',
+          modalSummaryFrom: 'From',
+          modalSummaryTo: 'To',
+
+          // Toasts & Auth Errors
+          toastLoginRequired: 'Please sign in first.',
+          toastOwnerOnly: 'Only the group organizer can modify this Salfa.',
+          toastDbSaveErr: 'Database save error: ',
+          toastDeleted: 'Salfa and its public link were completely deleted.',
+          toastDeleteErr: 'Could not delete Salfa.',
+          toastRotated: 'Old link revoked and new secure share link generated!',
+          toastPaidMarked: 'Payment checked ✓',
+          toastPaidUnmarked: 'Payment checkmark removed.',
+          toastAllPaid: 'All members marked as paid!',
+          toastAllCleared: 'Cleared payment checks for this month.',
+          toastReceivedMarked: ' marked as received ✓',
+          toastReceivedUnmarked: 'Receipt checkmark removed.',
+          toastOrderUpdated: 'Turn order updated.',
+          toastMemberRemoved: 'Member removed and total recalculated.',
+          toastMemberAdded: 'New member added!',
+          toastMemberUpdated: 'Member details updated.',
+          toastCopied: 'View link copied!',
+          toastCopyReady: 'Share URL ready: ',
+          toastShareOn: 'Share link enabled — participants can now view live!',
+          toastShareOff: 'Share link turned off — no one can access it.',
+          toastMonthlyLiveOn: 'Monthly collection breakdown is now visible on the share link!',
+          toastMonthlyLiveOff: 'Monthly collection breakdown hidden from the share link.',
+          toastSalfaCreated: 'New Salfa created and saved!',
+          toastSalfaUpdated: 'Salfa settings updated!',
+          toastFormInvalid: 'Please enter a valid name, amount, and at least 2 members.',
+          toastAccountCreated: 'Account created successfully!',
+          toastWelcomeBack: 'Welcome back!',
+          toastResetSent: 'Password reset link sent to your email!',
+          errRegInvalid: 'Please enter your name, email, and a password of at least 6 characters.',
+          errPassMismatch: 'Passwords do not match.',
+          errFirebaseNotReady: 'Firebase service is not ready.',
+          errEnterEmailFirst: 'Please enter your email first.',
+          authErrEmailInUse: 'This email is already registered. Please sign in instead.',
+          authErrInvalidEmail: 'Invalid email address format.',
+          authErrWeakPass: 'Password is too weak — must be at least 6 characters.',
+          authErrWrongCreds: 'Incorrect email or password.',
+          authErrTooMany: 'Too many attempts. Please try again later.',
+          authErrDefault: 'An error occurred. Please try again.',
+          waShareText: 'Live Salfa Schedule:'
+        }
+      };
+
+      const urlParamsInit = new URLSearchParams(window.location.search);
+      const URL_LANG_PARAM = (urlParamsInit.get('lang') || '').trim().toLowerCase();
+      let currentLang = ['ku', 'ar', 'en'].includes(URL_LANG_PARAM)
+        ? URL_LANG_PARAM
+        : (function () {
+            try {
+              const saved = localStorage.getItem(STORAGE_LANG_KEY);
+              if (saved && I18N[saved]) return saved;
+            } catch (_) {}
+            return 'ku';
+          })();
+
+      function getLang() {
+        return I18N[currentLang] ? currentLang : 'ku';
+      }
+
+      function t(key) {
+        const pack = I18N[getLang()];
+        return pack[key] !== undefined ? pack[key] : (I18N.ku[key] !== undefined ? I18N.ku[key] : key);
+      }
+
+      const KURDISH_MONTHS = I18N.ku.months;
 
       function esc(str) {
         return String(str == null ? '' : str)
@@ -1282,10 +2180,16 @@
         return String(y) + '-' + String(m).padStart(2, '0');
       }
 
-      function formatMonthKurdish(ym) {
+      function formatMonthLocalized(ym, langOverride) {
         const parsed = parseYearMonth(ym);
-        const name = KURDISH_MONTHS[parsed.month - 1] || '';
+        const lang = (langOverride && I18N[langOverride]) ? langOverride : getLang();
+        const months = I18N[lang].months;
+        const name = months[parsed.month - 1] || '';
         return name + ' ' + parsed.year + ' (' + parsed.year + '/' + String(parsed.month).padStart(2, '0') + ')';
+      }
+
+      function formatMonthKurdish(ym) {
+        return formatMonthLocalized(ym, getLang());
       }
 
       function formatShortMonth(ym) {
@@ -1293,10 +2197,12 @@
         return parsed.year + '/' + String(parsed.month).padStart(2, '0');
       }
 
-      function formatMoney(amount, currency) {
+      function formatMoney(amount, currency, langOverride) {
         const n = Math.round(Number(amount || 0) * 100) / 100;
         const formatted = n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-        return currency === 'USD' ? ('$' + formatted) : (formatted + ' د.ع');
+        if (currency === 'USD') return '$' + formatted;
+        const lang = (langOverride && I18N[langOverride]) ? langOverride : getLang();
+        return formatted + ' ' + I18N[lang].currencySymbolIqd;
       }
 
       function formatMoneyHtml(amount, currency) {
@@ -1305,7 +2211,7 @@
         if (currency === 'USD') {
           return '<span class="tabular">$' + esc(formatted) + '</span>';
         }
-        return '<span class="tabular">' + esc(formatted) + '</span> <span style="font-size:0.84em;font-weight:600;">د.ع</span>';
+        return '<span class="tabular">' + esc(formatted) + '</span> <span style="font-size:0.84em;font-weight:600;">' + esc(t('currencySymbolIqd')) + '</span>';
       }
 
       function calculateSalfaSummary(group) {
@@ -1320,7 +2226,6 @@
         const endMonth = addMonthsYM(startMonth, Math.max(0, count - 1));
         const receivedCount = members.filter(function (m) { return Boolean(m && m.received); }).length;
 
-        // Earliest turn whose payout hasn't been received yet
         let activeTurnIdx = members.findIndex(function (m) { return m && !m.received; });
         if (activeTurnIdx < 0 && members.length > 0) {
           activeTurnIdx = members.length - 1;
@@ -1398,12 +2303,6 @@
         };
       }
 
-      /**
-       * Builds the hardened read-only public projection pushed to `slfa_public/{shareToken}`.
-       * - Returns null if `shareEnabled === false` so the public RTDB node is completely deleted.
-       * - Strictly strips monthly collection breakdown when `showMonthlyCollectionLive === false`.
-       * - Strips private member phone numbers from the public view link.
-       */
       function buildPublicProjection(group, selectedCollectionTurnIdx) {
         if (!group || !group.shareToken || group.shareEnabled !== true) {
           return null;
@@ -1450,7 +2349,6 @@
           members: safeMembers
         };
 
-        // Only include current month collection statuses if Owner explicitly turned it ON
         if (group.showMonthlyCollectionLive === true) {
           const colInfo = computeCollectionForTurn(group, targetTurn);
           projection.monthlyCollection = {
@@ -1476,7 +2374,9 @@
         return projection;
       }
 
-      function parseBulkMembers(rawText, targetCount) {
+      function parseBulkMembers(rawText, targetCount, langOverride) {
+        const lang = (langOverride && I18N[langOverride]) ? langOverride : getLang();
+        const prefix = I18N[lang].memberPrefix;
         const lines = String(rawText || '')
           .split(/\r?\n/)
           .map(function (s) { return s.trim(); })
@@ -1486,9 +2386,9 @@
         const count = Math.max(2, Math.min(120, Number(targetCount) || lines.length || 2));
         const members = [];
         for (let i = 0; i < count; i++) {
-          const rawLine = lines[i] || ('بەشداربووی ' + (i + 1));
+          const rawLine = lines[i] || (prefix + (i + 1));
           const parts = rawLine.split(/[,،|]/);
-          const name = (parts[0] || '').trim().slice(0, 80) || ('بەشداربووی ' + (i + 1));
+          const name = (parts[0] || '').trim().slice(0, 80) || (prefix + (i + 1));
           const phone = (parts[1] || '').trim().slice(0, 40);
           members.push({
             id: 'm_' + (i + 1) + '_' + generateSecureToken(6),
@@ -1501,30 +2401,35 @@
         return members;
       }
 
-      function mapAuthErrorKurdish(err) {
+      function mapAuthErrorLocalized(err, langOverride) {
+        const lang = (langOverride && I18N[langOverride]) ? langOverride : getLang();
+        const pack = I18N[lang];
         const code = (err && err.code) || '';
         switch (code) {
           case 'auth/email-already-in-use':
-            return 'ئەم ئیمێڵە پێشتر ئەکاونتی پێ دروستکراوە، تکایە بچۆ ژوورەوە.';
+            return pack.authErrEmailInUse;
           case 'auth/invalid-email':
-            return 'شێوازی ئیمێڵەکە دروست نییە.';
+            return pack.authErrInvalidEmail;
           case 'auth/weak-password':
-            return 'وشەی نهێنی لاوازە — دەبێت لانیکەم ٦ پیت یان ژمارە بێت.';
+            return pack.authErrWeakPass;
           case 'auth/user-not-found':
           case 'auth/wrong-password':
           case 'auth/invalid-credential':
-            return 'ئیمێڵ یان وشەی نهێنی هەڵەیە، تکایە دڵنیابەرەوە.';
+            return pack.authErrWrongCreds;
           case 'auth/too-many-requests':
-            return 'هەوڵی زۆر دراوە، تکایە کەمێکی تر دووبارە هەوڵبدەرەوە.';
+            return pack.authErrTooMany;
           default:
-            return (err && err.message) ? String(err.message) : 'هەڵەیەک ڕوویدا، تکایە دووبارە هەوڵبدەرەوە.';
+            return (err && err.message) ? String(err.message) : pack.authErrDefault;
         }
       }
 
       window.__SLFA_CORE__ = {
+        I18N: I18N,
         esc: esc,
+        getLang: getLang,
         generateSecureToken: generateSecureToken,
         addMonthsYM: addMonthsYM,
+        formatMonthLocalized: formatMonthLocalized,
         formatMonthKurdish: formatMonthKurdish,
         formatShortMonth: formatShortMonth,
         formatMoney: formatMoney,
@@ -1533,7 +2438,8 @@
         computeCollectionForTurn: computeCollectionForTurn,
         buildPublicProjection: buildPublicProjection,
         parseBulkMembers: parseBulkMembers,
-        mapAuthErrorKurdish: mapAuthErrorKurdish
+        mapAuthErrorLocalized: mapAuthErrorLocalized,
+        mapAuthErrorKurdish: mapAuthErrorLocalized
       };
 
       // =========================================================================
@@ -1564,11 +2470,12 @@
         console.warn('Firebase init note:', e);
       }
 
-      const urlParams = new URLSearchParams(window.location.search);
+      const urlParams = urlParamsInit;
       const PUBLIC_SHARE_TOKEN = (urlParams.get('s') || urlParams.get('share') || '').trim();
       const IS_LOCAL_DEMO = urlParams.get('demo') === '1';
 
       const appState = {
+        currentView: 'loading',
         user: null,
         groups: [],
         activeGroupId: null,
@@ -1587,8 +2494,143 @@
       };
 
       // =========================================================================
-      // 3. UI HELPERS (TOASTS, MODALS, VIEWS)
+      // 3. LANGUAGE & STATIC TRANSLATION ENGINE + UI HELPERS
       // =========================================================================
+      function setElText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      }
+
+      function setElAttr(id, attr, val) {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute(attr, val);
+      }
+
+      function renderGuideModalBody() {
+        const body = document.getElementById('guide-modal-body');
+        if (!body) return;
+        const steps = t('guideSteps');
+        body.innerHTML =
+          '<ol class="guide-steps-list">' +
+            steps.map(function (st, idx) {
+              return (
+                '<li class="guide-step-card">' +
+                  '<div class="guide-step-num" aria-hidden="true">' + (idx + 1) + '</div>' +
+                  '<div>' +
+                    '<div class="guide-step-title">' + esc(st.title) + '</div>' +
+                    '<div class="guide-step-desc">' + esc(st.desc) + '</div>' +
+                  '</div>' +
+                '</li>'
+              );
+            }).join('') +
+          '</ol>' +
+          '<div class="guide-example-box">' +
+            '<strong>' + esc(t('guideExampleTitle')) + '</strong> ' + esc(t('guideExampleText')) +
+          '</div>' +
+          '<div style="display:flex;justify-content:flex-end;margin-top:16px;">' +
+            '<button type="button" class="btn btn-primary" id="guide-got-it-btn">' + esc(t('guideCloseGotIt')) + '</button>' +
+          '</div>';
+        const gotBtn = document.getElementById('guide-got-it-btn');
+        if (gotBtn) gotBtn.onclick = function () { closeModal('guide-modal'); };
+      }
+
+      function applyStaticTranslations() {
+        const lang = getLang();
+        document.documentElement.lang = t('htmlLang');
+        document.documentElement.dir = t('dir');
+        document.title = t('pageTitle');
+
+        document.querySelectorAll('[data-set-lang]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-set-lang') === lang);
+        });
+
+        setElText('brand-home-link', t('brandName'));
+        setElText('nav-link-overview', t('navOverview'));
+        setElText('nav-link-collection', t('navCollection'));
+        setElText('nav-link-schedule', t('navSchedule'));
+        setElText('nav-link-share', t('navShare'));
+        setElText('hdr-guide-btn', t('guideBtnHdr'));
+        setElText('loading-text', t('loadingText'));
+        setElText('footer-copy', t('footerCopy'));
+
+        // Auth Gate
+        setElText('auth-kicker', t('authKicker'));
+        setElText('auth-title', t('authTitle'));
+        setElText('auth-desc', t('authDesc'));
+        setElText('auth-open-guide-btn', t('authOpenGuideBtn'));
+        setElText('auth-lang-label', t('authLangLabel'));
+        setElText('feat-1-title', t('feat1Title'));
+        setElText('feat-1-desc', t('feat1Desc'));
+        setElText('feat-2-title', t('feat2Title'));
+        setElText('feat-2-desc', t('feat2Desc'));
+        setElText('feat-3-title', t('feat3Title'));
+        setElText('feat-3-desc', t('feat3Desc'));
+        setElText('feat-4-title', t('feat4Title'));
+        setElText('feat-4-desc', t('feat4Desc'));
+        setElText('auth-tab-register', t('tabRegister'));
+        setElText('auth-tab-login', t('tabLogin'));
+        setElText('lbl-reg-name', t('lblRegName'));
+        setElAttr('reg-name', 'placeholder', t('phRegName'));
+        setElText('lbl-reg-email', t('lblEmail'));
+        setElAttr('reg-email', 'placeholder', t('phEmail'));
+        setElText('lbl-reg-password', t('lblRegPass'));
+        setElAttr('reg-password', 'placeholder', t('phRegPass'));
+        setElText('lbl-reg-pass2', t('lblRegPass2'));
+        setElAttr('reg-password-confirm', 'placeholder', t('phRegPass2'));
+        setElText('reg-submit-btn', t('regSubmitBtn'));
+        setElText('lbl-login-email', t('lblEmail'));
+        setElAttr('login-email', 'placeholder', t('phEmail'));
+        setElText('lbl-login-password', t('lblLoginPass'));
+        setElAttr('login-password', 'placeholder', t('phLoginPass'));
+        setElText('forgot-password-btn', t('forgotPassBtn'));
+        setElText('login-submit-btn', t('loginSubmitBtn'));
+
+        // Modals
+        setElText('salfa-modal-title', appState.editingGroupId ? t('salfaModalEdit') : t('salfaModalCreate'));
+        setElText('close-salfa-modal-btn', t('close'));
+        setElText('cancel-salfa-modal-btn', t('cancel'));
+        setElText('save-salfa-btn', t('saveToDb'));
+        setElText('lbl-sf-title', t('lblSfTitle'));
+        setElAttr('sf-title', 'placeholder', t('phSfTitle'));
+        setElText('lbl-sf-currency', t('lblSfCurrency'));
+        setElText('opt-cur-iqd', t('currencyOptIqd'));
+        setElText('opt-cur-usd', t('currencyOptUsd'));
+        setElText('lbl-sf-per-person', t('lblSfPerPerson'));
+        setElText('lbl-sf-member-count', t('lblSfMemberCount'));
+        setElText('lbl-sf-total', t('lblSfTotal'));
+        setElText('lbl-sf-start-month', t('lblSfStartMonth'));
+        setElText('lbl-sf-end-month', t('lblSfEndMonth'));
+        setElText('lbl-sf-members-bulk', t('lblSfMembersBulk'));
+        setElAttr('sf-members-bulk', 'placeholder', t('phSfMembersBulk'));
+        setElText('member-modal-title', t('memberModalTitle'));
+        setElText('close-member-modal-btn', t('close'));
+        setElText('lbl-edit-member-name', t('lblMemberName'));
+        setElText('lbl-edit-member-phone', t('lblMemberPhone'));
+        setElText('save-member-btn', t('updateBtn'));
+        setElText('preview-modal-title', t('previewModalTitle'));
+        setElText('close-preview-modal-btn', t('close'));
+        setElText('guide-modal-title', t('guideTitle'));
+        setElText('guide-modal-subtitle', t('guideSubtitle'));
+        setElText('close-guide-modal-btn', t('close'));
+        renderGuideModalBody();
+      }
+
+      function setLanguage(lang) {
+        if (!I18N[lang]) return;
+        currentLang = lang;
+        try { localStorage.setItem(STORAGE_LANG_KEY, lang); } catch (_) {}
+        applyStaticTranslations();
+        syncHeaderActions();
+        if (appState.currentView === 'dashboard') {
+          renderDashboard();
+        } else if (appState.currentView === 'public') {
+          renderPublicView();
+        }
+        updateSalfaModalMathPreview();
+      }
+
+      window.__SLFA_CORE__.setLanguage = setLanguage;
+
       function showToast(msg, type) {
         const region = document.getElementById('toast-region');
         if (!region) return;
@@ -1601,31 +2643,37 @@
         }, 3200);
       }
 
-      function setView(viewName) {
-        document.getElementById('view-loading').classList.toggle('hidden', viewName !== 'loading');
-        document.getElementById('view-public').classList.toggle('hidden', viewName !== 'public');
-        document.getElementById('view-auth').classList.toggle('hidden', viewName !== 'auth');
-        document.getElementById('view-dashboard').classList.toggle('hidden', viewName !== 'dashboard');
-
+      function syncHeaderActions() {
         const nav = document.getElementById('header-workspace-nav');
-        const actionZone = document.getElementById('header-action-zone');
+        const authActions = document.getElementById('header-auth-actions');
+        if (!nav || !authActions) return;
+        const viewName = appState.currentView;
 
         if (viewName === 'dashboard' && appState.user) {
           nav.classList.remove('hidden');
-          actionZone.innerHTML =
-            '<button type="button" class="btn btn-primary btn-sm" id="hdr-new-salfa-btn">+ سلفەی نوێ</button>' +
-            '<button type="button" class="btn btn-secondary btn-sm" id="hdr-logout-btn">چوونەدەرەوە</button>';
+          authActions.innerHTML =
+            '<button type="button" class="btn btn-primary btn-sm" id="hdr-new-salfa-btn">' + esc(t('newSalfaHdr')) + '</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" id="hdr-logout-btn">' + esc(t('logoutBtn')) + '</button>';
           document.getElementById('hdr-new-salfa-btn').onclick = function () { openSalfaModal(null); };
           document.getElementById('hdr-logout-btn').onclick = handleLogout;
         } else if (viewName === 'public') {
           nav.classList.add('hidden');
-          actionZone.innerHTML =
-            '<a href="/slfa/" class="btn btn-primary btn-sm">دروستکردنی سلفەی خۆت</a>';
+          authActions.innerHTML =
+            '<a href="/slfa/" class="btn btn-primary btn-sm">' + esc(t('createYourOwnBtn')) + '</a>';
         } else {
           nav.classList.add('hidden');
-          actionZone.innerHTML =
-            '<a href="/" class="btn btn-secondary btn-sm">گەڕانەوە بۆ ماڵپەڕ</a>';
+          authActions.innerHTML =
+            '<a href="/" class="btn btn-secondary btn-sm">' + esc(t('homeLink')) + '</a>';
         }
+      }
+
+      function setView(viewName) {
+        appState.currentView = viewName;
+        document.getElementById('view-loading').classList.toggle('hidden', viewName !== 'loading');
+        document.getElementById('view-public').classList.toggle('hidden', viewName !== 'public');
+        document.getElementById('view-auth').classList.toggle('hidden', viewName !== 'auth');
+        document.getElementById('view-dashboard').classList.toggle('hidden', viewName !== 'dashboard');
+        syncHeaderActions();
       }
 
       function openModal(id) {
@@ -1666,18 +2714,17 @@
       async function saveGroupToDatabase(group, toastMsg) {
         if (!group) return;
 
-        // Enforce owner security check before writing
         if (!IS_LOCAL_DEMO) {
           if (!auth || !auth.currentUser || !db) {
-            showToast('پێویستە سەرەتا بچیتە ژوورەوە.', 'error');
+            showToast(t('toastLoginRequired'), 'error');
             return;
           }
           if (group.ownerUid && group.ownerUid !== auth.currentUser.uid) {
-            showToast('تەنها خاوەنی ئەم سلفەیە مافی دەستکاری هەیە.', 'error');
+            showToast(t('toastOwnerOnly'), 'error');
             return;
           }
           group.ownerUid = auth.currentUser.uid;
-          group.ownerName = auth.currentUser.displayName || auth.currentUser.email || 'سەرۆکی سلفە';
+          group.ownerName = auth.currentUser.displayName || auth.currentUser.email || t('defaultLeader');
         }
 
         group.updatedAtMs = Date.now();
@@ -1696,7 +2743,6 @@
           const privRef = db.ref('slfa_private/' + group.ownerUid + '/groups/' + group.id);
           await privRef.set(group);
 
-          // Sync or revoke public read-only view node atomically
           if (group.shareToken) {
             const pubRef = db.ref('slfa_public/' + group.shareToken);
             const projection = buildPublicProjection(group, selectedTurn);
@@ -1710,7 +2756,7 @@
           if (toastMsg) showToast(toastMsg, 'success');
         } catch (err) {
           console.error('Database save error:', err);
-          showToast('هەڵە لە پاشەکەوتکردن لە داتابەیس: ' + (err.message || ''), 'error');
+          showToast(t('toastDbSaveErr') + (err.message || ''), 'error');
         }
       }
 
@@ -1720,11 +2766,11 @@
           appState.groups = appState.groups.filter(function (g) { return g.id !== group.id; });
           appState.activeGroupId = appState.groups[0] ? appState.groups[0].id : null;
           renderDashboard();
-          showToast('سلفەکە سڕایەوە.', '');
+          showToast(t('toastDeleted'), '');
           return;
         }
         if (!auth || !auth.currentUser || !db || group.ownerUid !== auth.currentUser.uid) {
-          showToast('تەنها خاوەنی سلفە دەتوانێت بیسڕێتەوە.', 'error');
+          showToast(t('toastOwnerOnly'), 'error');
           return;
         }
         try {
@@ -1732,9 +2778,9 @@
           if (group.shareToken) {
             await db.ref('slfa_public/' + group.shareToken).remove();
           }
-          showToast('سلفەکە و لینکەکەی بە تەواوی سڕانەوە.', '');
+          showToast(t('toastDeleted'), '');
         } catch (err) {
-          showToast('سڕینەوە سەرکەوتوو نەبوو.', 'error');
+          showToast(t('toastDeleteErr'), 'error');
         }
       }
 
@@ -1751,7 +2797,7 @@
           } catch (_) {}
         }
         appState.confirmRotateToken = false;
-        await saveGroupToDatabase(group, 'لینکی کۆن پووچەڵ کرایەوە و لینکی نوێی پارێزراو دروستکرا!');
+        await saveGroupToDatabase(group, t('toastRotated'));
         renderDashboard();
       }
 
@@ -1762,9 +2808,9 @@
         if (!pubData || pubData.shareEnabled !== true) {
           return (
             '<div class="panel" style="max-width:620px;margin:32px auto;text-align:center;padding:36px 24px;">' +
-              '<h2 class="panel-title" style="margin-bottom:10px;">ئەم لینکە داخراوە یان بوونی نییە</h2>' +
-              '<p class="panel-subtitle" style="margin-bottom:20px;">خاوەنی سلفە پەخشی ئەم لینکەی کوژاندۆتەوە یاخود کۆدی لینکەکە گۆڕدراوە.</p>' +
-              '<a href="/slfa/" class="btn btn-primary">چوونە سەر سلفەی ئەیوبی</a>' +
+              '<h2 class="panel-title" style="margin-bottom:10px;">' + esc(t('publicClosedTitle')) + '</h2>' +
+              '<p class="panel-subtitle" style="margin-bottom:20px;">' + esc(t('publicClosedDesc')) + '</p>' +
+              '<a href="/slfa/" class="btn btn-primary">' + esc(t('publicGoHomeBtn')) + '</a>' +
             '</div>'
           );
         }
@@ -1787,20 +2833,20 @@
             '<div class="panel">' +
               '<div class="panel-header">' +
                 '<div>' +
-                  '<h2 class="panel-title">پارەکۆکردنەوەی مانگی ' + esc(mc.turnNumber) + ' — ' + esc(formatMonthKurdish(mc.turnMonth)) + '</h2>' +
-                  '<p class="panel-subtitle">سرەی ئەم مانگە: <strong style="color:var(--text-primary);">' + esc(mc.recipientName || '—') + '</strong> · کۆکردنەوەی ڕاستەوخۆ</p>' +
+                  '<h2 class="panel-title">' + esc(t('publicColHeading')) + '<span class="tabular">' + esc(mc.turnNumber) + '</span> — ' + esc(formatMonthLocalized(mc.turnMonth)) + '</h2>' +
+                  '<p class="panel-subtitle">' + esc(t('publicColRecipient')) + ' <strong style="color:var(--text-primary);">' + esc(mc.recipientName || '—') + '</strong> · ' + esc(t('publicLiveWord')) + '</p>' +
                 '</div>' +
                 '<div style="font-size:0.95rem;font-weight:700;color:#6ee7b7;">' +
-                  '<span class="tabular">' + esc(mc.paidCount) + '</span> لە <span class="tabular">' + esc(mc.totalCount) + '</span> نەفەر پارەیان داوە' +
+                  '<span class="tabular">' + esc(mc.paidCount) + '</span> ' + esc(t('ofWord')) + ' <span class="tabular">' + esc(mc.totalCount) + '</span> ' + esc(t('publicPaidCount')) +
                 '</div>' +
               '</div>' +
               '<div class="turn-highlight" style="margin-bottom:16px;">' +
                 '<div>' +
-                  '<div class="kpi-label">بڕی کۆکراوە تا ئێستا</div>' +
+                  '<div class="kpi-label">' + esc(t('publicCollectedSoFar')) + '</div>' +
                   '<div class="kpi-value" style="color:#34d399;">' + formatMoneyHtml(mc.collectedAmount, currency) + '</div>' +
                 '</div>' +
                 '<div>' +
-                  '<div class="kpi-label">پارەی ماوە کۆبکرێتەوە</div>' +
+                  '<div class="kpi-label">' + esc(t('publicRemainingToCollect')) + '</div>' +
                   '<div class="kpi-value" style="color:#fbbf24;">' + formatMoneyHtml(mc.remainingAmount, currency) + '</div>' +
                 '</div>' +
               '</div>' +
@@ -1809,10 +2855,10 @@
                   return (
                     '<div class="collection-row ' + (p.paid ? 'is-paid' : '') + '">' +
                       '<div style="min-width:0;">' +
-                        '<div class="collection-name">' + esc(p.name) + (p.isRecipient ? ' (خاوەن سرە)' : '') + '</div>' +
+                        '<div class="collection-name">' + esc(p.name) + (p.isRecipient ? esc(t('publicRecipientTag')) : '') + '</div>' +
                       '</div>' +
                       '<span class="status-text ' + (p.paid ? 'status-paid' : 'status-unpaid') + '">' +
-                        (p.paid ? '✓ پارەی داوە' : 'چاوەڕوانە') +
+                        esc(p.paid ? t('publicPaidBadge') : t('publicWaitingBadge')) +
                       '</span>' +
                     '</div>'
                   );
@@ -1825,9 +2871,9 @@
           '<div class="workspace-top">' +
             '<div class="workspace-heading">' +
               '<div class="workspace-meta">' +
-                '<span>سلفەی تەنها بۆ ڤیو (ڕاستەوخۆ)</span>' +
+                '<span>' + esc(t('publicBadge')) + '</span>' +
                 '<span aria-hidden="true">·</span>' +
-                '<span>بەڕێوەبەر: ' + esc(pubData.ownerName || 'سەرۆکی سلفە') + '</span>' +
+                '<span>' + esc(t('leaderLabel')) + ' ' + esc(pubData.ownerName || t('defaultLeader')) + '</span>' +
               '</div>' +
               '<h1 class="workspace-title">' + esc(pubData.title) + '</h1>' +
             '</div>' +
@@ -1835,24 +2881,24 @@
 
           '<div class="kpi-grid">' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">کۆی گشتی سلفەکە</div>' +
+              '<div class="kpi-label">' + esc(t('kpiTotalTitle')) + '</div>' +
               '<div class="kpi-value">' + formatMoneyHtml(pubData.totalAmount, currency) + '</div>' +
-              '<div class="kpi-sub">بڕی وەرگیراو بۆ هەر سرەیەک</div>' +
+              '<div class="kpi-sub">' + esc(t('publicKpiTotalSub')) + '</div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">پشکی مانگانەی نەفەرێک</div>' +
+              '<div class="kpi-label">' + esc(t('kpiMonthlyTitle')) + '</div>' +
               '<div class="kpi-value">' + formatMoneyHtml(pubData.monthlyPerPerson, currency) + '</div>' +
-              '<div class="kpi-sub">بەشداربووان: <span class="tabular">' + esc(totalMembers) + '</span> نەفەر</div>' +
+              '<div class="kpi-sub">' + esc(t('publicKpiMembersPrefix')) + ' <span class="tabular">' + esc(totalMembers) + '</span> ' + esc(t('personUnit')) + '</div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">وەرگرتنی پارەی سلفە</div>' +
-              '<div class="kpi-value" style="color:#34d399;"><span class="tabular">' + esc(receivedCount) + '</span> لە <span class="tabular">' + esc(totalMembers) + '</span> وەریانگرتووە</div>' +
+              '<div class="kpi-label">' + esc(t('publicKpiReceivedTitle')) + '</div>' +
+              '<div class="kpi-value" style="color:#34d399;"><span class="tabular">' + esc(receivedCount) + '</span> ' + esc(t('ofWord')) + ' <span class="tabular">' + esc(totalMembers) + '</span> ' + esc(t('receivedPhrase')) + '</div>' +
               '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">کاتی دەستپێک و تەواوبوون</div>' +
+              '<div class="kpi-label">' + esc(t('publicKpiDatesTitle')) + '</div>' +
               '<div class="kpi-value tabular">' + esc(formatShortMonth(pubData.startMonth)) + ' — ' + esc(formatShortMonth(pubData.endMonth)) + '</div>' +
-              '<div class="kpi-sub">ماوە: <span class="tabular">' + esc(totalMembers) + '</span> مانگ</div>' +
+              '<div class="kpi-sub">' + esc(t('durationPrefix')) + ' <span class="tabular">' + esc(totalMembers) + '</span> ' + esc(t('monthWord')) + '</div>' +
             '</div>' +
           '</div>' +
 
@@ -1861,35 +2907,35 @@
           '<div class="panel">' +
             '<div class="panel-header">' +
               '<div>' +
-                '<h2 class="panel-title">خشتەی سرە و وەرگرتنی سلفە</h2>' +
-                '<p class="panel-subtitle">هەر کەسێک پارەی سلفەکەی وەرگرتبێت لەسەر ناوەکەی نیشانەی (✓ وەریگرتووە) دەردەکەوێت</p>' +
+                '<h2 class="panel-title">' + esc(t('publicScheduleTitle')) + '</h2>' +
+                '<p class="panel-subtitle">' + esc(t('publicScheduleSub')) + '</p>' +
               '</div>' +
-              '<input class="input" id="public-search-input" type="search" style="max-width:260px;" placeholder="گەڕان بە ناوی بەشداربوو..." value="' + esc(searchQ || '') + '" />' +
+              '<input class="input" id="public-search-input" type="search" style="max-width:260px;" placeholder="' + esc(t('publicSearchPh')) + '" value="' + esc(searchQ || '') + '" />' +
             '</div>' +
             '<div class="table-wrap">' +
               '<table class="data-table">' +
                 '<thead><tr>' +
-                  '<th>سرە</th>' +
-                  '<th>مانگ</th>' +
-                  '<th>ناوی بەشداربوو</th>' +
-                  '<th>بڕی وەرگرتن</th>' +
-                  '<th>بارودۆخ (وەرگرتن)</th>' +
+                  '<th>' + esc(t('thTurn')) + '</th>' +
+                  '<th>' + esc(t('thMonth')) + '</th>' +
+                  '<th>' + esc(t('thMemberName')) + '</th>' +
+                  '<th>' + esc(t('thAmount')) + '</th>' +
+                  '<th>' + esc(t('thStatus')) + '</th>' +
                 '</tr></thead>' +
                 '<tbody>' +
                   (filteredMembers.length === 0
-                    ? '<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:24px;">هیچ ناوێک نەدۆزرایەوە</td></tr>'
+                    ? '<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:24px;">' + esc(t('publicEmptySearch')) + '</td></tr>'
                     : filteredMembers.map(function (m) {
                         const isCur = (m.turnNumber - 1) === Number(pubData.activeTurnIdx);
                         return (
                           '<tr class="' + (isCur && !m.received ? 'row-current-turn' : '') + '">' +
                             '<td class="tabular">#' + esc(m.turnNumber) + '</td>' +
-                            '<td>' + esc(formatMonthKurdish(m.turnMonth)) + '</td>' +
-                            '<td><strong>' + esc(m.name) + '</strong>' + (isCur && !m.received ? ' · <span style="color:var(--accent-cyan);font-size:0.8rem;">سرەی ئێستا</span>' : '') + '</td>' +
+                            '<td>' + esc(formatMonthLocalized(m.turnMonth)) + '</td>' +
+                            '<td><strong>' + esc(m.name) + '</strong>' + (isCur && !m.received ? ' · <span style="color:var(--accent-cyan);font-size:0.8rem;">' + esc(t('publicCurrentTurnTag')) + '</span>' : '') + '</td>' +
                             '<td>' + formatMoneyHtml(pubData.totalAmount, currency) + '</td>' +
                             '<td>' +
                               (m.received
-                                ? '<span class="status-text status-paid">✓ وەریگرتووە</span>'
-                                : '<span class="status-text status-pending">• لە نۆرەدایە</span>') +
+                                ? '<span class="status-text status-paid">' + esc(t('publicReceivedStatus')) + '</span>'
+                                : '<span class="status-text status-pending">' + esc(t('publicWaitingTurnStatus')) + '</span>') +
                             '</td>' +
                           '</tr>'
                         );
@@ -1907,9 +2953,9 @@
         if (appState.publicError) {
           container.innerHTML =
             '<div class="panel" style="max-width:560px;margin:32px auto;text-align:center;">' +
-              '<h2 class="panel-title">نەتوانرا زانیاری بخوێندرێتەوە</h2>' +
+              '<h2 class="panel-title">' + esc(t('publicErrReadTitle')) + '</h2>' +
               '<p class="panel-subtitle" style="margin-bottom:16px;">' + esc(appState.publicError) + '</p>' +
-              '<a href="/slfa/" class="btn btn-primary">گەڕانەوە بۆ سەرەکی</a>' +
+              '<a href="/slfa/" class="btn btn-primary">' + esc(t('publicBackMain')) + '</a>' +
             '</div>';
           return;
         }
@@ -1932,7 +2978,7 @@
         setView('public');
         const container = document.getElementById('public-content');
         container.innerHTML =
-          '<div class="loading-curtain"><div class="spinner"></div><div>بارکردنی خشتەی ڕاستەوخۆ...</div></div>';
+          '<div class="loading-curtain"><div class="spinner"></div><div>' + esc(t('publicLoading')) + '</div></div>';
 
         if (!token || token.length < 16) {
           appState.publicData = null;
@@ -1941,7 +2987,7 @@
         }
 
         if (!db) {
-          appState.publicError = 'پەیوەندی داتابەیس بەردەست نییە.';
+          appState.publicError = t('publicDbUnavailable');
           renderPublicView();
           return;
         }
@@ -1967,14 +3013,18 @@
         if (!appState.groups.length) {
           container.innerHTML =
             '<div class="panel" style="max-width:680px;margin:28px auto;text-align:center;padding:42px 26px;">' +
-              '<div style="color:var(--accent-cyan);font-size:0.86rem;font-weight:600;margin-bottom:8px;">بەخێربێیت ' + esc(appState.user ? (appState.user.displayName || appState.user.email) : '') + '</div>' +
-              '<h1 class="workspace-title" style="margin-bottom:10px;">هێشتا هیچ سلفەیەکت دروست نەکردووە</h1>' +
+              '<div style="color:var(--accent-cyan);font-size:0.86rem;font-weight:600;margin-bottom:8px;">' + esc(t('welcomeUser')) + ' ' + esc(appState.user ? (appState.user.displayName || appState.user.email) : '') + '</div>' +
+              '<h1 class="workspace-title" style="margin-bottom:10px;">' + esc(t('emptyTitle')) + '</h1>' +
               '<p class="panel-subtitle" style="max-width:50ch;margin:0 auto 24px;line-height:1.75;">' +
-                'یەکەمین سلفەکەت دروستبکە: بڕی پارە، ژمارەی نەفەر، مانگی دەستپێک و ناوی بەشداربووان داخڵ بکە تا بە خۆکار هەژمار بکرێت.' +
+                esc(t('emptyDesc')) +
               '</p>' +
-              '<button type="button" class="btn btn-primary" id="empty-create-salfa-btn">+ دروستکردنی یەکەمین سلفە</button>' +
+              '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-primary" id="empty-create-salfa-btn">' + esc(t('emptyCreateBtn')) + '</button>' +
+                '<button type="button" class="btn btn-secondary" id="empty-guide-btn">' + esc(t('authOpenGuideBtn')) + '</button>' +
+              '</div>' +
             '</div>';
           document.getElementById('empty-create-salfa-btn').onclick = function () { openSalfaModal(null); };
+          document.getElementById('empty-guide-btn').onclick = function () { openModal('guide-modal'); };
           return;
         }
 
@@ -1992,17 +3042,16 @@
           : members.map(function (m, idx) { return { m: m, idx: idx }; });
 
         const shareUrl = getShareUrl(group.shareToken);
-        const waUrl = 'https://wa.me/?text=' + encodeURIComponent(group.title + ' — بینینی خشتەی سلفەی ڕاستەوخۆ:\n' + shareUrl);
+        const waUrl = 'https://wa.me/?text=' + encodeURIComponent(group.title + ' — ' + t('waShareText') + '\n' + shareUrl);
         const isConfirmingDel = appState.confirmDeleteGroupId === group.id;
 
         container.innerHTML =
-          // GROUP SWITCHER & WORKSPACE HEADER
           '<div class="workspace-top" id="section-overview">' +
             '<div class="workspace-heading">' +
               '<div class="workspace-meta">' +
-                '<span>بەڕێوەبەر: ' + esc(appState.user ? (appState.user.displayName || appState.user.email) : '') + '</span>' +
+                '<span>' + esc(t('leaderLabel')) + ' ' + esc(appState.user ? (appState.user.displayName || appState.user.email) : '') + '</span>' +
                 '<span aria-hidden="true">·</span>' +
-                '<span>' + (group.shareEnabled ? 'لینکی ڤیو چالاکە' : 'لینکی ڤیو داخراوە') + '</span>' +
+                '<span>' + esc(group.shareEnabled ? t('shareActiveBadge') : t('shareClosedBadge')) + '</span>' +
               '</div>' +
               '<h1 class="workspace-title">' + esc(group.title) + '</h1>' +
             '</div>' +
@@ -2010,47 +3059,45 @@
               appState.groups.map(function (g) {
                 return '<button type="button" class="group-tab ' + (g.id === group.id ? 'active' : '') + '" data-select-group="' + esc(g.id) + '">' + esc(g.title) + '</button>';
               }).join('') +
-              '<button type="button" class="btn btn-secondary btn-sm" id="edit-current-salfa-btn">دەستکاری زانیاری</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="edit-current-salfa-btn">' + esc(t('editInfoBtn')) + '</button>' +
               (isConfirmingDel
-                ? '<button type="button" class="btn btn-danger btn-sm" id="confirm-delete-group-btn">دڵنیایت؟ سڕینەوە</button>'
-                : '<button type="button" class="btn btn-danger btn-sm" id="ask-delete-group-btn">سڕینەوەی سلفە</button>') +
+                ? '<button type="button" class="btn btn-danger btn-sm" id="confirm-delete-group-btn">' + esc(t('confirmDeleteSalfaBtn')) + '</button>'
+                : '<button type="button" class="btn btn-danger btn-sm" id="ask-delete-group-btn">' + esc(t('deleteSalfaBtn')) + '</button>') +
             '</div>' +
           '</div>' +
 
-          // 4-CARD KPI STRIP
           '<div class="kpi-grid">' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">سلفەکە لەسەر چەندە (کۆی گشتی)</div>' +
+              '<div class="kpi-label">' + esc(t('kpiTotalTitle')) + '</div>' +
               '<div class="kpi-value">' + formatMoneyHtml(summary.totalAmount, currency) + '</div>' +
-              '<div class="kpi-sub">بڕی وەرگرتن بۆ هەر مانگێک</div>' +
+              '<div class="kpi-sub">' + esc(t('kpiTotalSub')) + '</div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">پشکی مانگانەی هەر نەفەرێک</div>' +
+              '<div class="kpi-label">' + esc(t('kpiMonthlyTitle')) + '</div>' +
               '<div class="kpi-value">' + formatMoneyHtml(summary.monthlyPerPerson, currency) + '</div>' +
-              '<div class="kpi-sub">کۆی بەشداربووان: <span class="tabular">' + esc(summary.memberCount) + '</span> نەفەر</div>' +
+              '<div class="kpi-sub">' + esc(t('kpiMembersCount')) + ' <span class="tabular">' + esc(summary.memberCount) + '</span> ' + esc(t('personUnit')) + '</div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">چەند کەس پارەکەی وەرگرتووە</div>' +
-              '<div class="kpi-value" style="color:#34d399;"><span class="tabular">' + esc(summary.receivedCount) + '</span> لە <span class="tabular">' + esc(summary.memberCount) + '</span> وەریانگرتووە</div>' +
+              '<div class="kpi-label">' + esc(t('kpiReceivedTitle')) + '</div>' +
+              '<div class="kpi-value" style="color:#34d399;"><span class="tabular">' + esc(summary.receivedCount) + '</span> ' + esc(t('ofWord')) + ' <span class="tabular">' + esc(summary.memberCount) + '</span> ' + esc(t('receivedPhrase')) + '</div>' +
               '<div class="progress-track"><div class="progress-fill" style="width:' + summary.receivedProgressPct + '%;"></div></div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">دەستپێک و تەواوبوونی سلفە</div>' +
+              '<div class="kpi-label">' + esc(t('kpiDatesTitle')) + '</div>' +
               '<div class="kpi-value tabular">' + esc(formatShortMonth(summary.startMonth)) + ' — ' + esc(formatShortMonth(summary.endMonth)) + '</div>' +
-              '<div class="kpi-sub">دەستپێک: ' + esc(formatMonthKurdish(summary.startMonth)) + ' · ماوە: <span class="tabular">' + esc(summary.memberCount) + '</span> مانگ</div>' +
+              '<div class="kpi-sub">' + esc(t('startPrefix')) + ' ' + esc(formatMonthLocalized(summary.startMonth)) + ' · ' + esc(t('durationPrefix')) + ' <span class="tabular">' + esc(summary.memberCount) + '</span> ' + esc(t('monthWord')) + '</div>' +
             '</div>' +
           '</div>' +
 
-          // SECTION 1: ACTIVE MONTH COLLECTION CHECKLIST ("سەح لەوانە دەدرێت کە پارەیان داوە")
           '<div class="panel" id="section-collection">' +
             '<div class="panel-header">' +
               '<div>' +
-                '<h2 class="panel-title">کۆکردنەوەی پارەی مانگانە و سەحلێدان</h2>' +
-                '<p class="panel-subtitle">مانگەکە هەڵبژێرە، هەر بەشداربوویەک پارەی مانگانەی خۆی دا سەح لە ناوەکەی بدە، پاشان کاتێک پارەکە دەدەیت بە خاوەن سرە سەحی وەرگرتنی بۆ لێبدە</p>' +
+                '<h2 class="panel-title">' + esc(t('collectionTitle')) + '</h2>' +
+                '<p class="panel-subtitle">' + esc(t('collectionSub')) + '</p>' +
               '</div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="mark-all-paid-btn">هەمووان پارەیان دا ✓</button>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="clear-all-paid-btn">پاککردنەوەی سەحی ئەم مانگە</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="mark-all-paid-btn">' + esc(t('markAllPaid')) + '</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="clear-all-paid-btn">' + esc(t('clearAllPaid')) + '</button>' +
               '</div>' +
             '</div>' +
 
@@ -2064,7 +3111,7 @@
                     '<span class="tabular">#' + (i + 1) + '</span> ' +
                     esc(formatShortMonth(addMonthsYM(summary.startMonth, i))) +
                     ' · ' + esc(m.name) +
-                    (m.received ? ' ✓' : ' (' + pCnt + '/' + members.length + ')') +
+                    (m.received ? ' ✓' : ' (<span class="tabular">' + pCnt + '/' + members.length + '</span>)') +
                   '</button>'
                 );
               }).join('') +
@@ -2072,22 +3119,22 @@
 
             '<div class="turn-highlight">' +
               '<div>' +
-                '<div class="kpi-label">سرەی مانگی <span class="tabular">' + colInfo.turnNumber + '</span> — ' + esc(formatMonthKurdish(colInfo.turnMonth)) + '</div>' +
+                '<div class="kpi-label">' + esc(t('turnOfMonth')) + ' <span class="tabular">' + colInfo.turnNumber + '</span> — ' + esc(formatMonthLocalized(colInfo.turnMonth)) + '</div>' +
                 '<div style="font-size:1.15rem;font-weight:700;margin-top:2px;">' +
                   esc(colInfo.recipient ? colInfo.recipient.name : '—') +
-                  ' <span style="font-size:0.9rem;color:var(--text-secondary);font-weight:500;">(بڕی سلفە: ' + formatMoneyHtml(summary.totalAmount, currency) + ')</span>' +
+                  ' <span style="font-size:0.9rem;color:var(--text-secondary);font-weight:500;">(' + esc(t('salfaAmountInline')) + ' ' + formatMoneyHtml(summary.totalAmount, currency) + ')</span>' +
                 '</div>' +
                 '<div style="font-size:0.86rem;color:#6ee7b7;margin-top:4px;">' +
-                  '<strong class="tabular">' + esc(colInfo.paidCount) + '</strong> لە <strong class="tabular">' + esc(colInfo.totalCount) + '</strong> نەفەر پارەی ئەم مانگەیان داوە · ' +
-                  'کۆکراوەتەوە: <strong>' + formatMoneyHtml(colInfo.collectedAmount, currency) + '</strong> · ' +
-                  'ماوە: <strong style="color:#fbbf24;">' + formatMoneyHtml(colInfo.remainingAmount, currency) + '</strong>' +
+                  '<strong class="tabular">' + esc(colInfo.paidCount) + '</strong> ' + esc(t('ofWord')) + ' <strong class="tabular">' + esc(colInfo.totalCount) + '</strong> ' + esc(t('paidThisMonthPhrase')) + ' · ' +
+                  esc(t('collectedWord')) + ' <strong>' + formatMoneyHtml(colInfo.collectedAmount, currency) + '</strong> · ' +
+                  esc(t('remainingWord')) + ' <strong style="color:#fbbf24;">' + formatMoneyHtml(colInfo.remainingAmount, currency) + '</strong>' +
                 '</div>' +
               '</div>' +
               (colInfo.recipient
                 ? '<button type="button" class="btn ' + (colInfo.recipient.received ? 'btn-emerald' : 'btn-primary') + '" data-toggle-received="' + esc(colInfo.recipient.id) + '">' +
                     (colInfo.recipient.received
-                      ? '✓ پارەکە درا بە ' + esc(colInfo.recipient.name) + ' (وەریگرتووە)'
-                      : 'سەحی وەرگرتن لێبدە بۆ ' + esc(colInfo.recipient.name)) +
+                      ? esc(t('paidToPersonDone')) + esc(colInfo.recipient.name) + esc(t('receivedBracket'))
+                      : esc(t('markReceivedFor')) + esc(colInfo.recipient.name)) +
                   '</button>'
                 : '') +
             '</div>' +
@@ -2099,12 +3146,12 @@
                     '<div style="min-width:0;">' +
                       '<div class="collection-name">' + esc(r.name) + '</div>' +
                       '<div class="collection-sub">' +
-                        (r.isRecipient ? 'خاوەن سرەی ئەم مانگەیە' : ('مانگی سرە: #' + r.turnNumber)) +
+                        (r.isRecipient ? esc(t('recipientThisMonth')) : (esc(t('turnNumberPrefix')) + '<span class="tabular">' + r.turnNumber + '</span>')) +
                         ' · ' + formatMoneyHtml(summary.monthlyPerPerson, currency) +
                       '</div>' +
                     '</div>' +
                     '<button type="button" class="check-toggle ' + (r.paid ? 'checked' : '') + '" data-toggle-paid="' + esc(r.id) + '" aria-pressed="' + (r.paid ? 'true' : 'false') + '">' +
-                      (r.paid ? '✓ پارەی دا' : 'پارەی نەداوە') +
+                      esc(r.paid ? t('paidCheckBtn') : t('unpaidBtn')) +
                     '</button>' +
                   '</div>'
                 );
@@ -2112,25 +3159,24 @@
             '</div>' +
           '</div>' +
 
-          // SECTION 2: FULL SCHEDULE & RECEIPT ROSTER TABLE
           '<div class="panel" id="section-schedule">' +
             '<div class="panel-header">' +
               '<div>' +
-                '<h2 class="panel-title">خشتەی تەواوی سلفە و وەرگرتنی پارە</h2>' +
-                '<p class="panel-subtitle">گۆڕینی ڕیزبەندی سرەکان، زیادکردنی بەشداربووی نوێ و سەحلێدانی هەر کەسێک سلفەکەی وەرگرتبێت</p>' +
+                '<h2 class="panel-title">' + esc(t('scheduleTitle')) + '</h2>' +
+                '<p class="panel-subtitle">' + esc(t('scheduleSub')) + '</p>' +
               '</div>' +
-              '<input class="input" id="roster-search-input" type="search" style="max-width:260px;" placeholder="گەڕان لە ناوەکان..." value="' + esc(appState.searchQuery) + '" />' +
+              '<input class="input" id="roster-search-input" type="search" style="max-width:260px;" placeholder="' + esc(t('searchNamesPh')) + '" value="' + esc(appState.searchQuery) + '" />' +
             '</div>' +
 
             '<div class="table-wrap">' +
               '<table class="data-table">' +
                 '<thead><tr>' +
-                  '<th>سرە</th>' +
-                  '<th>مانگ</th>' +
-                  '<th>ناوی بەشداربوو</th>' +
-                  '<th>کۆکردنەوەی مانگەکەی</th>' +
-                  '<th>وەرگرتنی سلفە (سەح)</th>' +
-                  '<th>ڕێکخستن</th>' +
+                  '<th>' + esc(t('thTurn')) + '</th>' +
+                  '<th>' + esc(t('thMonth')) + '</th>' +
+                  '<th>' + esc(t('thMemberName')) + '</th>' +
+                  '<th>' + esc(t('thMonthCollection')) + '</th>' +
+                  '<th>' + esc(t('thPayoutStatus')) + '</th>' +
+                  '<th>' + esc(t('thActions')) + '</th>' +
                 '</tr></thead>' +
                 '<tbody>' +
                   filteredRows.map(function (entry) {
@@ -2142,27 +3188,27 @@
                     return (
                       '<tr class="' + (idx === summary.activeTurnIdx && !m.received ? 'row-current-turn' : '') + '">' +
                         '<td class="tabular">#' + (idx + 1) + '</td>' +
-                        '<td>' + esc(formatMonthKurdish(addMonthsYM(summary.startMonth, idx))) + '</td>' +
+                        '<td>' + esc(formatMonthLocalized(addMonthsYM(summary.startMonth, idx))) + '</td>' +
                         '<td>' +
                           '<strong>' + esc(m.name) + '</strong>' +
                           (m.phone ? '<div style="font-size:0.78rem;color:var(--text-muted);" class="tabular">' + esc(m.phone) + '</div>' : '') +
                         '</td>' +
                         '<td>' +
                           '<button type="button" class="btn btn-secondary btn-sm" data-select-turn="' + idx + '">' +
-                            '<span class="tabular">' + paidCnt + ' / ' + members.length + '</span> پارەداو' +
+                            '<span class="tabular">' + paidCnt + ' / ' + members.length + '</span> ' + esc(t('payersSuffix')) +
                           '</button>' +
                         '</td>' +
                         '<td>' +
                           '<button type="button" class="check-toggle ' + (m.received ? 'checked' : '') + '" data-toggle-received="' + esc(m.id) + '" aria-pressed="' + (m.received ? 'true' : 'false') + '">' +
-                            (m.received ? '✓ وەریگرت' : 'سەحی وەرگرتن') +
+                            esc(m.received ? t('receivedShort') : t('markReceiptShort')) +
                           '</button>' +
                         '</td>' +
                         '<td>' +
                           '<div style="display:flex;gap:6px;flex-wrap:nowrap;">' +
-                            '<button type="button" class="btn btn-secondary btn-icon" title="بەرەو سەرەوە" data-move-up="' + idx + '"' + (idx === 0 ? ' disabled' : '') + '>▲</button>' +
-                            '<button type="button" class="btn btn-secondary btn-icon" title="بەرەو خوارەوە" data-move-down="' + idx + '"' + (idx === members.length - 1 ? ' disabled' : '') + '>▼</button>' +
-                            '<button type="button" class="btn btn-secondary btn-sm" data-edit-member="' + esc(m.id) + '">گۆڕین</button>' +
-                            '<button type="button" class="btn btn-danger btn-icon" title="لابردن" data-remove-member="' + esc(m.id) + '"' + (members.length <= 2 ? ' disabled' : '') + '>×</button>' +
+                            '<button type="button" class="btn btn-secondary btn-icon" title="' + esc(t('moveUpTitle')) + '" data-move-up="' + idx + '"' + (idx === 0 ? ' disabled' : '') + '>▲</button>' +
+                            '<button type="button" class="btn btn-secondary btn-icon" title="' + esc(t('moveDownTitle')) + '" data-move-down="' + idx + '"' + (idx === members.length - 1 ? ' disabled' : '') + '>▼</button>' +
+                            '<button type="button" class="btn btn-secondary btn-sm" data-edit-member="' + esc(m.id) + '">' + esc(t('editMemberBtn')) + '</button>' +
+                            '<button type="button" class="btn btn-danger btn-icon" title="' + esc(t('removeTitle')) + '" data-remove-member="' + esc(m.id) + '"' + (members.length <= 2 ? ' disabled' : '') + '>×</button>' +
                           '</div>' +
                         '</td>' +
                       '</tr>'
@@ -2173,18 +3219,17 @@
             '</div>' +
 
             '<form id="add-member-form" class="add-member-bar">' +
-              '<input class="input" id="new-member-name" type="text" required maxlength="80" style="flex:1;min-width:200px;" placeholder="ناوی بەشداربووی نوێ زیاد بکە..." />' +
-              '<input class="input" id="new-member-phone" type="text" maxlength="40" style="max-width:200px;" placeholder="مۆبایل یان تێبینی (ئارەزوومەندانە)" />' +
-              '<button type="submit" class="btn btn-primary">+ زیادکردن بۆ سلفە</button>' +
+              '<input class="input" id="new-member-name" type="text" required maxlength="80" style="flex:1;min-width:200px;" placeholder="' + esc(t('addMemberNamePh')) + '" />' +
+              '<input class="input" id="new-member-phone" type="text" maxlength="40" style="max-width:200px;" placeholder="' + esc(t('addMemberPhonePh')) + '" />' +
+              '<button type="submit" class="btn btn-primary">' + esc(t('addMemberSubmit')) + '</button>' +
             '</form>' +
           '</div>' +
 
-          // SECTION 3: LIVE SHARE LINK & PRIVACY / KILL-SWITCH CONTROLS
           '<div class="panel" id="section-share">' +
             '<div class="panel-header">' +
               '<div>' +
-                '<h2 class="panel-title">شەیرکردنی لینکی تەنها بۆ ڤیو و پاراستن</h2>' +
-                '<p class="panel-subtitle">هەموو گۆڕانکارییەک لەم پانێڵەدا بە ڕاستەوخۆ لای بینەرانی لینکەکە دەردەکەوێت بێ ئەوەی بتوانن هیچ دەستکارییەک بکەن</p>' +
+                '<h2 class="panel-title">' + esc(t('shareTitle')) + '</h2>' +
+                '<p class="panel-subtitle">' + esc(t('shareSub')) + '</p>' +
               '</div>' +
             '</div>' +
 
@@ -2192,22 +3237,22 @@
               '<div style="display:flex;flex-direction:column;gap:12px;">' +
                 '<div class="share-url-box">' +
                   '<span class="share-url-text" id="share-url-display">' + esc(shareUrl) + '</span>' +
-                  '<button type="button" class="btn btn-primary btn-sm" id="copy-share-url-btn">کۆپی لینک</button>' +
+                  '<button type="button" class="btn btn-primary btn-sm" id="copy-share-url-btn">' + esc(t('copyLinkBtn')) + '</button>' +
                 '</div>' +
                 '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
-                  '<button type="button" class="btn btn-secondary btn-sm" id="open-preview-btn">پێشبینینی شاشەی ڤیو (میوان)</button>' +
-                  '<a class="btn btn-emerald btn-sm" href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer">ناردن لە واتساپ</a>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" id="open-preview-btn">' + esc(t('previewGuestBtn')) + '</button>' +
+                  '<a class="btn btn-emerald btn-sm" href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(t('sendWhatsappBtn')) + '</a>' +
                   (appState.confirmRotateToken
-                    ? '<button type="button" class="btn btn-danger btn-sm" id="confirm-rotate-token-btn">دڵنیایت؟ کۆدی کۆن دەسڕێتەوە</button>'
-                    : '<button type="button" class="btn btn-secondary btn-sm" id="ask-rotate-token-btn">گۆڕینی کۆدی لینک</button>') +
+                    ? '<button type="button" class="btn btn-danger btn-sm" id="confirm-rotate-token-btn">' + esc(t('confirmRotateCodeBtn')) + '</button>'
+                    : '<button type="button" class="btn btn-secondary btn-sm" id="ask-rotate-token-btn">' + esc(t('rotateCodeBtn')) + '</button>') +
                 '</div>' +
               '</div>' +
 
               '<div style="display:flex;flex-direction:column;gap:12px;">' +
                 '<label class="toggle-row">' +
                   '<div>' +
-                    '<div class="toggle-title">لینکی شەیرکراو چالاک بێت</div>' +
-                    '<div class="toggle-desc">ئەگەر بیکوژێنیتەوە، لینکەکە لە داتابەیس لادەبرێت و هیچ کەس ناتوانێت سەیری بکات</div>' +
+                    '<div class="toggle-title">' + esc(t('shareEnableTitle')) + '</div>' +
+                    '<div class="toggle-desc">' + esc(t('shareEnableDesc')) + '</div>' +
                   '</div>' +
                   '<span class="switch">' +
                     '<input type="checkbox" id="toggle-share-enabled" ' + (group.shareEnabled ? 'checked' : '') + ' />' +
@@ -2217,8 +3262,8 @@
 
                 '<label class="toggle-row">' +
                   '<div>' +
-                    '<div class="toggle-title">پیشاندانی پارەکۆکردنەوەی ئەم مانگە بە ڕاستەوخۆ</div>' +
-                    '<div class="toggle-desc">کاتێک هەڵیبکەیت، بینەران دەبینن چەند نەفەر پارەی ئەم مانگەیان داوە</div>' +
+                    '<div class="toggle-title">' + esc(t('monthlyLiveTitle')) + '</div>' +
+                    '<div class="toggle-desc">' + esc(t('monthlyLiveDesc')) + '</div>' +
                   '</div>' +
                   '<span class="switch">' +
                     '<input type="checkbox" id="toggle-monthly-live" ' + (group.showMonthlyCollectionLive ? 'checked' : '') + ' />' +
@@ -2266,7 +3311,6 @@
             const idx = Number(btn.getAttribute('data-select-turn'));
             appState.selectedTurnByGroup[group.id] = idx;
             renderDashboard();
-            // Also refresh public projection if monthly collection live view is ON
             if (group.shareEnabled && group.showMonthlyCollectionLive) {
               await saveGroupToDatabase(group, '');
             }
@@ -2285,7 +3329,7 @@
             }
             const nextVal = !(group.collections[tKey][memberId] === true);
             group.collections[tKey][memberId] = nextVal;
-            saveGroupToDatabase(group, nextVal ? 'پارەدان سەح کرا!' : 'سەحی پارەدان لادرا.');
+            saveGroupToDatabase(group, nextVal ? t('toastPaidMarked') : t('toastPaidUnmarked'));
           };
         });
 
@@ -2298,7 +3342,7 @@
             (group.members || []).forEach(function (m) {
               group.collections[tKey][m.id] = true;
             });
-            saveGroupToDatabase(group, 'هەموو بەشداربووان وەک پارەدراو سەح کران!');
+            saveGroupToDatabase(group, t('toastAllPaid'));
           };
         }
 
@@ -2308,7 +3352,7 @@
             const tKey = String(colInfo.turnIdx);
             if (!group.collections) group.collections = {};
             group.collections[tKey] = {};
-            saveGroupToDatabase(group, 'سەحەکانی ئەم مانگە پاککرانەوە.');
+            saveGroupToDatabase(group, t('toastAllCleared'));
           };
         }
 
@@ -2319,7 +3363,7 @@
             if (!m) return;
             m.received = !Boolean(m.received);
             m.receivedAt = m.received ? Date.now() : null;
-            saveGroupToDatabase(group, m.received ? (m.name + ' وەریگرت — سەح لە ناوەکەی درا ✓') : 'سەحی وەرگرتن لادرا.');
+            saveGroupToDatabase(group, m.received ? (m.name + t('toastReceivedMarked')) : t('toastReceivedUnmarked'));
           };
         });
 
@@ -2330,7 +3374,7 @@
             const tmp = group.members[i - 1];
             group.members[i - 1] = group.members[i];
             group.members[i] = tmp;
-            saveGroupToDatabase(group, 'ڕیزبەندی سرە نوێکرایەوە.');
+            saveGroupToDatabase(group, t('toastOrderUpdated'));
           };
         });
 
@@ -2341,7 +3385,7 @@
             const tmp = group.members[i + 1];
             group.members[i + 1] = group.members[i];
             group.members[i] = tmp;
-            saveGroupToDatabase(group, 'ڕیزبەندی سرە نوێکرایەوە.');
+            saveGroupToDatabase(group, t('toastOrderUpdated'));
           };
         });
 
@@ -2364,7 +3408,7 @@
             group.members = group.members.filter(function (x) { return x.id !== id; });
             group.memberCount = group.members.length;
             group.totalAmount = Math.round(Number(group.monthlyPerPerson || 0) * group.memberCount);
-            saveGroupToDatabase(group, 'بەشداربوو لادرا و کۆی سلفە نوێکرایەوە.');
+            saveGroupToDatabase(group, t('toastMemberRemoved'));
           };
         });
 
@@ -2387,7 +3431,7 @@
             group.totalAmount = Math.round(Number(group.monthlyPerPerson || 0) * group.memberCount);
             nameInp.value = '';
             phoneInp.value = '';
-            saveGroupToDatabase(group, 'بەشداربووی نوێ زیادکرا!');
+            saveGroupToDatabase(group, t('toastMemberAdded'));
           };
         }
 
@@ -2409,12 +3453,12 @@
           copyBtn.onclick = function () {
             if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(shareUrl).then(function () {
-                showToast('لینکی ڤیو کۆپی کرا!', 'success');
+                showToast(t('toastCopied'), 'success');
               }).catch(function () {
-                showToast('لینکەکە دیاری کرا.', '');
+                showToast(t('toastCopyReady') + shareUrl, '');
               });
             } else {
-              showToast('لینکەکە ئامادەیە: ' + shareUrl, '');
+              showToast(t('toastCopyReady') + shareUrl, '');
             }
           };
         }
@@ -2432,12 +3476,7 @@
         if (shareToggle) {
           shareToggle.onchange = function () {
             group.shareEnabled = Boolean(shareToggle.checked);
-            saveGroupToDatabase(
-              group,
-              group.shareEnabled
-                ? 'لینکی شەیر هەڵکرا — ئێستا بەشداربووان دەتوانن بیبینن!'
-                : 'لینکەکە کوژێنرایەوە — هیچ کەس ناتوانێت سەیری بکات.'
-            );
+            saveGroupToDatabase(group, group.shareEnabled ? t('toastShareOn') : t('toastShareOff'));
           };
         }
 
@@ -2445,12 +3484,7 @@
         if (monthlyLiveToggle) {
           monthlyLiveToggle.onchange = function () {
             group.showMonthlyCollectionLive = Boolean(monthlyLiveToggle.checked);
-            saveGroupToDatabase(
-              group,
-              group.showMonthlyCollectionLive
-                ? 'پارەکۆکردنەوەی ئەم مانگە لە لینکەکە پیشان دەدرێت!'
-                : 'پارەکۆکردنەوەی ئەم مانگە لە لینکە شەیرکراوەکە شاردرایەوە.'
-            );
+            saveGroupToDatabase(group, group.showMonthlyCollectionLive ? t('toastMonthlyLiveOn') : t('toastMonthlyLiveOff'));
           };
         }
 
@@ -2474,24 +3508,33 @@
       // 7. CREATE / EDIT SALFA MODAL LOGIC WITH LIVE MATH SYNC
       // =========================================================================
       function updateSalfaModalMathPreview() {
-        const perPerson = Number(document.getElementById('sf-per-person').value) || 0;
-        const count = Math.max(2, Math.min(120, Number(document.getElementById('sf-member-count').value) || 2));
-        const total = Number(document.getElementById('sf-total').value) || 0;
-        const currency = document.getElementById('sf-currency').value || 'IQD';
-        const startYm = document.getElementById('sf-start-month').value || '2026-01';
+        const perInp = document.getElementById('sf-per-person');
+        const cntInp = document.getElementById('sf-member-count');
+        const totInp = document.getElementById('sf-total');
+        const curInp = document.getElementById('sf-currency');
+        const startInp = document.getElementById('sf-start-month');
+        const endPreviewEl = document.getElementById('sf-end-preview');
+        const sumEl = document.getElementById('sf-calc-summary');
+        if (!perInp || !cntInp || !totInp || !curInp || !startInp || !endPreviewEl || !sumEl) return;
+
+        const perPerson = Number(perInp.value) || 0;
+        const count = Math.max(2, Math.min(120, Number(cntInp.value) || 2));
+        const total = Number(totInp.value) || 0;
+        const currency = curInp.value || 'IQD';
+        const startYm = startInp.value || '2026-01';
         const endYm = addMonthsYM(startYm, count - 1);
 
-        document.getElementById('sf-end-preview').textContent = formatMonthKurdish(endYm) + ' (' + count + ' مانگ)';
-        document.getElementById('sf-calc-summary').innerHTML =
-          'کۆی سلفەکە: <strong>' + formatMoneyHtml(total, currency) + '</strong> · ' +
-          'مانگانەی نەفەرێک: <strong>' + formatMoneyHtml(perPerson, currency) + '</strong> · ' +
-          'لە <strong class="tabular">' + esc(formatShortMonth(startYm)) + '</strong> هەتا <strong class="tabular">' + esc(formatShortMonth(endYm)) + '</strong>';
+        endPreviewEl.textContent = formatMonthLocalized(endYm) + ' (' + count + ' ' + t('monthWord') + ')';
+        sumEl.innerHTML =
+          esc(t('modalSummaryTotal')) + ' <strong>' + formatMoneyHtml(total, currency) + '</strong> · ' +
+          esc(t('modalSummaryPerPerson')) + ' <strong>' + formatMoneyHtml(perPerson, currency) + '</strong> · ' +
+          esc(t('modalSummaryFrom')) + ' <strong class="tabular">' + esc(formatShortMonth(startYm)) + '</strong> ' + esc(t('modalSummaryTo')) + ' <strong class="tabular">' + esc(formatShortMonth(endYm)) + '</strong>';
       }
 
       function openSalfaModal(existingGroup) {
         appState.editingGroupId = existingGroup ? existingGroup.id : null;
         document.getElementById('sf-form-error').classList.add('hidden');
-        document.getElementById('salfa-modal-title').textContent = existingGroup ? 'دەستکاری زانیاری سلفە' : 'دروستکردنی سلفەی نوێ';
+        document.getElementById('salfa-modal-title').textContent = existingGroup ? t('salfaModalEdit') : t('salfaModalCreate');
 
         const now = new Date();
         const defMonth = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
@@ -2541,8 +3584,8 @@
 
         totInp.addEventListener('input', function () {
           const cnt = Math.max(2, Number(cntInp.value) || 2);
-          const t = Number(totInp.value) || 0;
-          perInp.value = String(Math.round((t / cnt) * 100) / 100);
+          const tVal = Number(totInp.value) || 0;
+          perInp.value = String(Math.round((tVal / cnt) * 100) / 100);
           updateSalfaModalMathPreview();
         });
 
@@ -2553,6 +3596,7 @@
         document.getElementById('cancel-salfa-modal-btn').onclick = function () { closeModal('salfa-modal'); };
         document.getElementById('close-member-modal-btn').onclick = function () { closeModal('member-modal'); };
         document.getElementById('close-preview-modal-btn').onclick = function () { closeModal('preview-modal'); };
+        document.getElementById('close-guide-modal-btn').onclick = function () { closeModal('guide-modal'); };
 
         document.getElementById('member-form').addEventListener('submit', function (ev) {
           ev.preventDefault();
@@ -2564,7 +3608,7 @@
           m.name = document.getElementById('edit-member-name').value.trim().slice(0, 80) || m.name;
           m.phone = document.getElementById('edit-member-phone').value.trim().slice(0, 40);
           closeModal('member-modal');
-          saveGroupToDatabase(group, 'ناوی بەشداربوو نوێکرایەوە.');
+          saveGroupToDatabase(group, t('toastMemberUpdated'));
         });
 
         document.getElementById('salfa-form').addEventListener('submit', async function (ev) {
@@ -2580,7 +3624,7 @@
           const startMonth = document.getElementById('sf-start-month').value || '2026-01';
 
           if (!title || totalAmount <= 0 || monthlyPerPerson <= 0 || memberCount < 2) {
-            errEl.textContent = 'تکایە ناو و بڕی پارە و ژمارەی بەشداربووان (لانیکەم ٢) بە دروستی بنووسە.';
+            errEl.textContent = t('toastFormInvalid');
             errEl.classList.remove('hidden');
             return;
           }
@@ -2593,11 +3637,10 @@
               existing.monthlyPerPerson = monthlyPerPerson;
               existing.totalAmount = totalAmount;
               existing.startMonth = startMonth;
-              // Adjust members length if memberCount changed
               while (existing.members.length < memberCount) {
                 existing.members.push({
                   id: 'm_' + (existing.members.length + 1) + '_' + generateSecureToken(5),
-                  name: 'بەشداربووی ' + (existing.members.length + 1),
+                  name: t('memberPrefix') + (existing.members.length + 1),
                   phone: '',
                   received: false,
                   receivedAt: null
@@ -2608,18 +3651,18 @@
               }
               existing.memberCount = existing.members.length;
               closeModal('salfa-modal');
-              await saveGroupToDatabase(existing, 'زانیاری سلفەکە نوێکرایەوە!');
+              await saveGroupToDatabase(existing, t('toastSalfaUpdated'));
               return;
             }
           }
 
           const rawBulk = document.getElementById('sf-members-bulk').value;
-          const members = parseBulkMembers(rawBulk, memberCount);
+          const members = parseBulkMembers(rawBulk, memberCount, getLang());
           const newId = 'grp_' + Date.now() + '_' + generateSecureToken(6);
           const newGroup = {
             id: newId,
             ownerUid: appState.user ? appState.user.uid : 'demo',
-            ownerName: appState.user ? (appState.user.displayName || appState.user.email || 'سەرۆکی سلفە') : 'سەرۆکی سلفە',
+            ownerName: appState.user ? (appState.user.displayName || appState.user.email || t('defaultLeader')) : t('defaultLeader'),
             title: title,
             currency: currency,
             monthlyPerPerson: monthlyPerPerson,
@@ -2637,7 +3680,7 @@
 
           appState.activeGroupId = newId;
           closeModal('salfa-modal');
-          await saveGroupToDatabase(newGroup, 'سلفەی نوێ دروستکرا و پاشەکەوت کرا!');
+          await saveGroupToDatabase(newGroup, t('toastSalfaCreated'));
         });
       }
 
@@ -2723,24 +3766,24 @@
           const pass2 = document.getElementById('reg-password-confirm').value;
 
           if (!name || !email || pass.length < 6) {
-            errEl.textContent = 'تکایە ناو و ئیمێڵ و وشەی نهێنی دروست (لانیکەم ٦ پیت) بنووسە.';
+            errEl.textContent = t('errRegInvalid');
             errEl.classList.remove('hidden');
             return;
           }
           if (pass !== pass2) {
-            errEl.textContent = 'وشە نهێنییەکان وەک یەک نین.';
+            errEl.textContent = t('errPassMismatch');
             errEl.classList.remove('hidden');
             return;
           }
           if (!auth) {
-            errEl.textContent = 'خزمەتگوزاری فایەربەیس ئامادە نییە.';
+            errEl.textContent = t('errFirebaseNotReady');
             errEl.classList.remove('hidden');
             return;
           }
 
           const btn = document.getElementById('reg-submit-btn');
           btn.disabled = true;
-          btn.textContent = 'لە دروستکردندایە...';
+          btn.textContent = t('regSubmitting');
           try {
             const cred = await auth.createUserWithEmailAndPassword(email, pass);
             if (cred && cred.user) {
@@ -2756,13 +3799,13 @@
                 } catch (_) {}
               }
             }
-            showToast('ئەکاونتەکەت بە سەرکەوتوویی دروستکرا!', 'success');
+            showToast(t('toastAccountCreated'), 'success');
           } catch (err) {
-            errEl.textContent = mapAuthErrorKurdish(err);
+            errEl.textContent = mapAuthErrorLocalized(err);
             errEl.classList.remove('hidden');
           } finally {
             btn.disabled = false;
-            btn.textContent = 'دروستکردنی ئەکاونت و دەستپێکردن';
+            btn.textContent = t('regSubmitBtn');
           }
         });
 
@@ -2775,23 +3818,23 @@
           const pass = document.getElementById('login-password').value;
 
           if (!auth) {
-            errEl.textContent = 'فایەربەیس ئامادە نییە.';
+            errEl.textContent = t('errFirebaseNotReady');
             errEl.classList.remove('hidden');
             return;
           }
 
           const btn = document.getElementById('login-submit-btn');
           btn.disabled = true;
-          btn.textContent = 'پشکنین...';
+          btn.textContent = t('checking');
           try {
             await auth.signInWithEmailAndPassword(email, pass);
-            showToast('بەخێربێیتەوە!', 'success');
+            showToast(t('toastWelcomeBack'), 'success');
           } catch (err) {
-            errEl.textContent = mapAuthErrorKurdish(err);
+            errEl.textContent = mapAuthErrorLocalized(err);
             errEl.classList.remove('hidden');
           } finally {
             btn.disabled = false;
-            btn.textContent = 'چوونەژوورەوە بۆ ئەکاونتەکەم';
+            btn.textContent = t('loginSubmitBtn');
           }
         });
 
@@ -2800,15 +3843,15 @@
           const errEl = document.getElementById('login-error');
           errEl.classList.add('hidden');
           if (!email) {
-            errEl.textContent = 'سەرەتا ئیمێڵەکەت بنووسە ئینجا کلیک بکە.';
+            errEl.textContent = t('errEnterEmailFirst');
             errEl.classList.remove('hidden');
             return;
           }
           try {
             await auth.sendPasswordResetEmail(email);
-            showToast('لینکی گۆڕینی وشەی نهێنی نێردرا بۆ ئیمێڵەکەت!', 'success');
+            showToast(t('toastResetSent'), 'success');
           } catch (err) {
-            errEl.textContent = mapAuthErrorKurdish(err);
+            errEl.textContent = mapAuthErrorLocalized(err);
             errEl.classList.remove('hidden');
           }
         };
@@ -2817,10 +3860,20 @@
       // =========================================================================
       // 9. BOOTSTRAP ROUTER
       // =========================================================================
+      document.addEventListener('click', function (ev) {
+        const langBtn = ev.target.closest('[data-set-lang]');
+        if (langBtn) {
+          setLanguage(langBtn.getAttribute('data-set-lang'));
+        }
+      });
+
+      document.getElementById('hdr-guide-btn').onclick = function () { openModal('guide-modal'); };
+      document.getElementById('auth-open-guide-btn').onclick = function () { openModal('guide-modal'); };
+
+      applyStaticTranslations();
       initAuthBindings();
       initSalfaModalBindings();
 
-      // Close modals on backdrop click or Escape
       document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
         bd.addEventListener('click', function (ev) {
           if (ev.target === bd) closeModal(bd.id);
@@ -2835,10 +3888,8 @@
       });
 
       if (PUBLIC_SHARE_TOKEN) {
-        // Locked Read-Only Viewer Mode (?s=shareToken)
         startPublicViewerListener(PUBLIC_SHARE_TOKEN);
       } else if (IS_LOCAL_DEMO) {
-        // Offline verification/demo preview helper (?demo=1)
         appState.user = { uid: 'demo_user', displayName: 'کاروان ئەحمەد' };
         appState.groups = [{
           id: 'demo_grp_1',
