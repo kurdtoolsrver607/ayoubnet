@@ -1792,6 +1792,7 @@
         <button type="button" class="studio-tab active" data-studio-tab="tv">کۆنترۆڵی شاشەی تیڤی</button>
         <button type="button" class="studio-tab" data-studio-tab="composer">پۆستکردنی هەواڵ</button>
         <button type="button" class="studio-tab" data-studio-tab="manage">بەڕێوەبردنی پۆستەکان</button>
+        <button type="button" class="studio-tab" data-studio-tab="telegram">بۆتی تیلیگرام (تایمەر)</button>
       </div>
 
       <div class="modal-body">
@@ -2080,6 +2081,89 @@
         <!-- TAB 3: MANAGE POSTS -->
         <div id="studio-pane-manage" style="display:none;flex-direction:column;gap:10px;">
           <div id="manage-posts-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <!-- TAB 4: TELEGRAM BOT & 60s DATABASE TIMER -->
+        <div id="studio-pane-telegram" style="display:none;flex-direction:column;gap:14px;">
+          <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.34);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:700;color:#bae6fd;font-size:0.96rem;">بۆتی تیلیگرام (<span dir="ltr">@newskurdbot</span>) و کۆنترۆڵی ناو تیلیگرام</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">تەنها ئەکاونتی خاوەن بۆت (<span dir="ltr">@amin_rst00</span>) دەتوانێت لە ناو تیلیگرام فەرمان بە بۆتەکە بکات، و هەواڵەکان بۆ وەرگرە دیاریکراوەکان دەنێردرێن.</div>
+              </div>
+              <span id="tg-timer-status-badge" style="padding:5px 11px;border-radius:8px;font-family:var(--font-mono);font-size:0.76rem;background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.14);color:#cbd5e1;">وه‌ستاوە</span>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+              <label class="toggle-row">
+                <input type="checkbox" id="tg-inp-enabled" />
+                <span>چالاککردنی ناردنی هەواڵ بۆ تیلیگرام</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="tg-inp-timer" checked />
+                <span>تایمەری ١ خولەکی (هەموو ٦٠ چرکە جارێک داتابەیس دەپشکنێت)</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="tg-inp-remote-ctrl" checked />
+                <span>کۆنترۆڵی تەواو لە ناو تیلیگرامەوە (تەنها بۆ @<span id="tg-owner-badge-lbl" dir="ltr">amin_rst00</span>)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-label" for="tg-inp-token">تۆکنی بۆتی تیلیگرام (@newskurdbot لە @BotFather)</label>
+              <div style="display:flex;gap:6px;">
+                <input type="password" id="tg-inp-token" class="form-input" style="flex:1;" placeholder="123456789:ABCdefGHI..." dir="ltr" autocomplete="off" />
+                <button type="button" class="btn-ghost" id="tg-toggle-token-vis" style="white-space:nowrap;">پیشاندان</button>
+              </div>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="tg-inp-owner-user">ئەدمینی کۆنترۆڵکەری بۆت (Owner @Username)</label>
+              <input type="text" id="tg-inp-owner-user" class="form-input" value="amin_rst00" placeholder="amin_rst00" dir="ltr" />
+            </div>
+            <div class="form-field full">
+              <label class="form-label" for="tg-inp-filter">چ هەواڵێک بنێردرێت؟</label>
+              <select id="tg-inp-filter" class="form-select">
+                <option value="important">هەواڵە گرنگ و بەپەلەکان + سەرچاوە سەرەکییەکان (AVA و K24)</option>
+                <option value="all">هەموو هەواڵە تازەکان</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div class="form-label" style="color:#fff;">وەرگرانی دیاریکراو (@amin_rst00 و @md2010dm)</div>
+                <div style="font-size:0.77rem;color:var(--text-muted);">هەردوو یوزەرەکە پێشتر زیاد کراون — تەنها پێویستە هەریەکەیان جارێک بچنە ناو <strong dir="ltr">@newskurdbot</strong> و <strong>/start</strong> دابگرن، پاشان کلیک لە دوگمەی «دۆزینەوە» بکە یان خۆکار دەبەسترێنەوە.</div>
+              </div>
+              <button type="button" class="btn-primary" id="tg-discover-btn" style="font-size:0.8rem;">دۆزینەوەی ئەوانەی Startیان کردووە</button>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="tg-manual-id" class="form-input" style="flex:1;min-width:140px;" placeholder="Chat ID یان @username" dir="ltr" />
+              <input type="text" id="tg-manual-name" class="form-input" style="flex:1.2;min-width:160px;" placeholder="ناوی کەسەکە (بۆ نموونە: هاوڕێم)" />
+              <button type="button" class="btn-ghost" id="tg-manual-add-btn">+ زیادکردنی وەرگر</button>
+            </div>
+
+            <div id="tg-recipients-list" class="ticker-admin-list"></div>
+          </div>
+
+          <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.28);border-radius:10px;padding:11px 13px;font-size:0.78rem;color:#ddd6fe;line-height:1.65;">
+            <strong>فەرمانەکانی کۆنترۆڵ لە ناو تیلیگرام (تەنها بۆ @amin_rst00):</strong>
+            دوگمە ڕاستەوخۆکانی <strong>/menu</strong> (دوایین هەواڵ، بەپەلە، دۆخی تیڤی، ناردنی خێرا، کۆنترۆڵی میوزیک و پەخشی خۆکار) + نووسینی <code dir="ltr">/post سەردێڕ</code> بۆ بڵاوکردنەوەی هەواڵی بەپەلە لەسەر تیڤی و تیلیگرام + <code dir="ltr">/tv تێکست</code> بۆ گۆڕینی سەردێڕی تیڤی لە دوورەوە.
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-ghost" id="tg-test-send-btn">ناردنی نامەی تاقیکاری</button>
+              <button type="button" class="btn-ghost" id="tg-run-now-btn">پشکنین و ناردنی هەواڵی تازە ئێستا</button>
+            </div>
+            <button type="button" class="btn-primary" id="tg-save-btn">پاشەکەوتکردنی ڕێکخستنی تیلیگرام</button>
+          </div>
+
+          <div id="tg-activity-log" style="font-size:0.78rem;color:var(--text-muted);background:rgba(0,0,0,0.22);border:1px solid var(--border-subtle);border-radius:10px;padding:10px 12px;min-height:42px;">
+            تۆماری ناردن: هێشتا هیچ ناردنێک ئەنجام نەدراوە.
+          </div>
         </div>
       </div>
     </div>
@@ -2592,6 +2676,126 @@
         return true;
       }
 
+      function formatTelegramNewsText(post, baseUrl) {
+        const prefix = post && post.isBreaking ? '🔴 هەواڵی بەپەلە' : '📺 هەواڵی نوێ';
+        const src = (post && post.sourceName) ? post.sourceName : 'کەناڵی هەواڵەکانی ئەیوبی';
+        const cat = (post && post.category) ? post.category : 'هەواڵ';
+        const title = String((post && post.title) || '').trim();
+        const sub = String((post && post.subtitle) || '').trim();
+        const link = (post && post.sourceLink) ? post.sourceLink : ((baseUrl || 'https://ayoubi.site/news/') + (post && post.id ? ('?post=' + encodeURIComponent(post.id)) : ''));
+        const lines = [
+          prefix + ' | ' + src + ' (' + cat + ')',
+          '',
+          title
+        ];
+        if (sub && sub !== title && !sub.startsWith('سەرچاوە:')) {
+          lines.push('', sub.slice(0, 220));
+        }
+        lines.push('', '🔗 ' + link);
+        return lines.join('\n');
+      }
+
+      function filterNewTelegramDispatchCandidates(posts, sentIdsSet, filterMode, maxAgeMs) {
+        const list = Array.isArray(posts) ? posts : [];
+        const seen = sentIdsSet || new Set();
+        const ageLimit = typeof maxAgeMs === 'number' ? maxAgeMs : (4 * 3600000);
+        const now = Date.now();
+        return list.filter(function (p) {
+          if (!p || !p.id || !p.title) return false;
+          if (seen.has(p.id)) return false;
+          if (p.createdAtMs && (now - p.createdAtMs) > ageLimit) return false;
+          if (filterMode === 'all') return true;
+          return Boolean(!p.isAuto || p.isBreaking || p.feedPriority === 1);
+        }).slice(0, 3);
+      }
+
+      function normalizeTgUsername(u) {
+        return String(u || '').trim().replace(/^@+/, '').toLowerCase();
+      }
+
+      function isAuthorizedTelegramOwner(senderUsername, senderId, ownerUsername, ownerId) {
+        const cleanSenderUser = normalizeTgUsername(senderUsername);
+        const cleanOwnerUser = normalizeTgUsername(ownerUsername || 'amin_rst00');
+        if (cleanOwnerUser && cleanSenderUser && cleanSenderUser === cleanOwnerUser) {
+          return true;
+        }
+        if (ownerId && senderId && String(senderId) === String(ownerId)) {
+          return true;
+        }
+        return false;
+      }
+
+      function parseTelegramBotCommand(rawText) {
+        const txt = String(rawText || '').trim();
+        if (!txt) return { cmd: 'unknown', arg: '' };
+        const low = txt.toLowerCase();
+        if (low === '/start' || low === '/menu' || txt === '📋 مینیو') return { cmd: 'menu', arg: '' };
+        if (low === '/news' || txt.indexOf('دوایین هەواڵەکان') !== -1) return { cmd: 'news', arg: '' };
+        if (low === '/breaking' || txt.indexOf('هەواڵە بەپەلەکان') !== -1) return { cmd: 'breaking', arg: '' };
+        if (low === '/status' || txt.indexOf('دۆخی ئێستای تیڤی') !== -1) return { cmd: 'status', arg: '' };
+        if (low === '/sendnow' || txt.indexOf('پشکنین و ناردن ئێستا') !== -1) return { cmd: 'sendnow', arg: '' };
+        if (low === '/users' || txt.indexOf('لیستی وەرگران') !== -1) return { cmd: 'users', arg: '' };
+        if (low === '/togglebot' || txt.indexOf('گۆڕینی دۆخی بۆت') !== -1) return { cmd: 'togglebot', arg: '' };
+        if (low === '/togglemusic' || txt.indexOf('دەنگی میوزیکی تیڤی') !== -1) return { cmd: 'togglemusic', arg: '' };
+        if (low === '/toggleautonews' || txt.indexOf('هەواڵی خۆکاری تیڤی') !== -1) return { cmd: 'toggleautonews', arg: '' };
+        if (low === '/help' || txt.indexOf('ڕێنمایی فەرمانەکان') !== -1) return { cmd: 'help', arg: '' };
+        if (/^\/post(@\w+)?\s+/i.test(txt)) {
+          return { cmd: 'post', arg: txt.replace(/^\/post(@\w+)?\s+/i, '').trim() };
+        }
+        if (/^\/tv(@\w+)?\s+/i.test(txt)) {
+          return { cmd: 'tv', arg: txt.replace(/^\/tv(@\w+)?\s+/i, '').trim() };
+        }
+        return { cmd: 'unknown', arg: txt };
+      }
+
+      function mergeDiscoveredTelegramUsers(existingRecipients, updatesArray, ownerUsername) {
+        const list = (Array.isArray(existingRecipients) ? existingRecipients : []).map(function (r) {
+          return Object.assign({}, r, {
+            id: r.id ? String(r.id) : '',
+            username: normalizeTgUsername(r.username)
+          });
+        });
+        const ownerClean = normalizeTgUsername(ownerUsername || 'amin_rst00');
+
+        function findExistingIndex(chatIdStr, unameClean) {
+          let idx = list.findIndex(function (r) { return r.id && r.id === chatIdStr; });
+          if (idx === -1 && unameClean) {
+            idx = list.findIndex(function (r) { return r.username && r.username === unameClean; });
+          }
+          return idx;
+        }
+
+        (Array.isArray(updatesArray) ? updatesArray : []).forEach(function (u) {
+          const msg = u && (u.message || u.edited_message || u.my_chat_member || (u.callback_query && u.callback_query.message));
+          const chat = (msg && msg.chat) || (u && u.message && u.message.from) || null;
+          if (!chat || !chat.id) return;
+          if (chat.type && chat.type !== 'private') return;
+          const idStr = String(chat.id);
+          const unameClean = normalizeTgUsername(chat.username);
+          const fullName = [chat.first_name, chat.last_name].filter(Boolean).join(' ').trim() || (unameClean ? ('@' + unameClean) : ('User ' + idStr));
+          const existingIdx = findExistingIndex(idStr, unameClean);
+          if (existingIdx >= 0) {
+            list[existingIdx].id = idStr;
+            if (!list[existingIdx].name || list[existingIdx].name === 'بەکارهێنەر') {
+              list[existingIdx].name = fullName;
+            }
+            if (unameClean) list[existingIdx].username = unameClean;
+            if (unameClean && unameClean === ownerClean) list[existingIdx].role = 'owner';
+          } else {
+            const isOwner = Boolean(ownerClean && unameClean === ownerClean);
+            list.push({
+              id: idStr,
+              name: fullName,
+              username: unameClean,
+              role: isOwner ? 'owner' : 'guest',
+              // Unlisted strangers start unchecked so only approved users (e.g. @amin_rst00 & @md2010dm) receive alerts
+              enabled: isOwner
+            });
+          }
+        });
+        return list;
+      }
+
       window.__NEWS_CORE__ = {
         BG_PRESETS: BG_PRESETS,
         AUTO_NEWS_FEEDS: null,
@@ -2602,6 +2806,12 @@
         parseBackgroundAudioUrl: parseBackgroundAudioUrl,
         parseFeedPubDateMs: parseFeedPubDateMs,
         detectAutoBreakingNews: detectAutoBreakingNews,
+        normalizeTgUsername: normalizeTgUsername,
+        isAuthorizedTelegramOwner: isAuthorizedTelegramOwner,
+        parseTelegramBotCommand: parseTelegramBotCommand,
+        formatTelegramNewsText: formatTelegramNewsText,
+        filterNewTelegramDispatchCandidates: filterNewTelegramDispatchCandidates,
+        mergeDiscoveredTelegramUsers: mergeDiscoveredTelegramUsers,
         computeTickerAdd: computeTickerAdd,
         buildHeadlineRotationList: buildHeadlineRotationList,
         getNextHeadlineIndex: getNextHeadlineIndex,
@@ -4772,9 +4982,12 @@
         document.getElementById('studio-pane-tv').style.display = tab === 'tv' ? 'flex' : 'none';
         document.getElementById('studio-pane-composer').style.display = tab === 'composer' ? 'block' : 'none';
         document.getElementById('studio-pane-manage').style.display = tab === 'manage' ? 'flex' : 'none';
+        const tgPane = document.getElementById('studio-pane-telegram');
+        if (tgPane) tgPane.style.display = tab === 'telegram' ? 'flex' : 'none';
         if (tab === 'tv') populateTvStudioForm();
         if (tab === 'composer') updateComposerLivePreview();
         if (tab === 'manage') renderManagePostsList();
+        if (tab === 'telegram') renderTelegramStudioUI();
       }
 
       function openAdminStudio() {
@@ -4783,7 +4996,538 @@
         renderPostBgSwatches();
         updateComposerModeUI();
         renderManagePostsList();
+        renderTelegramStudioUI();
         openModal('admin-studio-modal');
+      }
+
+      // =========================================================================
+      // 8B. PRIVATE ADMIN TELEGRAM BOT (@newskurdbot) & 60s TIMER + REMOTE CONTROL
+      // =========================================================================
+      const CACHE_TG_LOCAL_KEY = 'ayoubi_news_tg_admin_v2';
+      const DEFAULT_TG_RECIPIENTS = [
+        { id: '', name: 'من (خاوەن بۆت)', username: 'amin_rst00', role: 'owner', enabled: true },
+        { id: '', name: 'هاوڕێم', username: 'md2010dm', role: 'friend', enabled: true }
+      ];
+      let tgState = {
+        enabled: false,
+        timerEnabled: true,
+        remoteControlEnabled: true,
+        botUsername: 'newskurdbot',
+        ownerUsername: 'amin_rst00',
+        botToken: '',
+        filterMode: 'important',
+        recipients: DEFAULT_TG_RECIPIENTS.map(function (x) { return Object.assign({}, x); }),
+        sentIds: [],
+        lastUpdateId: 0,
+        lastRunMs: 0,
+        lastLog: 'تۆماری ناردن: هێشتا هیچ ناردنێک ئەنجام نەدراوە.'
+      };
+      let tgTickInterval = null;
+      let tgCommandPollInterval = null;
+      let tgSecondsRemaining = 60;
+      let tgDispatchBusy = false;
+      let tgCmdPollBusy = false;
+
+      function getTgPrivateRefPath() {
+        const uid = appState.currentUser && appState.currentUser.uid;
+        return uid ? ('slfa_private/' + uid + '/news_telegram') : '';
+      }
+
+      function normalizeTgConfig(raw) {
+        const base = Object.assign({
+          enabled: false,
+          timerEnabled: true,
+          remoteControlEnabled: true,
+          botUsername: 'newskurdbot',
+          ownerUsername: 'amin_rst00',
+          botToken: '',
+          filterMode: 'important',
+          recipients: [],
+          sentIds: [],
+          lastUpdateId: 0,
+          lastRunMs: 0,
+          lastLog: 'تۆماری ناردن: هێشتا هیچ ناردنێک ئەنجام نەدراوە.'
+        }, raw || {});
+        base.ownerUsername = normalizeTgUsername(base.ownerUsername || 'amin_rst00');
+        let recs = Array.isArray(base.recipients) ? base.recipients : (base.recipients ? Object.values(base.recipients) : []);
+        if (!recs.length) {
+          recs = DEFAULT_TG_RECIPIENTS.map(function (x) { return Object.assign({}, x); });
+        } else {
+          // Ensure @amin_rst00 and @md2010dm exist if list was uninitialized from earlier schema
+          ['amin_rst00', 'md2010dm'].forEach(function (u) {
+            if (!recs.some(function (r) { return normalizeTgUsername(r.username) === u; }) && !raw) {
+              recs.push(Object.assign({}, DEFAULT_TG_RECIPIENTS.find(function (d) { return d.username === u; })));
+            }
+          });
+        }
+        base.recipients = recs;
+        base.sentIds = Array.isArray(base.sentIds) ? base.sentIds.slice(-200) : (base.sentIds ? Object.values(base.sentIds).slice(-200) : []);
+        base.lastUpdateId = Number(base.lastUpdateId) || 0;
+        return base;
+      }
+
+      async function loadTelegramAdminConfig() {
+        if (!appState.isAdmin) return;
+        if (IS_AUTOSTART_PREVIEW || !db) {
+          try {
+            const raw = localStorage.getItem(CACHE_TG_LOCAL_KEY);
+            if (raw) tgState = normalizeTgConfig(JSON.parse(raw));
+          } catch (_) {}
+          renderTelegramStudioUI();
+          syncTelegramTimerLoop();
+          return;
+        }
+        const path = getTgPrivateRefPath();
+        if (!path) return;
+        try {
+          const snap = await db.ref(path).once('value');
+          if (snap.exists()) {
+            tgState = normalizeTgConfig(snap.val());
+          } else {
+            tgState = normalizeTgConfig(null);
+          }
+        } catch (_) {}
+        renderTelegramStudioUI();
+        syncTelegramTimerLoop();
+      }
+
+      async function persistTelegramAdminConfig(nextPartial) {
+        tgState = normalizeTgConfig(Object.assign({}, tgState, nextPartial || {}));
+        tgState.sentIds = tgState.sentIds.slice(-200);
+        if (IS_AUTOSTART_PREVIEW || !db) {
+          try { localStorage.setItem(CACHE_TG_LOCAL_KEY, JSON.stringify(tgState)); } catch (_) {}
+          renderTelegramStudioUI();
+          syncTelegramTimerLoop();
+          return true;
+        }
+        const path = getTgPrivateRefPath();
+        if (!path || !appState.isAdmin) return false;
+        try {
+          await db.ref(path).set(tgState);
+          renderTelegramStudioUI();
+          syncTelegramTimerLoop();
+          return true;
+        } catch (err) {
+          showToast('کێشە لە هەڵگرتنی تیلیگرام لە داتابەیس: ' + (err.message || err), 'error');
+          return false;
+        }
+      }
+
+      function renderTelegramRecipientsList() {
+        const host = document.getElementById('tg-recipients-list');
+        if (!host) return;
+        if (!tgState.recipients.length) {
+          host.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);padding:8px;">هێشتا هیچ وەرگرێک زیاد نەکراوە — دوگمەی «دۆزینەوەی ئەوانەی Startیان کردووە» دابگرە.</div>';
+          return;
+        }
+        host.innerHTML = tgState.recipients.map(function (r, idx) {
+          const handle = r.username ? ('@' + normalizeTgUsername(r.username)) : '';
+          const statusTag = r.id
+            ? '<span style="color:#6ee7b7;font-size:0.74rem;">✅ بەستراوە (ID: ' + esc(r.id) + ')</span>'
+            : '<span style="color:#fde68a;font-size:0.74rem;">⏳ چاوەڕێی /start لە بۆتەکە</span>';
+          const roleBadge = (normalizeTgUsername(r.username) === tgState.ownerUsername)
+            ? '<span style="background:rgba(139,92,246,0.22);color:#ddd6fe;padding:2px 7px;border-radius:6px;font-size:0.7rem;">خاوەن بۆت · کۆنترۆڵکەر</span>'
+            : '';
+          return (
+            '<div class="ticker-admin-row" style="flex-wrap:wrap;">' +
+              '<label class="toggle-row" style="flex:1;min-width:210px;">' +
+                '<input type="checkbox" data-tg-toggle="' + idx + '" ' + (r.enabled !== false ? 'checked' : '') + ' />' +
+                '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                  '<strong style="color:#fff;">' + esc(r.name || 'بەکارهێنەر') + '</strong>' +
+                  (handle ? '<span style="font-size:0.78rem;color:#93c5fd;direction:ltr;">' + esc(handle) + '</span>' : '') +
+                  roleBadge +
+                  statusTag +
+                '</span>' +
+              '</label>' +
+              '<button type="button" class="btn-danger" data-tg-del="' + idx + '" style="padding:4px 9px;font-size:0.74rem;">سڕینەوە</button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function updateTelegramTimerBadge() {
+        const badge = document.getElementById('tg-timer-status-badge');
+        if (!badge) return;
+        const linkedRecipients = tgState.recipients.filter(function (r) { return r.enabled !== false && r.id; });
+        if (!tgState.botToken) {
+          badge.textContent = 'تۆکن دانەنراوە';
+          badge.style.color = '#fca5a5';
+        } else if (!tgState.enabled && !tgState.remoteControlEnabled) {
+          badge.textContent = 'کوژاوەیە';
+          badge.style.color = '#94a3b8';
+        } else if (!linkedRecipients.length) {
+          badge.textContent = 'چاوەڕێی /start ی یوزەرەکان';
+          badge.style.color = '#fde68a';
+        } else if (!tgState.enabled) {
+          badge.textContent = 'تەنها کۆنترۆڵی تیلیگرام چالاکە';
+          badge.style.color = '#bae6fd';
+        } else if (!tgState.timerEnabled) {
+          badge.textContent = 'چالاکە (تەنها پۆستی دەستی)';
+          badge.style.color = '#a7f3d0';
+        } else {
+          badge.textContent = 'تایمەر چالاکە · ' + tgSecondsRemaining + 's';
+          badge.style.color = '#6ee7b7';
+        }
+      }
+
+      function renderTelegramStudioUI() {
+        const enEl = document.getElementById('tg-inp-enabled');
+        const tmEl = document.getElementById('tg-inp-timer');
+        const rcEl = document.getElementById('tg-inp-remote-ctrl');
+        const tkEl = document.getElementById('tg-inp-token');
+        const owEl = document.getElementById('tg-inp-owner-user');
+        const owLbl = document.getElementById('tg-owner-badge-lbl');
+        const flEl = document.getElementById('tg-inp-filter');
+        const logEl = document.getElementById('tg-activity-log');
+        if (enEl) enEl.checked = Boolean(tgState.enabled);
+        if (tmEl) tmEl.checked = tgState.timerEnabled !== false;
+        if (rcEl) rcEl.checked = tgState.remoteControlEnabled !== false;
+        if (tkEl) tkEl.value = tgState.botToken || '';
+        if (owEl) owEl.value = tgState.ownerUsername || 'amin_rst00';
+        if (owLbl) owLbl.textContent = tgState.ownerUsername || 'amin_rst00';
+        if (flEl) flEl.value = tgState.filterMode || 'important';
+        if (logEl) logEl.textContent = tgState.lastLog || 'تۆماری ناردن: هێشتا هیچ ناردنێک ئەنجام نەدراوە.';
+        renderTelegramRecipientsList();
+        updateTelegramTimerBadge();
+      }
+
+      async function sendTelegramApiMessage(token, chatId, text, replyMarkup) {
+        const url = 'https://api.telegram.org/bot' + encodeURIComponent(token.trim()) + '/sendMessage';
+        const bodyObj = {
+          chat_id: chatId,
+          text: text,
+          disable_web_page_preview: false
+        };
+        if (replyMarkup) bodyObj.reply_markup = replyMarkup;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj)
+        });
+        const json = await resp.json();
+        if (!json || !json.ok) {
+          throw new Error((json && json.description) || 'Telegram API error');
+        }
+        return json;
+      }
+
+      function buildOwnerTelegramKeyboard() {
+        return {
+          keyboard: [
+            [{ text: '📰 دوایین هەواڵەکان' }, { text: '🔴 هەواڵە بەپەلەکان' }],
+            [{ text: '📺 دۆخی ئێستای تیڤی' }, { text: '⚡ پشکنین و ناردن ئێستا' }],
+            [{ text: '👥 لیستی وەرگران' }, { text: '🟢 گۆڕینی دۆخی بۆت' }],
+            [{ text: '🔊 دەنگی میوزیکی تیڤی' }, { text: '🤖 هەواڵی خۆکاری تیڤی' }],
+            [{ text: '❓ ڕێنمایی فەرمانەکان' }]
+          ],
+          resize_keyboard: true
+        };
+      }
+
+      async function handleTelegramBotCommand(token, chatId, senderUsername, rawText) {
+        const ownerEntry = tgState.recipients.find(function (r) {
+          return normalizeTgUsername(r.username) === tgState.ownerUsername;
+        });
+        const ownerKnownId = ownerEntry && ownerEntry.id ? ownerEntry.id : '';
+        const isOwner = isAuthorizedTelegramOwner(senderUsername, chatId, tgState.ownerUsername, ownerKnownId);
+
+        if (!isOwner) {
+          const parsedNonOwner = parseTelegramBotCommand(rawText);
+          if (parsedNonOwner.cmd === 'menu') {
+            await sendTelegramApiMessage(
+              token,
+              chatId,
+              '✅ بەخێربێیت بۆ کەناڵی هەواڵەکانی ئەیوبی (@' + (tgState.botUsername || 'newskurdbot') + ')\nتۆ لە لیستی وەرگرانی هەواڵ تۆمار کرایت و هەواڵە گرنگەکان بە خۆکاریت بۆ دێت.\n\nhttps://ayoubi.site/news/'
+            );
+          } else {
+            await sendTelegramApiMessage(
+              token,
+              chatId,
+              '⛔ ببورە، تەنها ئەدمینی بۆت (@' + (tgState.ownerUsername || 'amin_rst00') + ') مۆڵەتی کۆنترۆڵکردنی بۆتەکەی هەیە.'
+            );
+          }
+          return;
+        }
+
+        const { cmd, arg } = parseTelegramBotCommand(rawText);
+        const kb = buildOwnerTelegramKeyboard();
+        const baseUrl = window.location.origin + window.location.pathname;
+
+        if (cmd === 'menu' || cmd === 'help') {
+          const msg =
+            '🎛️ پانێڵی کۆنترۆڵی ئەدمین — @' + (tgState.botUsername || 'newskurdbot') + '\n' +
+            'خاوەن بۆت: @' + (tgState.ownerUsername || 'amin_rst00') + '\n\n' +
+            '• دوگمەکانی خوارەوە بەکاربهێنە بۆ کۆنترۆڵکردنی تەواو\n' +
+            '• یان بنووسە:\n' +
+            '  /post دەقی هەواڵ ← بڵاوکردنەوەی بەپەلە لە سایت + تیڤی + تیلیگرام\n' +
+            '  /tv سەردێڕ ← گۆڕینی سەردێڕی سەر شاشەی تیڤی ڕاستەوخۆ';
+          await sendTelegramApiMessage(token, chatId, msg, kb);
+          return;
+        }
+
+        if (cmd === 'news' || cmd === 'breaking') {
+          if (!IS_AUTOSTART_PREVIEW && appState.tv.autoNewsEnabled !== false) {
+            await fetchAutoPilotNews(false);
+          }
+          let items = getVisibleFeedPosts();
+          if (cmd === 'breaking') {
+            items = items.filter(function (p) { return p.isBreaking || p.category === 'بەپەلە'; });
+          }
+          const top = items.slice(0, 5);
+          if (!top.length) {
+            await sendTelegramApiMessage(token, chatId, 'لەم کاتەدا هیچ هەواڵێک لە بەردەستدا نییە.', kb);
+            return;
+          }
+          const summary = top.map(function (p, i) {
+            return (i + 1) + '. ' + (p.isBreaking ? '🔴 ' : '📰 ') + p.title + '\n   ⏱ ' + formatPublishDateTimeKu(p.createdAtMs) + ' · ' + (p.sourceName || p.category) + '\n   🔗 ' + (p.sourceLink || (baseUrl + '?post=' + encodeURIComponent(p.id)));
+          }).join('\n\n');
+          await sendTelegramApiMessage(token, chatId, summary, kb);
+          return;
+        }
+
+        if (cmd === 'status') {
+          const tv = getEffectiveTvState();
+          const linked = tgState.recipients.filter(function (r) { return r.id && r.enabled !== false; }).length;
+          const total = tgState.recipients.length;
+          const msg =
+            '📺 دۆخی ئێستای کەناڵی ئەیوبی:\n' +
+            '• سەردێڕی تیڤی: ' + (tv.breakingHeadline || '-') + '\n' +
+            '• دۆخی بۆتی تیلیگرام: ' + (tgState.enabled ? '🟢 چالاکە' : '🔴 وەستاوە') + '\n' +
+            '• تایمەری ٦٠ چرکە: ' + (tgState.timerEnabled ? ('🟢 چالاکە (' + tgSecondsRemaining + 's)') : '🔴 کوژاوەتەوە') + '\n' +
+            '• هەواڵی خۆکاری تیڤی: ' + (appState.tv.autoNewsEnabled !== false ? '🟢 داگیرساوە' : '🔴 کوژاوەتەوە') + '\n' +
+            '• میوزیکی تیڤی: ' + (appState.tv.audioEnabled ? '🔊 کراوەیە' : '🔇 بێدەنگە') + '\n' +
+            '• وەرگرە بەستراوەکان: ' + linked + ' لە ' + total;
+          await sendTelegramApiMessage(token, chatId, msg, kb);
+          return;
+        }
+
+        if (cmd === 'users') {
+          const lines = tgState.recipients.map(function (r, i) {
+            const handle = r.username ? ('@' + normalizeTgUsername(r.username)) : ('ID:' + r.id);
+            const state = r.id ? (r.enabled !== false ? '✅ چالاک' : '⏸️ راگیراو') : '⏳ چاوەڕێی /start';
+            return (i + 1) + '. ' + (r.name || 'وەرگر') + ' (' + handle + ') — ' + state;
+          });
+          await sendTelegramApiMessage(token, chatId, '👥 لیستی وەرگران:\n\n' + (lines.join('\n') || 'بەتاڵە'), kb);
+          return;
+        }
+
+        if (cmd === 'togglebot') {
+          const nextEnabled = !tgState.enabled;
+          await persistTelegramAdminConfig({ enabled: nextEnabled });
+          await sendTelegramApiMessage(
+            token,
+            chatId,
+            nextEnabled ? '🟢 ناردنی خۆکاری هەواڵ بۆ تیلیگرام چالاک کرا!' : '🔴 ناردنی خۆکاری هەواڵ بۆ تیلیگرام ڕاگیرا.',
+            kb
+          );
+          return;
+        }
+
+        if (cmd === 'togglemusic') {
+          if (!appState.tv.audioUrl) {
+            await sendTelegramApiMessage(token, chatId, '⚠️ هیچ لینک یان فایلێکی میوزیک لە ستۆدیۆی تیڤی دانەنراوە.', kb);
+            return;
+          }
+          const nextAudio = !appState.tv.audioEnabled;
+          await persistTvState(Object.assign({}, appState.tv, { audioEnabled: nextAudio }), nextAudio ? 'دەنگی تیڤی لە تیلیگرامەوە هەڵکرا!' : 'دەنگی تیڤی لە تیلیگرامەوە بێدەنگ کرا!');
+          await sendTelegramApiMessage(token, chatId, nextAudio ? '🔊 میوزیکی باکگراوندی تیڤی هەڵکرا!' : '🔇 میوزیکی باکگراوندی تیڤی وەستێنرا.', kb);
+          return;
+        }
+
+        if (cmd === 'toggleautonews') {
+          const nextAuto = appState.tv.autoNewsEnabled === false;
+          await persistTvState(Object.assign({}, appState.tv, { autoNewsEnabled: nextAuto }), nextAuto ? 'هەواڵی خۆکار هەڵکرا!' : 'هەواڵی خۆکار کوژێنرایەوە!');
+          ensureAutoNewsScheduler();
+          await sendTelegramApiMessage(token, chatId, nextAuto ? '🤖 پەخشی خۆکاری هەواڵ لەسەر تیڤی هەڵکرا!' : '⏸️ پەخشی خۆکاری هەواڵ لەسەر تیڤی کوژێنرایەوە.', kb);
+          return;
+        }
+
+        if (cmd === 'sendnow') {
+          await runTelegramDispatchCycle(false, null, true);
+          await sendTelegramApiMessage(token, chatId, '⚡ پشکنینی خێرا ئەنجامدرا!\n' + (tgState.lastLog || ''), kb);
+          return;
+        }
+
+        if (cmd === 'tv' && arg) {
+          const updatedTick = computeTickerAdd(appState.tv.tickerItems, arg);
+          await persistTvState(Object.assign({}, appState.tv, {
+            breakingHeadline: updatedTick.breakingHeadline,
+            tickerItems: updatedTick.tickerItems,
+            isBreaking: true,
+            hasCustomTvBroadcast: true
+          }), 'سەردێڕی تیڤی لە تیلیگرامەوە گۆڕدرا!');
+          await sendTelegramApiMessage(token, chatId, '📺 سەردێڕی سەر شاشەی تیڤی گۆڕدرا بۆ:\n' + arg, kb);
+          return;
+        }
+
+        if (cmd === 'post' && arg) {
+          await savePost({
+            id: '',
+            title: arg,
+            subtitle: 'بڵاوکراوە بە فەرمانی ئەدمین لە تیلیگرام',
+            body: arg,
+            category: 'بەپەلە',
+            visualMode: 'tv_text',
+            isBreaking: true,
+            isPinned: false,
+            locationText: 'هەواڵی بەپەلە',
+            bgPreset: 'crimson',
+            bgColor1: '#6e0d25',
+            bgColor2: '#be123c',
+            imageUrl: '',
+            videoUrl: '',
+            tickerLines: [arg]
+          });
+          const updatedTick = computeTickerAdd(appState.tv.tickerItems, arg);
+          await persistTvState(Object.assign({}, appState.tv, {
+            breakingHeadline: updatedTick.breakingHeadline,
+            tickerItems: updatedTick.tickerItems,
+            isBreaking: true,
+            visualMode: 'text',
+            slideText: arg,
+            bgPreset: 'crimson',
+            bgColor1: '#6e0d25',
+            bgColor2: '#be123c',
+            hasCustomTvBroadcast: true
+          }), 'هەواڵی بەپەلە لە تیلیگرامەوە بڵاوکرایەوە!');
+          await sendTelegramApiMessage(token, chatId, '🔴 هەواڵە بەپەلەکە لەسەر سایت و شاشەی تیڤی بڵاوکرایەوە و بۆ وەرگران نێردرا!', kb);
+          return;
+        }
+
+        await sendTelegramApiMessage(token, chatId, 'فەرمان نەناسرایەوە — تکایە دوگمەکانی مینیو بەکاربهێنە یان /menu بنووسە.', kb);
+      }
+
+      async function pollTelegramUpdatesAndCommands() {
+        if (tgCmdPollBusy || !appState.isAdmin || IS_AUTOSTART_PREVIEW) return;
+        const token = (tgState.botToken || '').trim();
+        if (!token || tgState.remoteControlEnabled === false) return;
+        tgCmdPollBusy = true;
+        try {
+          const offsetParam = tgState.lastUpdateId ? ('?offset=' + (tgState.lastUpdateId + 1) + '&limit=20') : '?limit=25';
+          const resp = await fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/getUpdates' + offsetParam);
+          const json = await resp.json();
+          if (!json || !json.ok || !Array.isArray(json.result) || !json.result.length) return;
+
+          const updates = json.result;
+          const nextOffset = updates[updates.length - 1].update_id;
+          const mergedRecipients = mergeDiscoveredTelegramUsers(tgState.recipients, updates, tgState.ownerUsername);
+
+          // Persist updated offset & auto-linked IDs (@amin_rst00 / @md2010dm) BEFORE processing commands
+          await persistTelegramAdminConfig({
+            recipients: mergedRecipients,
+            lastUpdateId: nextOffset
+          });
+
+          for (let i = 0; i < updates.length; i++) {
+            const u = updates[i];
+            const msg = u && (u.message || u.edited_message);
+            if (msg && msg.chat && msg.chat.type === 'private' && msg.text) {
+              const senderUser = (msg.from && msg.from.username) || msg.chat.username || '';
+              await handleTelegramBotCommand(token, msg.chat.id, senderUser, msg.text);
+            }
+          }
+        } catch (_) {
+        } finally {
+          tgCmdPollBusy = false;
+        }
+      }
+
+      async function runTelegramDispatchCycle(manualFeedback, explicitPosts, forceEvenIfDisabled) {
+        if (tgDispatchBusy || !appState.isAdmin) return;
+        const token = (tgState.botToken || '').trim();
+        const activeRecipients = tgState.recipients.filter(function (r) { return r.enabled !== false && r.id; });
+        if (!token || !activeRecipients.length || (!tgState.enabled && !manualFeedback && !forceEvenIfDisabled)) return;
+
+        tgDispatchBusy = true;
+        try {
+          if (!explicitPosts && !IS_AUTOSTART_PREVIEW && appState.tv.autoNewsEnabled !== false) {
+            await fetchAutoPilotNews(false);
+          }
+          const pool = explicitPosts || getVisibleFeedPosts();
+          const sentSet = new Set(tgState.sentIds || []);
+          const candidates = explicitPosts
+            ? pool.filter(function (p) { return p && p.id && !sentSet.has(p.id); })
+            : filterNewTelegramDispatchCandidates(pool, sentSet, tgState.filterMode || 'important', 4 * 3600000);
+
+          if (!candidates.length) {
+            const hhmm = formatPublishDateTimeKu(Date.now());
+            tgState.lastRunMs = Date.now();
+            tgState.lastLog = 'دوایین پشکنین (' + hhmm + '): هەواڵێکی نوێی نەنێردراو نەبوو.';
+            await persistTelegramAdminConfig({ lastRunMs: tgState.lastRunMs, lastLog: tgState.lastLog });
+            if (manualFeedback) showToast('هەواڵی نوێی نەنێردراو لەم کاتەدا نییە.', '');
+            return;
+          }
+
+          const baseUrl = window.location.origin + window.location.pathname;
+          const newlySentIds = [];
+          for (let i = 0; i < candidates.length; i++) {
+            const post = candidates[i];
+            const msgText = formatTelegramNewsText(post, baseUrl);
+            let atLeastOneOk = false;
+            for (let j = 0; j < activeRecipients.length; j++) {
+              try {
+                await sendTelegramApiMessage(token, activeRecipients[j].id, msgText);
+                atLeastOneOk = true;
+              } catch (_) {}
+            }
+            if (atLeastOneOk) {
+              newlySentIds.push(post.id);
+              sentSet.add(post.id);
+            }
+          }
+
+          if (newlySentIds.length) {
+            const hhmm = formatPublishDateTimeKu(Date.now());
+            const nextSent = Array.from(sentSet).slice(-200);
+            const logStr = 'دوایین ناردن (' + hhmm + '): ' + newlySentIds.length + ' هەواڵ بۆ ' + activeRecipients.length + ' وەرگر نێردرا (' + candidates[0].title.slice(0, 42) + '...)';
+            await persistTelegramAdminConfig({
+              sentIds: nextSent,
+              lastRunMs: Date.now(),
+              lastLog: logStr
+            });
+            if (manualFeedback) {
+              showToast('بە سەرکەوتوویی ' + newlySentIds.length + ' هەواڵ نێردرا بۆ تیلیگرام!', 'success');
+            }
+          } else if (manualFeedback) {
+            showToast('نەتوانرا نامە بنێردرێت — دڵنیابە تۆکن و Startی یوزەرەکان دروستن.', 'error');
+          }
+        } finally {
+          tgDispatchBusy = false;
+        }
+      }
+
+      function syncTelegramTimerLoop() {
+        if (tgTickInterval) {
+          clearInterval(tgTickInterval);
+          tgTickInterval = null;
+        }
+        if (tgCommandPollInterval) {
+          clearInterval(tgCommandPollInterval);
+          tgCommandPollInterval = null;
+        }
+        updateTelegramTimerBadge();
+        if (!appState.isAdmin || !tgState.botToken) {
+          return;
+        }
+        if (tgState.remoteControlEnabled !== false && !IS_AUTOSTART_PREVIEW) {
+          tgCommandPollInterval = setInterval(function () {
+            pollTelegramUpdatesAndCommands();
+          }, 5000);
+        }
+        if (!tgState.enabled || !tgState.timerEnabled) {
+          return;
+        }
+        tgSecondsRemaining = 60;
+        updateTelegramTimerBadge();
+        tgTickInterval = setInterval(function () {
+          if (!appState.isAdmin || !tgState.enabled || !tgState.timerEnabled) return;
+          tgSecondsRemaining -= 1;
+          if (tgSecondsRemaining <= 0) {
+            tgSecondsRemaining = 60;
+            runTelegramDispatchCycle(false, null);
+          }
+          updateTelegramTimerBadge();
+        }, 1000);
       }
 
       // =========================================================================
@@ -4823,6 +5567,7 @@
           renderTvStage();
           renderNewsFeed();
           syncAdminVisibility();
+          loadTelegramAdminConfig();
           const deepId = urlParams.get('post');
           if (deepId) openArticleReader(deepId);
           return;
@@ -4849,9 +5594,11 @@
           if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL) {
             appState.isAdmin = true;
             appState.currentUser = user;
+            loadTelegramAdminConfig();
           } else {
             appState.isAdmin = false;
             appState.currentUser = null;
+            syncTelegramTimerLoop();
           }
           syncAdminVisibility();
         });
@@ -5535,6 +6282,133 @@
           }
           await savePost(draft);
         });
+
+        // Telegram Bot Studio Events
+        document.getElementById('tg-toggle-token-vis').addEventListener('click', function () {
+          const inp = document.getElementById('tg-inp-token');
+          if (!inp) return;
+          const isPw = inp.type === 'password';
+          inp.type = isPw ? 'text' : 'password';
+          this.textContent = isPw ? 'شاردنەوە' : 'پیشاندان';
+        });
+
+        function readTgFormBasics() {
+          const ownerRaw = document.getElementById('tg-inp-owner-user') ? document.getElementById('tg-inp-owner-user').value : 'amin_rst00';
+          return {
+            enabled: document.getElementById('tg-inp-enabled').checked,
+            timerEnabled: document.getElementById('tg-inp-timer').checked,
+            remoteControlEnabled: document.getElementById('tg-inp-remote-ctrl') ? document.getElementById('tg-inp-remote-ctrl').checked : true,
+            botToken: document.getElementById('tg-inp-token').value.trim(),
+            ownerUsername: normalizeTgUsername(ownerRaw) || 'amin_rst00',
+            filterMode: document.getElementById('tg-inp-filter').value
+          };
+        }
+
+        document.getElementById('tg-discover-btn').addEventListener('click', async function () {
+          const basics = readTgFormBasics();
+          const token = basics.botToken;
+          if (!token) {
+            showToast('تکایە سەرەتا تۆکنی بۆتەکە بنووسە.', 'error');
+            return;
+          }
+          this.disabled = true;
+          try {
+            const resp = await fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/getUpdates');
+            const json = await resp.json();
+            if (!json || !json.ok) {
+              throw new Error((json && json.description) || 'تۆکنەکە هەڵەیە');
+            }
+            const merged = mergeDiscoveredTelegramUsers(tgState.recipients, json.result || [], basics.ownerUsername);
+            const linkedCount = merged.filter(function (r) { return Boolean(r.id); }).length;
+            if (!linkedCount) {
+              showToast('هێشتا هیچ کەسێک Startی نەکردووە لە @newskurdbot.', 'error');
+            } else {
+              await persistTelegramAdminConfig(Object.assign({}, basics, { recipients: merged }));
+              showToast('نوێکرایەوە (' + linkedCount + ' کەس بەسترایەوە)!', 'success');
+            }
+          } catch (err) {
+            showToast('کێشە لە هێنانی یوزەرەکان: ' + (err.message || err), 'error');
+          } finally {
+            this.disabled = false;
+          }
+        });
+
+        document.getElementById('tg-manual-add-btn').addEventListener('click', async function () {
+          const rawInput = document.getElementById('tg-manual-id').value.trim();
+          const nameVal = document.getElementById('tg-manual-name').value.trim();
+          const isNumericId = /^-?\d+$/.test(rawInput);
+          const cleanUser = !isNumericId ? normalizeTgUsername(rawInput) : '';
+          if (!isNumericId && !cleanUser) {
+            showToast('تکایە Chat ID یان @username بنووسە.', 'error');
+            return;
+          }
+          const exists = tgState.recipients.some(function (r) {
+            return (isNumericId && String(r.id) === rawInput) || (cleanUser && normalizeTgUsername(r.username) === cleanUser);
+          });
+          if (!exists) {
+            tgState.recipients.push({
+              id: isNumericId ? rawInput : '',
+              name: nameVal || (cleanUser ? ('@' + cleanUser) : ('وەرگر ' + rawInput)),
+              username: cleanUser,
+              role: 'guest',
+              enabled: true
+            });
+          }
+          document.getElementById('tg-manual-id').value = '';
+          document.getElementById('tg-manual-name').value = '';
+          await persistTelegramAdminConfig(Object.assign({}, readTgFormBasics(), {
+            recipients: tgState.recipients
+          }));
+          showToast('وەرگرەکە زیادکرا!', 'success');
+        });
+
+        document.getElementById('tg-recipients-list').addEventListener('change', function (ev) {
+          const chk = ev.target.closest('[data-tg-toggle]');
+          if (!chk) return;
+          const idx = Number(chk.getAttribute('data-tg-toggle'));
+          if (tgState.recipients[idx]) {
+            tgState.recipients[idx].enabled = chk.checked;
+            persistTelegramAdminConfig(Object.assign({}, readTgFormBasics(), { recipients: tgState.recipients }));
+          }
+        });
+
+        document.getElementById('tg-recipients-list').addEventListener('click', function (ev) {
+          const del = ev.target.closest('[data-tg-del]');
+          if (!del) return;
+          const idx = Number(del.getAttribute('data-tg-del'));
+          tgState.recipients.splice(idx, 1);
+          persistTelegramAdminConfig(Object.assign({}, readTgFormBasics(), { recipients: tgState.recipients }));
+        });
+
+        document.getElementById('tg-save-btn').addEventListener('click', async function () {
+          const ok = await persistTelegramAdminConfig(readTgFormBasics());
+          if (ok) showToast('ڕێکخستنی بۆتی تیلیگرام و تایمەری ٦٠ چرکە پاشەکەوت کرا!', 'success');
+        });
+
+        document.getElementById('tg-test-send-btn').addEventListener('click', async function () {
+          const token = document.getElementById('tg-inp-token').value.trim();
+          const active = tgState.recipients.filter(function (r) { return r.enabled !== false && r.id; });
+          if (!token || !active.length) {
+            showToast('تکایە تۆکنی بۆت بنووسە و لانیکەم یەک وەرگر سەح لێبدە.', 'error');
+            return;
+          }
+          let okCount = 0;
+          for (let i = 0; i < active.length; i++) {
+            try {
+              await sendTelegramApiMessage(token, active[i].id, '✅ تاقیکردنەوەی بۆتی کەناڵی هەواڵەکانی ئەیوبی — پەیوەندی سەرکەوتوو بوو!\nhttps://ayoubi.site/news/');
+              okCount++;
+            } catch (_) {}
+          }
+          showToast(okCount ? ('نامەی تاقیکاری بۆ ' + okCount + ' کەس نێردرا!') : 'نەتوانرا نامە بنێردرێت — دڵنیابە تۆکن و Start دروستە.', okCount ? 'success' : 'error');
+        });
+
+        document.getElementById('tg-run-now-btn').addEventListener('click', async function () {
+          tgState.botToken = document.getElementById('tg-inp-token').value.trim();
+          tgState.enabled = document.getElementById('tg-inp-enabled').checked;
+          tgState.timerEnabled = document.getElementById('tg-inp-timer').checked;
+          tgState.filterMode = document.getElementById('tg-inp-filter').value;
+          await runTelegramDispatchCycle(true, null);
+        });
       }
 
       function collectTvFormState() {
@@ -5599,17 +6473,19 @@
         }
 
         if (IS_AUTOSTART_PREVIEW || !db) {
+          const previewPost = Object.assign({ id: editId || (POST_ID_PREFIX + nowMs), createdAtMs: nowMs }, record);
           if (editId) {
             appState.posts = appState.posts.map(function (p) {
               return p.id === editId ? Object.assign({}, p, record) : p;
             });
           } else {
-            appState.posts.unshift(Object.assign({ id: POST_ID_PREFIX + nowMs, createdAtMs: nowMs }, record));
+            appState.posts.unshift(previewPost);
           }
           renderNewsFeed();
           renderManagePostsList();
           resetComposerForm();
           showToast(editId ? 'هەواڵەکە نوێکرایەوە!' : 'هەواڵە نوێیەکە بڵاوکرایەوە!', 'success');
+          if (!editId && tgState.enabled) runTelegramDispatchCycle(false, [previewPost]);
           return;
         }
 
@@ -5627,6 +6503,9 @@
             await db.ref(RTDB_POSTS_PATH + '/' + docId).update(payload);
           }
           await db.ref(RTDB_META_PATH + '/initialized').set(true);
+          if (!editId && tgState.enabled) {
+            runTelegramDispatchCycle(false, [Object.assign({ id: docId }, payload)]);
+          }
           showToast(editId ? 'هەواڵەکە بۆ هەموو بینەران نوێکرایەوە!' : 'هەواڵە نوێیەکە ڕاستەوخۆ بۆ هەموو بینەران بڵاوکرایەوە!', 'success');
           resetComposerForm();
           switchStudioTab('manage');
