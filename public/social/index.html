@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>KUCHAT — پلاتفۆرمی سۆشیاڵ و پەیوەندیی خێرا</title>
+  <meta name="description" content="KUCHAT لەسەر ayoubi.site/social — تۆڕی کۆمەڵایەتی، چاتی ڕاستەوخۆ و گروپ، و پەیوەندی دەنگی و ڤیدیۆیی ئۆنڵاین و ئۆفڵاین بە هاوکاری SQLite و Cloudflare R2." />
+  <meta property="og:title" content="KUCHAT — Social & Real-Time Chat" />
+  <meta property="og:description" content="سۆشیاڵ میدیا، چات، گروپ، و تەلەفۆنی ئۆنڵاین و ئۆفڵاین لەسەر ayoubi.site/social." />
+  <meta name="theme-color" content="#080b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/social/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" />
+  <style>
+    @font-face {
+      font-family: 'K24';
+      src: url('/K24KurdishBold-Bold-1.ttf') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080b14;
+      color: #f1f5f9;
+      font-family: 'K24', 'Vazirmatn', 'Plus Jakarta Sans', system-ui, sans-serif;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .kc-boot {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 24px;
+    }
+    .kc-boot-mark {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 1.75rem;
+      letter-spacing: -0.03em;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <div id="kuchat-root">
+    <div class="kc-boot">
+      <div class="kc-boot-mark">KUCHAT</div>
+      <div style="font-size:0.9rem;color:#94a3b8;">دەستپێکردنی SQLite و پلاتفۆرمی KUCHAT...</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/social/sw.js', { scope: '/social/' }).catch(function () {});
+      }
+
+      var isViteDev = (
+        location.port === '3000' ||
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1' ||
+        location.hostname.indexOf('run.app') !== -1 ||
+        location.hostname.indexOf('aistudio') !== -1
+      );
+
+      if (!isViteDev) {
+        var cssLink = document.createElement('link');
+        cssLink.rel = 'stylesheet';
+        cssLink.href = '/assets/social.css';
+        document.head.appendChild(cssLink);
+      }
+
+      var script = document.createElement('script');
+      script.type = 'module';
+      script.src = isViteDev ? '/src/social/main.tsx' : '/assets/social.js';
+      script.onerror = function () {
+        if (isViteDev) {
+          var cssFb = document.createElement('link');
+          cssFb.rel = 'stylesheet';
+          cssFb.href = '/assets/social.css';
+          document.head.appendChild(cssFb);
+          var fb = document.createElement('script');
+          fb.type = 'module';
+          fb.src = '/assets/social.js';
+          document.body.appendChild(fb);
+        }
+      };
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>

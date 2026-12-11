@@ -1,0 +1,12 @@
+{
+  "name": "KUCHAT Social & Chat",
+  "short_name": "KUCHAT",
+  "description": "KUCHAT — سۆشیاڵ میدیا، چات و گروپ، و پەیوەندیی ئۆنڵاین و ئۆفڵاین بە SQLite",
+  "start_url": "/social/",
+  "scope": "/social/",
+  "display": "standalone",
+  "background_color": "#080b14",
+  "theme_color": "#0ea5e9",
+  "dir": "rtl",
+  "lang": "ckb"
+}

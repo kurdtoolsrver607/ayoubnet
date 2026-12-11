@@ -1,0 +1,393 @@
+export type LangCode = 'ckb' | 'ar' | 'en';
+export type ThemeMode = 'dark' | 'light';
+export type MediaKind = 'none' | 'image' | 'video' | 'audio' | 'file';
+
+export const QUOTA_LOCK_BYTES = 9_900_000_000; // 9.90 GB hard limit (stops before 10 GB)
+export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev';
+export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
+
+export interface SocialUser {
+  uid: string;
+  username: string; // lowercase handle without @, e.g. amin_rst
+  displayName: string;
+  email?: string;
+  phone?: string; // used for offline tel: direct calling
+  bio?: string;
+  avatarUrl?: string;
+  isAdmin?: boolean;
+  blocked?: boolean;
+  verified?: boolean;
+  isPlus?: boolean;
+  frameStyle?: 'none' | 'gold' | 'neon' | 'royal' | 'ruby' | 'emerald';
+  badgeStyle?: 'check' | 'crown' | 'star' | 'diamond' | 'bolt';
+  followersCount?: number;
+  followingCount?: number;
+  lastSeenAt: number;
+  updatedAt: number;
+  version: number;
+}
+
+export interface SocialPost {
+  id: string;
+  clientId: string;
+  authorUid: string;
+  authorUsername: string;
+  authorName: string;
+  authorAvatar?: string;
+  text: string;
+  mediaKind: MediaKind;
+  mediaUrl?: string;
+  mediaMime?: string;
+  mediaSizeBytes?: number;
+  likesCount: number;
+  commentsCount: number;
+  viewsCount?: number;
+  likedByMe?: boolean;
+  mentions: string[];
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  deleted?: boolean;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialComment {
+  id: string;
+  clientId: string;
+  postId: string;
+  authorUid: string;
+  authorUsername: string;
+  authorName: string;
+  text: string;
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  deleted?: boolean;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialStory {
+  id: string;
+  clientId: string;
+  authorUid: string;
+  authorUsername: string;
+  authorName: string;
+  authorAvatar?: string;
+  caption: string;
+  mediaKind: 'none' | 'image' | 'video';
+  mediaUrl?: string;
+  mediaSizeBytes?: number;
+  bgGradient?: string;
+  createdAt: number;
+  expiresAt: number;
+  updatedAt: number;
+  version: number;
+  deleted?: boolean;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialChat {
+  id: string;
+  clientId: string;
+  kind: 'dm' | 'group' | 'channel';
+  title: string;
+  handle: string; // @handle without leading @
+  description?: string;
+  avatarUrl?: string;
+  createdBy: string;
+  memberUids: string[];
+  adminUids?: string[];
+  bannedUids?: string[];
+  isPrivate?: boolean;
+  inviteCode?: string;
+  lastMessagePreview?: string;
+  lastMessageAt: number;
+  updatedAt: number;
+  version: number;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialMessage {
+  id: string;
+  clientId: string;
+  chatId: string;
+  senderUid: string;
+  senderUsername: string;
+  senderName: string;
+  text: string;
+  mediaKind: MediaKind;
+  mediaUrl?: string;
+  mediaMime?: string;
+  mediaSizeBytes?: number;
+  replyToId?: string;
+  replyToPreview?: string;
+  replyToSender?: string;
+  mentions: string[];
+  seen?: boolean;
+  viewsCount?: number;
+  editedAt?: number;
+  deleted?: boolean;
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialReport {
+  id: string;
+  clientId: string;
+  targetType: 'post' | 'message' | 'user' | 'chat';
+  targetId: string;
+  chatId?: string;
+  targetPreview: string;
+  reporterUid: string;
+  reporterUsername: string;
+  reason: string;
+  status: 'open' | 'resolved' | 'dismissed';
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  syncStatus: 'synced' | 'queued' | 'failed';
+}
+
+export interface SocialNotification {
+  id: string;
+  recipientUid: string;
+  kind: 'mention' | 'reply' | 'call' | 'system' | 'group_invite';
+  title: string;
+  body: string;
+  refChatId?: string;
+  refPostId?: string;
+  read: boolean;
+  createdAt: number;
+}
+
+export type OutboxOperation =
+  | 'UPSERT_USER'
+  | 'TOGGLE_FOLLOW'
+  | 'CREATE_POST'
+  | 'DELETE_POST'
+  | 'TOGGLE_LIKE'
+  | 'CREATE_COMMENT'
+  | 'CREATE_STORY'
+  | 'CREATE_CHAT'
+  | 'UPDATE_CHAT'
+  | 'JOIN_CHAT'
+  | 'SEND_MESSAGE'
+  | 'EDIT_MESSAGE'
+  | 'DELETE_MESSAGE'
+  | 'CREATE_REPORT'
+  | 'RESOLVE_REPORT';
+
+export interface OutboxItem {
+  id: string;
+  clientId: string;
+  op: OutboxOperation;
+  entityId: string;
+  payloadJson: string;
+  localBlobKey?: string;
+  attempts: number;
+  nextRetryAt: number;
+  status: 'pending' | 'syncing' | 'failed';
+  lastError?: string;
+  createdAt: number;
+}
+
+export interface StorageQuotaState {
+  usedBytes: number;
+  limitBytes: number;
+  locked: boolean;
+  manualLock: boolean;
+  objectCount: number;
+  updatedAt: number;
+  source: 'worker' | 'firebase' | 'cache';
+}
+
+export type CallMode = 'online' | 'offline_direct' | 'offline_group';
+export type CallMediaType = 'audio' | 'video';
+export type CallStatus = 'ringing' | 'connecting' | 'connected' | 'ended' | 'declined' | 'offline_ready';
+
+export interface CallSession {
+  id: string;
+  mode: CallMode;
+  mediaType: CallMediaType;
+  chatId: string;
+  chatTitle: string;
+  callerUid: string;
+  callerName: string;
+  callerUsername: string;
+  calleeUid?: string;
+  calleePhone?: string;
+  status: CallStatus;
+  offerSdp?: string;
+  answerSdp?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface VersionedEntity {
+  updatedAt: number;
+  version: number;
+}
+
+/**
+ * Normalizes a @username or group @handle to lowercase alphanumeric + underscore.
+ */
+export function normalizeUsername(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/g, '')
+    .slice(0, 32);
+}
+
+/**
+ * Extracts unique @mentions from any text body.
+ */
+export function parseMentions(text: string): string[] {
+  if (!text) return [];
+  const matches = text.match(/@([a-zA-Z0-9_.-]{2,32})/g);
+  if (!matches) return [];
+  const set = new Set<string>();
+  for (const m of matches) {
+    const clean = normalizeUsername(m);
+    if (clean) set.add(clean);
+  }
+  return Array.from(set);
+}
+
+/**
+ * Generates a collision-resistant client ID for offline idempotency.
+ */
+export function generateClientId(prefix = 'kc'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 12)
+      : Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+/**
+ * Deterministic Last-Write-Wins conflict resolver.
+ * Higher `version` wins; ties broken by higher `updatedAt`.
+ */
+export function resolveLwwConflict<T extends VersionedEntity>(local: T, remote: T): 'local' | 'remote' {
+  const localVer = Number(local.version) || 0;
+  const remoteVer = Number(remote.version) || 0;
+  if (remoteVer > localVer) return 'remote';
+  if (localVer > remoteVer) return 'local';
+  const localTs = Number(local.updatedAt) || 0;
+  const remoteTs = Number(remote.updatedAt) || 0;
+  return remoteTs >= localTs ? 'remote' : 'local';
+}
+
+/**
+ * Exponential backoff with bounded cap (2s -> 4s -> 8s -> ... max 120s).
+ */
+export function computeRetryBackoffMs(attempts: number): number {
+  const safeAttempts = Math.max(0, Math.min(attempts, 10));
+  return Math.min(120_000, 2_000 * Math.pow(2, safeAttempts));
+}
+
+/**
+ * Hard 9.90 GB non-text storage lock check.
+ */
+export function isMediaUploadLocked(
+  quota: Pick<StorageQuotaState, 'usedBytes' | 'limitBytes' | 'locked' | 'manualLock'>,
+  incomingBytes = 0
+): boolean {
+  const limit = quota.limitBytes > 0 ? Math.min(quota.limitBytes, QUOTA_LOCK_BYTES) : QUOTA_LOCK_BYTES;
+  if (quota.manualLock || quota.locked) return true;
+  if (quota.usedBytes >= limit) return true;
+  if (incomingBytes > 0 && quota.usedBytes + incomingBytes > limit) return true;
+  return false;
+}
+
+/**
+ * Deduplicates an entity array by clientId/id, preserving newer version/updatedAt.
+ */
+export function dedupeByClientId<T extends { id: string; clientId?: string; updatedAt: number; version: number }>(
+  items: T[]
+): T[] {
+  const map = new Map<string, T>();
+  for (const item of items) {
+    const key = item.clientId || item.id;
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, item);
+    } else {
+      const winner = resolveLwwConflict(existing, item);
+      if (winner === 'remote') map.set(key, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
+/**
+ * Formats bytes using clean tabular units (B, KB, MB, GB).
+ */
+export function formatBytes(bytes: number): string {
+  const val = Math.max(0, Number(bytes) || 0);
+  if (val < 1024) return `${val} B`;
+  if (val < 1024 * 1024) return `${(val / 1024).toFixed(1)} KB`;
+  if (val < 1_000_000_000) return `${(val / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(val / 1_000_000_000).toFixed(2)} GB`;
+}
+
+/**
+ * Formats call elapsed seconds into MM:SS.
+ */
+export function formatCallDuration(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Checks whether browser allows WebRTC getUserMedia (HTTPS or localhost).
+ */
+export function isSecureCallContext(loc?: { protocol?: string; hostname?: string }, isSecureCtx?: boolean): boolean {
+  if (typeof isSecureCtx === 'boolean' && isSecureCtx) return true;
+  const protocol = loc?.protocol || '';
+  const hostname = loc?.hostname || '';
+  if (protocol === 'https:') return true;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') return true;
+  return false;
+}
+
+/**
+ * Builds an invite or post share link under ayoubi.site/social.
+ */
+export function buildShareLink(params: { joinHandle?: string; postId?: string; userHandle?: string }): string {
+  const base =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'ayoubi.site' || window.location.hostname.endsWith('.ayoubi.site'))
+      ? `${window.location.origin}/social/`
+      : 'https://ayoubi.site/social/';
+
+  const search = new URLSearchParams();
+  if (params.joinHandle) search.set('join', `@${normalizeUsername(params.joinHandle)}`);
+  if (params.postId) search.set('post', params.postId);
+  if (params.userHandle) search.set('u', `@${normalizeUsername(params.userHandle)}`);
+  const qs = search.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+export function formatRelativeTime(ts: number, lang: LangCode = 'ckb'): string {
+  if (!ts) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 45) return lang === 'en' ? 'Just now' : lang === 'ar' ? 'الآن' : 'ئێستا';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return lang === 'en' ? `${diffMin}m` : lang === 'ar' ? `منذ ${diffMin} د` : `${diffMin} خولەک`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return lang === 'en' ? `${diffHr}h` : lang === 'ar' ? `منذ ${diffHr} س` : `${diffHr} کاتژمێر`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return lang === 'en' ? `${diffDay}d` : lang === 'ar' ? `منذ ${diffDay} ي` : `${diffDay} ڕۆژ`;
+  try {
+    return new Date(ts).toLocaleDateString(lang === 'en' ? 'en-US' : lang === 'ar' ? 'ar-IQ' : 'ckb-IQ');
+  } catch {
+    return new Date(ts).toLocaleDateString();
+  }
+}

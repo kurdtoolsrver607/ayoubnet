@@ -1,0 +1,13 @@
+name = "kuchat-r2-presign"
+main = "r2-presign-worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+R2_ACCOUNT_ID = "5a1fbda1dd13804d6e416674c63434db"
+R2_BUCKET = "offnet"
+R2_PUBLIC_BASE_URL = "https://pub-319cba0e27394192bcc60d41e329d122.r2.dev"
+
+# Optional direct R2 binding for fast bucket size scanning:
+[[r2_buckets]]
+binding = "OFFNET_BUCKET"
+bucket_name = "offnet"

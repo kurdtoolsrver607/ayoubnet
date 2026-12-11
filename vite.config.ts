@@ -39,6 +39,38 @@ function staticTradingRoute(): Plugin {
             return;
           }
         }
+        if (cleanPath === '/social' || cleanPath === '/social/' || cleanPath === '/social/index.html') {
+          const htmlPath = path.resolve(process.cwd(), 'social/index.html');
+          if (fs.existsSync(htmlPath)) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            return;
+          }
+        }
+        if (cleanPath.startsWith('/social/') && /\.(wasm|js|webmanifest|json|png|jpg|jpeg|webp|svg)$/i.test(cleanPath)) {
+          const safeName = path.basename(cleanPath);
+          let assetPath = path.resolve(process.cwd(), 'social', safeName);
+          if (!fs.existsSync(assetPath) && safeName === 'sql-wasm.wasm') {
+            assetPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
+          }
+          if (fs.existsSync(assetPath)) {
+            const ext = path.extname(safeName).toLowerCase();
+            const mime =
+              ext === '.wasm' ? 'application/wasm' :
+              ext === '.js' ? 'application/javascript; charset=utf-8' :
+              ext === '.webmanifest' || ext === '.json' ? 'application/manifest+json; charset=utf-8' :
+              ext === '.png' ? 'image/png' :
+              ext === '.webp' ? 'image/webp' :
+              ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
+            res.statusCode = 200;
+            res.setHeader('Content-Type', mime);
+            res.setHeader('Cache-Control', ext === '.js' ? 'no-cache' : 'public, max-age=3600');
+            res.end(fs.readFileSync(assetPath));
+            return;
+          }
+        }
         if (cleanPath.startsWith('/news/') && /\.(jpg|jpeg|png|webp|svg)$/i.test(cleanPath)) {
           const safeName = path.basename(cleanPath);
           const assetPath = path.resolve(process.cwd(), 'news', safeName);
@@ -77,6 +109,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: './src/main.tsx',
+        social: './src/social/main.tsx',
       },
       output: {
         entryFileNames: 'assets/[name].js',

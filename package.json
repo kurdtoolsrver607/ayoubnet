@@ -6,14 +6,16 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
-    "build": "vite build && mkdir -p assets public/assets public/trading dist/trading public/news dist/news public/slfa dist/slfa && cp -r dist/assets/* assets/ 2>/dev/null || true && cp -r dist/assets/* public/assets/ 2>/dev/null || true && cp trading/index.html public/trading/index.html 2>/dev/null || true && cp trading/index.html dist/trading/index.html 2>/dev/null || true && cp news/index.html public/news/index.html 2>/dev/null || true && cp news/index.html dist/news/index.html 2>/dev/null || true && cp news/*.jpg public/news/ 2>/dev/null || true && cp news/*.jpg dist/news/ 2>/dev/null || true && cp slfa/index.html public/slfa/index.html 2>/dev/null || true && cp slfa/index.html dist/slfa/index.html 2>/dev/null || true && cp CNAME .nojekyll dist/ 2>/dev/null || true",
+    "build": "vite build && mkdir -p assets public/assets public/trading dist/trading public/news dist/news public/slfa dist/slfa social public/social dist/social && cp -r dist/assets/* assets/ 2>/dev/null || true && cp -r dist/assets/* public/assets/ 2>/dev/null || true && cp node_modules/sql.js/dist/sql-wasm.wasm social/sql-wasm.wasm 2>/dev/null || true && cp trading/index.html public/trading/index.html 2>/dev/null || true && cp trading/index.html dist/trading/index.html 2>/dev/null || true && cp news/index.html public/news/index.html 2>/dev/null || true && cp news/index.html dist/news/index.html 2>/dev/null || true && cp news/*.jpg public/news/ 2>/dev/null || true && cp news/*.jpg dist/news/ 2>/dev/null || true && cp slfa/index.html public/slfa/index.html 2>/dev/null || true && cp slfa/index.html dist/slfa/index.html 2>/dev/null || true && cp social/* public/social/ 2>/dev/null || true && cp social/* dist/social/ 2>/dev/null || true && cp CNAME .nojekyll dist/ 2>/dev/null || true",
     "preview": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {
+    "@types/sql.js": "^1.16.1",
     "firebase": "^10.12.2",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
