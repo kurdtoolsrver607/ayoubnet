@@ -225,7 +225,8 @@ class OutboxSyncManager {
         break;
       }
 
-      case 'CREATE_POST': {
+      case 'CREATE_POST':
+      case 'UPDATE_POST': {
         const post = {
           ...(payload as unknown as SocialPost),
           ...(uploadedUrl ? { mediaUrl: uploadedUrl } : {}),
@@ -233,7 +234,9 @@ class OutboxSyncManager {
         };
         await pushPostRemote(post);
         sqliteStore.upsertPost(post);
-        await this.notifyMentions(post.mentions, post.authorName, post.text, { refPostId: post.id });
+        if (item.op === 'CREATE_POST') {
+          await this.notifyMentions(post.mentions, post.authorName, post.text, { refPostId: post.id });
+        }
         break;
       }
 
@@ -257,7 +260,8 @@ class OutboxSyncManager {
         break;
       }
 
-      case 'CREATE_STORY': {
+      case 'CREATE_STORY':
+      case 'UPDATE_STORY': {
         const story = {
           ...(payload as unknown as SocialStory),
           ...(uploadedUrl ? { mediaUrl: uploadedUrl } : {}),

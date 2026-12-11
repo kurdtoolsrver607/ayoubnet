@@ -6,6 +6,20 @@ export const QUOTA_LOCK_BYTES = 9_900_000_000; // 9.90 GB hard limit (stops befo
 export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev';
 export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
 
+export type PostBgTheme = 'none' | 'ocean' | 'sunset' | 'emerald' | 'violet' | 'crimson';
+export type ChatWallpaperTheme = 'default' | 'midnight' | 'emerald' | 'sunset' | 'aurora';
+
+export interface PostPollOption {
+  id: string;
+  text: string;
+  voterUids: string[];
+}
+
+export interface PostPoll {
+  question: string;
+  options: PostPollOption[];
+}
+
 export interface SocialUser {
   uid: string;
   username: string; // lowercase handle without @, e.g. amin_rst
@@ -20,6 +34,10 @@ export interface SocialUser {
   isPlus?: boolean;
   frameStyle?: 'none' | 'gold' | 'neon' | 'royal' | 'ruby' | 'emerald';
   badgeStyle?: 'check' | 'crown' | 'star' | 'diamond' | 'bolt';
+  ghostMode?: boolean;
+  moodStatus?: string;
+  chatWallpaper?: ChatWallpaperTheme;
+  snapStreak?: number;
   followersCount?: number;
   followingCount?: number;
   lastSeenAt: number;
@@ -43,6 +61,10 @@ export interface SocialPost {
   commentsCount: number;
   viewsCount?: number;
   likedByMe?: boolean;
+  bgTheme?: PostBgTheme;
+  pinned?: boolean;
+  reactions?: Record<string, string[]>;
+  poll?: PostPoll;
   mentions: string[];
   createdAt: number;
   updatedAt: number;
@@ -78,6 +100,8 @@ export interface SocialStory {
   mediaUrl?: string;
   mediaSizeBytes?: number;
   bgGradient?: string;
+  stickerText?: string;
+  viewerUids?: string[];
   createdAt: number;
   expiresAt: number;
   updatedAt: number;
@@ -100,6 +124,7 @@ export interface SocialChat {
   bannedUids?: string[];
   isPrivate?: boolean;
   inviteCode?: string;
+  pinnedMessageId?: string;
   lastMessagePreview?: string;
   lastMessageAt: number;
   updatedAt: number;
@@ -123,6 +148,8 @@ export interface SocialMessage {
   replyToPreview?: string;
   replyToSender?: string;
   mentions: string[];
+  reactions?: Record<string, string[]>;
+  expiresAt?: number;
   seen?: boolean;
   viewsCount?: number;
   editedAt?: number;
@@ -166,10 +193,12 @@ export type OutboxOperation =
   | 'UPSERT_USER'
   | 'TOGGLE_FOLLOW'
   | 'CREATE_POST'
+  | 'UPDATE_POST'
   | 'DELETE_POST'
   | 'TOGGLE_LIKE'
   | 'CREATE_COMMENT'
   | 'CREATE_STORY'
+  | 'UPDATE_STORY'
   | 'CREATE_CHAT'
   | 'UPDATE_CHAT'
   | 'JOIN_CHAT'

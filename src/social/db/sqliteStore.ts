@@ -360,6 +360,15 @@ export class KuchatSqliteStore {
         try {
           this.db.run("ALTER TABLE chats ADD COLUMN extra_json TEXT DEFAULT '{}'");
         } catch {}
+        try {
+          this.db.run("ALTER TABLE posts ADD COLUMN extra_json TEXT DEFAULT '{}'");
+        } catch {}
+        try {
+          this.db.run("ALTER TABLE stories ADD COLUMN extra_json TEXT DEFAULT '{}'");
+        } catch {}
+        try {
+          this.db.run("ALTER TABLE messages ADD COLUMN extra_json TEXT DEFAULT '{}'");
+        } catch {}
         this.engineMode = 'sqlite-wasm';
 
         if (typeof window !== 'undefined') {
@@ -483,6 +492,10 @@ export class KuchatSqliteStore {
       isPlus: Boolean(normalized.isPlus),
       frameStyle: normalized.frameStyle || 'none',
       badgeStyle: normalized.badgeStyle || 'check',
+      ghostMode: Boolean(normalized.ghostMode),
+      moodStatus: normalized.moodStatus || '',
+      chatWallpaper: normalized.chatWallpaper || 'default',
+      snapStreak: Number(normalized.snapStreak) || 0,
       followersCount: Number(normalized.followersCount) || 0,
       followingCount: Number(normalized.followingCount) || 0,
     });
@@ -593,6 +606,10 @@ export class KuchatSqliteStore {
       isPlus: Boolean(extra.isPlus),
       frameStyle: extra.frameStyle || 'none',
       badgeStyle: extra.badgeStyle || 'check',
+      ghostMode: Boolean(extra.ghostMode),
+      moodStatus: extra.moodStatus || '',
+      chatWallpaper: extra.chatWallpaper || 'default',
+      snapStreak: Number(extra.snapStreak) || 0,
       followersCount: Number(extra.followersCount) || 0,
       followingCount: Number(extra.followingCount) || 0,
       lastSeenAt: Number(r.last_seen_at) || 0,
@@ -623,13 +640,20 @@ export class KuchatSqliteStore {
       if (resolveLwwConflict(localMeta, post) === 'local') return;
     }
 
+    const postExtra = JSON.stringify({
+      bgTheme: post.bgTheme || 'none',
+      pinned: Boolean(post.pinned),
+      reactions: post.reactions || {},
+      poll: post.poll || null,
+    });
+
     this.runSql(
       `INSERT OR REPLACE INTO posts (
         id, client_id, author_uid, author_username, author_name, author_avatar,
         text, media_kind, media_url, media_mime, media_size_bytes,
         likes_count, comments_count, liked_by_me, mentions_json,
-        created_at, updated_at, version, deleted, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        created_at, updated_at, version, deleted, sync_status, extra_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         post.id,
         post.clientId,
@@ -651,6 +675,7 @@ export class KuchatSqliteStore {
         post.version || 1,
         post.deleted ? 1 : 0,
         post.syncStatus || 'synced',
+        postExtra,
       ]
     );
     this.schedulePersist();
@@ -660,34 +685,43 @@ export class KuchatSqliteStore {
     if (!this.db) {
       return Array.from(this.memPosts.values())
         .filter((p) => !p.deleted)
-        .sort((a, b) => b.createdAt - a.createdAt)
+        .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt - a.createdAt)
         .slice(0, limit);
     }
     return this.queryAll<Record<string, SqlValue>>(
       'SELECT * FROM posts WHERE deleted = 0 ORDER BY created_at DESC LIMIT ?',
       [limit]
-    ).map((r) => ({
-      id: String(r.id),
-      clientId: String(r.client_id),
-      authorUid: String(r.author_uid),
-      authorUsername: String(r.author_username),
-      authorName: String(r.author_name),
-      authorAvatar: String(r.author_avatar || '') || undefined,
-      text: String(r.text || ''),
-      mediaKind: (String(r.media_kind || 'none') as SocialPost['mediaKind']),
-      mediaUrl: String(r.media_url || '') || undefined,
-      mediaMime: String(r.media_mime || '') || undefined,
-      mediaSizeBytes: Number(r.media_size_bytes) || 0,
-      likesCount: Number(r.likes_count) || 0,
-      commentsCount: Number(r.comments_count) || 0,
-      likedByMe: Number(r.liked_by_me) === 1,
-      mentions: safeParseJson<string[]>(r.mentions_json, []),
-      createdAt: Number(r.created_at) || 0,
-      updatedAt: Number(r.updated_at) || 0,
-      version: Number(r.version) || 1,
-      deleted: Number(r.deleted) === 1,
-      syncStatus: (String(r.sync_status || 'synced') as SocialPost['syncStatus']),
-    }));
+    )
+      .map((r) => {
+        const extra = safeParseJson<Partial<SocialPost>>(r.extra_json, {});
+        return {
+          id: String(r.id),
+          clientId: String(r.client_id),
+          authorUid: String(r.author_uid),
+          authorUsername: String(r.author_username),
+          authorName: String(r.author_name),
+          authorAvatar: String(r.author_avatar || '') || undefined,
+          text: String(r.text || ''),
+          mediaKind: (String(r.media_kind || 'none') as SocialPost['mediaKind']),
+          mediaUrl: String(r.media_url || '') || undefined,
+          mediaMime: String(r.media_mime || '') || undefined,
+          mediaSizeBytes: Number(r.media_size_bytes) || 0,
+          likesCount: Number(r.likes_count) || 0,
+          commentsCount: Number(r.comments_count) || 0,
+          likedByMe: Number(r.liked_by_me) === 1,
+          bgTheme: extra.bgTheme || 'none',
+          pinned: Boolean(extra.pinned),
+          reactions: extra.reactions || {},
+          poll: extra.poll || undefined,
+          mentions: safeParseJson<string[]>(r.mentions_json, []),
+          createdAt: Number(r.created_at) || 0,
+          updatedAt: Number(r.updated_at) || 0,
+          version: Number(r.version) || 1,
+          deleted: Number(r.deleted) === 1,
+          syncStatus: (String(r.sync_status || 'synced') as SocialPost['syncStatus']),
+        };
+      })
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt - a.createdAt);
   }
 
   public upsertComment(c: SocialComment): void {
@@ -751,12 +785,16 @@ export class KuchatSqliteStore {
       this.emitChange();
       return;
     }
+    const storyExtra = JSON.stringify({
+      stickerText: s.stickerText || '',
+      viewerUids: s.viewerUids || [],
+    });
     this.runSql(
       `INSERT OR REPLACE INTO stories (
         id, client_id, author_uid, author_username, author_name, author_avatar,
         caption, media_kind, media_url, media_size_bytes, bg_gradient,
-        created_at, expires_at, updated_at, version, deleted, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        created_at, expires_at, updated_at, version, deleted, sync_status, extra_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         s.id,
         s.clientId,
@@ -775,6 +813,7 @@ export class KuchatSqliteStore {
         s.version || 1,
         s.deleted ? 1 : 0,
         s.syncStatus || 'synced',
+        storyExtra,
       ]
     );
     this.schedulePersist();
@@ -790,25 +829,30 @@ export class KuchatSqliteStore {
     return this.queryAll<Record<string, SqlValue>>(
       'SELECT * FROM stories WHERE deleted = 0 AND expires_at > ? ORDER BY created_at DESC LIMIT 40',
       [now]
-    ).map((r) => ({
-      id: String(r.id),
-      clientId: String(r.client_id),
-      authorUid: String(r.author_uid),
-      authorUsername: String(r.author_username),
-      authorName: String(r.author_name),
-      authorAvatar: String(r.author_avatar || '') || undefined,
-      caption: String(r.caption || ''),
-      mediaKind: String(r.media_kind || 'none') as SocialStory['mediaKind'],
-      mediaUrl: String(r.media_url || '') || undefined,
-      mediaSizeBytes: Number(r.media_size_bytes) || 0,
-      bgGradient: String(r.bg_gradient || '') || undefined,
-      createdAt: Number(r.created_at) || 0,
-      expiresAt: Number(r.expires_at) || 0,
-      updatedAt: Number(r.updated_at) || 0,
-      version: Number(r.version) || 1,
-      deleted: Number(r.deleted) === 1,
-      syncStatus: String(r.sync_status || 'synced') as SocialStory['syncStatus'],
-    }));
+    ).map((r) => {
+      const extra = safeParseJson<Partial<SocialStory>>(r.extra_json, {});
+      return {
+        id: String(r.id),
+        clientId: String(r.client_id),
+        authorUid: String(r.author_uid),
+        authorUsername: String(r.author_username),
+        authorName: String(r.author_name),
+        authorAvatar: String(r.author_avatar || '') || undefined,
+        caption: String(r.caption || ''),
+        mediaKind: String(r.media_kind || 'none') as SocialStory['mediaKind'],
+        mediaUrl: String(r.media_url || '') || undefined,
+        mediaSizeBytes: Number(r.media_size_bytes) || 0,
+        bgGradient: String(r.bg_gradient || '') || undefined,
+        stickerText: extra.stickerText || undefined,
+        viewerUids: Array.isArray(extra.viewerUids) ? extra.viewerUids : [],
+        createdAt: Number(r.created_at) || 0,
+        expiresAt: Number(r.expires_at) || 0,
+        updatedAt: Number(r.updated_at) || 0,
+        version: Number(r.version) || 1,
+        deleted: Number(r.deleted) === 1,
+        syncStatus: String(r.sync_status || 'synced') as SocialStory['syncStatus'],
+      };
+    });
   }
 
   // ---------- CHATS & GROUPS ----------
@@ -840,6 +884,7 @@ export class KuchatSqliteStore {
       bannedUids: clean.bannedUids || [],
       isPrivate: Boolean(clean.isPrivate),
       inviteCode: clean.inviteCode || '',
+      pinnedMessageId: clean.pinnedMessageId || '',
     });
 
     this.runSql(
@@ -911,6 +956,7 @@ export class KuchatSqliteStore {
       bannedUids: Array.isArray(extra.bannedUids) ? extra.bannedUids : [],
       isPrivate: Boolean(extra.isPrivate),
       inviteCode: extra.inviteCode || undefined,
+      pinnedMessageId: extra.pinnedMessageId || undefined,
       lastMessagePreview: String(r.last_message_preview || '') || undefined,
       lastMessageAt: Number(r.last_message_at) || 0,
       updatedAt: Number(r.updated_at) || 0,
@@ -941,13 +987,18 @@ export class KuchatSqliteStore {
       if (resolveLwwConflict(localMeta, msg) === 'local') return;
     }
 
+    const msgExtra = JSON.stringify({
+      reactions: msg.reactions || {},
+      expiresAt: msg.expiresAt || 0,
+    });
+
     this.runSql(
       `INSERT OR REPLACE INTO messages (
         id, client_id, chat_id, sender_uid, sender_username, sender_name,
         text, media_kind, media_url, media_mime, media_size_bytes,
         reply_to_id, reply_to_preview, reply_to_sender, mentions_json,
-        edited_at, deleted, created_at, updated_at, version, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        edited_at, deleted, created_at, updated_at, version, sync_status, extra_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         msg.id,
         msg.clientId,
@@ -970,44 +1021,53 @@ export class KuchatSqliteStore {
         msg.updatedAt,
         msg.version || 1,
         msg.syncStatus || 'synced',
+        msgExtra,
       ]
     );
     this.schedulePersist();
   }
 
   public listMessages(chatId: string, limit = 150): SocialMessage[] {
+    const now = Date.now();
     if (!this.db) {
       return Array.from(this.memMessages.values())
-        .filter((m) => m.chatId === chatId)
+        .filter((m) => m.chatId === chatId && (!m.expiresAt || m.expiresAt > now))
         .sort((a, b) => a.createdAt - b.createdAt)
         .slice(-limit);
     }
     return this.queryAll<Record<string, SqlValue>>(
       'SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at ASC LIMIT ?',
       [chatId, limit]
-    ).map((r) => ({
-      id: String(r.id),
-      clientId: String(r.client_id),
-      chatId: String(r.chat_id),
-      senderUid: String(r.sender_uid),
-      senderUsername: String(r.sender_username),
-      senderName: String(r.sender_name),
-      text: String(r.text || ''),
-      mediaKind: String(r.media_kind || 'none') as SocialMessage['mediaKind'],
-      mediaUrl: String(r.media_url || '') || undefined,
-      mediaMime: String(r.media_mime || '') || undefined,
-      mediaSizeBytes: Number(r.media_size_bytes) || 0,
-      replyToId: String(r.reply_to_id || '') || undefined,
-      replyToPreview: String(r.reply_to_preview || '') || undefined,
-      replyToSender: String(r.reply_to_sender || '') || undefined,
-      mentions: safeParseJson<string[]>(r.mentions_json, []),
-      editedAt: Number(r.edited_at) || undefined,
-      deleted: Number(r.deleted) === 1,
-      createdAt: Number(r.created_at) || 0,
-      updatedAt: Number(r.updated_at) || 0,
-      version: Number(r.version) || 1,
-      syncStatus: String(r.sync_status || 'synced') as SocialMessage['syncStatus'],
-    }));
+    )
+      .map((r) => {
+        const extra = safeParseJson<Partial<SocialMessage>>(r.extra_json, {});
+        return {
+          id: String(r.id),
+          clientId: String(r.client_id),
+          chatId: String(r.chat_id),
+          senderUid: String(r.sender_uid),
+          senderUsername: String(r.sender_username),
+          senderName: String(r.sender_name),
+          text: String(r.text || ''),
+          mediaKind: String(r.media_kind || 'none') as SocialMessage['mediaKind'],
+          mediaUrl: String(r.media_url || '') || undefined,
+          mediaMime: String(r.media_mime || '') || undefined,
+          mediaSizeBytes: Number(r.media_size_bytes) || 0,
+          replyToId: String(r.reply_to_id || '') || undefined,
+          replyToPreview: String(r.reply_to_preview || '') || undefined,
+          replyToSender: String(r.reply_to_sender || '') || undefined,
+          mentions: safeParseJson<string[]>(r.mentions_json, []),
+          reactions: extra.reactions || {},
+          expiresAt: Number(extra.expiresAt) || undefined,
+          editedAt: Number(r.edited_at) || undefined,
+          deleted: Number(r.deleted) === 1,
+          createdAt: Number(r.created_at) || 0,
+          updatedAt: Number(r.updated_at) || 0,
+          version: Number(r.version) || 1,
+          syncStatus: String(r.sync_status || 'synced') as SocialMessage['syncStatus'],
+        };
+      })
+      .filter((m) => !m.expiresAt || m.expiresAt > now);
   }
 
   // ---------- REPORTS ----------

@@ -4,21 +4,27 @@ import {
   Bell,
   BellOff,
   CheckCheck,
+  Crown,
   Database,
   Edit3,
+  Eye,
   Flag,
+  Gem,
   Globe,
   HardDrive,
   Heart,
   ImagePlus,
   KeyRound,
+  ListChecks,
   Lock,
   MessageCircle,
   MessageSquare,
   Mic,
   Moon,
+  Palette,
   Phone,
   PhoneCall,
+  Pin,
   Plus,
   RefreshCw,
   Reply,
@@ -28,9 +34,11 @@ import {
   Share2,
   Shield,
   ShieldAlert,
+  Sparkles,
   Square,
   Star,
   Sun,
+  Timer,
   Trash2,
   Unlock,
   UserCircle,
@@ -39,6 +47,7 @@ import {
   Video,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   type CallMediaType,
@@ -47,6 +56,8 @@ import {
   type LangCode,
   type MediaKind,
   type OutboxItem,
+  type PostBgTheme,
+  type PostPoll,
   type SocialChat,
   type SocialComment,
   type SocialMessage,
@@ -100,6 +111,9 @@ import {
 } from './services/callEngine';
 import { CallModal } from './components/CallModal';
 import { AccountModal } from './components/AccountModal';
+import { AuthLanding } from './components/AuthLanding';
+import { PlusHubModal } from './components/PlusHubModal';
+import { StoryViewerModal } from './components/StoryViewerModal';
 import type { User } from 'firebase/auth';
 
 type MainTab = 'feed' | 'chats' | 'alerts' | 'calls' | 'admin';
@@ -183,6 +197,7 @@ export const SocialApp: React.FC = () => {
   const [dbTick, setDbTick] = useState(0);
 
   const [fbUser, setFbUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState<SocialUser>(() => ({
     uid: 'boot_user',
     username: 'kuchat_user',
@@ -205,12 +220,21 @@ export const SocialApp: React.FC = () => {
   // Feed & Stories state
   const [postText, setPostText] = useState('');
   const [postFile, setPostFile] = useState<File | null>(null);
+  const [postBgTheme, setPostBgTheme] = useState<PostBgTheme>('none');
+  const [showPollBuilder, setShowPollBuilder] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOpt1, setPollOpt1] = useState('');
+  const [pollOpt2, setPollOpt2] = useState('');
+  const [pollOpt3, setPollOpt3] = useState('');
   const [postSubmitting, setPostSubmitting] = useState(false);
   const [openCommentsPostId, setOpenCommentsPostId] = useState<string | null>(null);
   const [commentInput, setCommentInput] = useState('');
   const [showStoryComposer, setShowStoryComposer] = useState(false);
   const [storyCaption, setStoryCaption] = useState('');
+  const [storySticker, setStorySticker] = useState('');
+  const [storyGradient, setStoryGradient] = useState('');
   const [storyFile, setStoryFile] = useState<File | null>(null);
+  const [viewerStoryIdx, setViewerStoryIdx] = useState<number | null>(null);
 
   // Chats & Groups state
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -221,6 +245,7 @@ export const SocialApp: React.FC = () => {
   const [newChatHandle, setNewChatHandle] = useState('');
   const [msgInput, setMsgInput] = useState('');
   const [msgFile, setMsgFile] = useState<File | null>(null);
+  const [msgExpireSec, setMsgExpireSec] = useState<number>(0);
   const [replyTarget, setReplyTarget] = useState<SocialMessage | null>(null);
   const [editTarget, setEditTarget] = useState<SocialMessage | null>(null);
 
@@ -236,8 +261,9 @@ export const SocialApp: React.FC = () => {
   const [callMediaType, setCallMediaType] = useState<CallMediaType>('audio');
   const [incomingCall, setIncomingCall] = useState<CallSession | null>(null);
 
-  // Account, Chat/Group Admin Info & Report modal states
+  // Account, Plus Hub, Chat/Group Admin Info & Report modal states
   const [accountOpen, setAccountOpen] = useState(false);
+  const [plusHubOpen, setPlusHubOpen] = useState(false);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [mutedChats, setMutedChats] = useState<string[]>(() => {
     try {
@@ -306,6 +332,7 @@ export const SocialApp: React.FC = () => {
 
       unsubAuth = subscribeFirebaseAuth((user) => {
         setFbUser(user);
+        setAuthChecked(true);
         const hadCached = Boolean(user && sqliteStore.getUserByUid(user.uid));
         const profile = createOrLoadLocalUser(user);
         setCurrentUser(profile);
@@ -434,8 +461,31 @@ export const SocialApp: React.FC = () => {
   const mediaLocked = isMediaUploadLocked(quota, 0);
   const unreadAlerts = notifications.filter((n) => !n.read).length;
   const adminAccess = isSocialAdmin(currentUser, fbUser);
+  const hasPlusAccess = Boolean(currentUser.isPlus || adminAccess);
   const quotaPct = Math.min(100, (quota.usedBytes / (quota.limitBytes || QUOTA_LOCK_BYTES)) * 100);
   const workerConfigured = Boolean(getWorkerBaseUrl());
+
+  const userMap = useMemo(() => {
+    const map = new Map<string, SocialUser>();
+    users.forEach((u) => map.set(u.uid, u));
+    map.set(currentUser.uid, currentUser);
+    return map;
+  }, [users, currentUser]);
+
+  const renderUserBadge = (u?: SocialUser | null) => {
+    if (!u) return null;
+    const style = u.badgeStyle || 'check';
+    if (u.isPlus || u.isAdmin) {
+      if (style === 'crown') return <Crown size={14} style={{ verticalAlign: 'middle', color: '#f59e0b' }} />;
+      if (style === 'diamond') return <Gem size={14} style={{ verticalAlign: 'middle', color: '#38bdf8' }} />;
+      if (style === 'bolt') return <Zap size={14} style={{ verticalAlign: 'middle', color: '#f59e0b' }} />;
+      if (style === 'star') return <Star size={14} style={{ verticalAlign: 'middle', color: '#f59e0b' }} />;
+    }
+    if (u.verified) {
+      return <BadgeCheck size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />;
+    }
+    return null;
+  };
 
   // ---------- ACTIONS ----------
 
@@ -474,11 +524,71 @@ export const SocialApp: React.FC = () => {
     setPostFile(f);
   };
 
+  const handleSavePlusSettings = async (patch: Partial<SocialUser>) => {
+    const updated: SocialUser = {
+      ...currentUser,
+      ...patch,
+      lastSeenAt: currentUser.ghostMode ? currentUser.lastSeenAt : Date.now(),
+      updatedAt: Date.now(),
+      version: (currentUser.version || 1) + 1,
+    };
+    sqliteStore.upsertUser(updated);
+    setCurrentUser(updated);
+    showToast('ڕێکخستنەکانی KUCHAT Plus پاشەکەوتکران ⭐');
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPSERT_USER',
+      entityId: updated.uid,
+      clientId: generateClientId('plus'),
+      payload: updated,
+    });
+  };
+
+  const handleRequestPlus = async () => {
+    const clientId = generateClientId('rep_plus');
+    const now = Date.now();
+    const rep: SocialReport = {
+      id: clientId,
+      clientId,
+      targetType: 'user',
+      targetId: currentUser.uid,
+      targetPreview: `@${currentUser.username} (${currentUser.displayName})`,
+      reporterUid: currentUser.uid,
+      reporterUsername: currentUser.username,
+      reason: 'داواکاری چالاککردنی KUCHAT Plus ⭐',
+      status: 'open',
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertReport(rep);
+    showToast('داواکارییەکەت نێردرا بۆ ئەدمین');
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'CREATE_REPORT',
+      entityId: rep.id,
+      clientId,
+      payload: rep,
+    });
+  };
+
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (postSubmitting) return;
     const cleanText = postText.trim();
-    if (!cleanText && !postFile) return;
+    const pollOpts = [pollOpt1.trim(), pollOpt2.trim(), pollOpt3.trim()].filter(Boolean);
+    let pollObj: PostPoll | undefined;
+    if (showPollBuilder && pollQuestion.trim() && pollOpts.length >= 2) {
+      pollObj = {
+        question: pollQuestion.trim(),
+        options: pollOpts.map((txt, idx) => ({
+          id: `opt_${idx + 1}`,
+          text: txt,
+          voterUids: [],
+        })),
+      };
+    }
+
+    if (!cleanText && !postFile && !pollObj) return;
 
     if (postFile && isMediaUploadLocked(quota, postFile.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
@@ -526,32 +636,41 @@ export const SocialApp: React.FC = () => {
         likesCount: 0,
         commentsCount: 0,
         likedByMe: false,
+        bgTheme: !postFile && !pollObj && hasPlusAccess ? postBgTheme : 'none',
+        pinned: false,
+        reactions: {},
+        poll: pollObj,
         mentions: parseMentions(cleanText),
         createdAt: now,
         updatedAt: now,
         version: 1,
         deleted: false,
-        syncStatus: isOnline ? 'syncing' as unknown as 'synced' : 'queued',
+        syncStatus: isOnline ? 'synced' : 'queued',
       };
 
-      const optimisticPost: SocialPost = { ...newPost, syncStatus: isOnline ? 'synced' : 'queued' };
-      sqliteStore.upsertPost(optimisticPost);
+      sqliteStore.upsertPost(newPost);
 
       const syncRes = await outboxSync.enqueueAndMaybeSync({
         op: 'CREATE_POST',
         entityId: newPost.id,
         clientId,
-        payload: optimisticPost,
+        payload: newPost,
         mediaBlob: deferredBlob,
         mediaFilename: postFile?.name,
         quota,
       });
 
       if (!syncRes.syncedNow) {
-        sqliteStore.upsertPost({ ...optimisticPost, syncStatus: 'queued' });
+        sqliteStore.upsertPost({ ...newPost, syncStatus: 'queued' });
       }
       setPostText('');
       setPostFile(null);
+      setPostBgTheme('none');
+      setShowPollBuilder(false);
+      setPollQuestion('');
+      setPollOpt1('');
+      setPollOpt2('');
+      setPollOpt3('');
     } catch (err) {
       if (err instanceof QuotaLockedError) {
         showToast(STORAGE_LOCKED_MESSAGE_KU);
@@ -561,6 +680,73 @@ export const SocialApp: React.FC = () => {
     } finally {
       setPostSubmitting(false);
     }
+  };
+
+  const handleTogglePostReaction = async (post: SocialPost, emoji: string) => {
+    const reactions: Record<string, string[]> = { ...(post.reactions || {}) };
+    const existingList = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
+    const hasReacted = existingList.includes(currentUser.uid);
+    reactions[emoji] = hasReacted
+      ? existingList.filter((u) => u !== currentUser.uid)
+      : [...existingList, currentUser.uid];
+    if (reactions[emoji].length === 0) delete reactions[emoji];
+
+    const updated: SocialPost = {
+      ...post,
+      reactions,
+      updatedAt: Date.now(),
+      version: post.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertPost(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPDATE_POST',
+      entityId: updated.id,
+      clientId: generateClientId('react'),
+      payload: updated,
+    });
+  };
+
+  const handleVotePoll = async (post: SocialPost, optionId: string) => {
+    if (!post.poll) return;
+    const nextOptions = post.poll.options.map((opt) => {
+      const cleaned = (opt.voterUids || []).filter((u) => u !== currentUser.uid);
+      if (opt.id === optionId) {
+        return { ...opt, voterUids: [...cleaned, currentUser.uid] };
+      }
+      return { ...opt, voterUids: cleaned };
+    });
+    const updated: SocialPost = {
+      ...post,
+      poll: { ...post.poll, options: nextOptions },
+      updatedAt: Date.now(),
+      version: post.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertPost(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPDATE_POST',
+      entityId: updated.id,
+      clientId: generateClientId('poll'),
+      payload: updated,
+    });
+  };
+
+  const handleTogglePinPost = async (post: SocialPost) => {
+    const updated: SocialPost = {
+      ...post,
+      pinned: !post.pinned,
+      updatedAt: Date.now(),
+      version: post.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertPost(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPDATE_POST',
+      entityId: updated.id,
+      clientId: generateClientId('pinp'),
+      payload: updated,
+    });
   };
 
   const handleToggleLike = async (post: SocialPost) => {
@@ -672,6 +858,9 @@ export const SocialApp: React.FC = () => {
         mediaKind,
         mediaUrl: mediaUrl || undefined,
         mediaSizeBytes: storyFile?.size || 0,
+        bgGradient: storyGradient || undefined,
+        stickerText: storySticker.trim() || undefined,
+        viewerUids: [currentUser.uid],
         createdAt: now,
         expiresAt: now + 24 * 60 * 60 * 1000,
         updatedAt: now,
@@ -689,11 +878,43 @@ export const SocialApp: React.FC = () => {
         quota,
       });
       setStoryCaption('');
+      setStorySticker('');
+      setStoryGradient('');
       setStoryFile(null);
       setShowStoryComposer(false);
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const handleOpenStory = async (idx: number) => {
+    setViewerStoryIdx(idx);
+    const st = stories[idx];
+    if (!st) return;
+    const viewers = st.viewerUids || [];
+    if (!viewers.includes(currentUser.uid)) {
+      const updated: SocialStory = {
+        ...st,
+        viewerUids: [...viewers, currentUser.uid],
+        updatedAt: Date.now(),
+        version: st.version + 1,
+        syncStatus: isOnline ? 'synced' : 'queued',
+      };
+      sqliteStore.upsertStory(updated);
+      await outboxSync.enqueueAndMaybeSync({
+        op: 'UPDATE_STORY',
+        entityId: updated.id,
+        clientId: generateClientId('stv'),
+        payload: updated,
+      });
+    }
+  };
+
+  const handleReplyToStory = async (st: SocialStory, replyText: string) => {
+    setViewerStoryIdx(null);
+    await handleStartDmByUsername(st.authorUsername);
+    showToast(`وەڵامی ستۆری بۆ @${st.authorUsername} ئامادەکرا`);
+    setMsgInput(`↩️ ستۆری ("${(st.caption || 'Snap').slice(0, 28)}"): ${replyText}`);
   };
 
   // ---------- CHATS, GROUPS, @MENTIONS, REPLY/EDIT/DELETE/REPORT ----------
@@ -1024,6 +1245,7 @@ export const SocialApp: React.FC = () => {
 
       const clientId = generateClientId('msg');
       const now = Date.now();
+      const expiresAt = msgExpireSec > 0 ? now + msgExpireSec * 1000 : undefined;
       const newMsg: SocialMessage = {
         id: clientId,
         clientId,
@@ -1040,6 +1262,8 @@ export const SocialApp: React.FC = () => {
         replyToPreview: replyTarget ? (replyTarget.text || `[${replyTarget.mediaKind}]`).slice(0, 70) : undefined,
         replyToSender: replyTarget?.senderName,
         mentions: parseMentions(cleanText),
+        reactions: {},
+        expiresAt,
         createdAt: now,
         updatedAt: now,
         version: 1,
@@ -1075,6 +1299,47 @@ export const SocialApp: React.FC = () => {
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const handleToggleMsgReaction = async (msg: SocialMessage, emoji: string) => {
+    const reactions: Record<string, string[]> = { ...(msg.reactions || {}) };
+    const arr = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
+    reactions[emoji] = arr.includes(currentUser.uid)
+      ? arr.filter((u) => u !== currentUser.uid)
+      : [...arr, currentUser.uid];
+    if (reactions[emoji].length === 0) delete reactions[emoji];
+
+    const updated: SocialMessage = {
+      ...msg,
+      reactions,
+      updatedAt: Date.now(),
+      version: msg.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertMessage(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'EDIT_MESSAGE',
+      entityId: updated.id,
+      clientId: generateClientId('mreact'),
+      payload: updated,
+    });
+  };
+
+  const handlePinChatMessage = async (chat: SocialChat, msgId: string) => {
+    const updated: SocialChat = {
+      ...chat,
+      pinnedMessageId: chat.pinnedMessageId === msgId ? undefined : msgId,
+      updatedAt: Date.now(),
+      version: chat.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertChat(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPDATE_CHAT',
+      entityId: updated.id,
+      clientId: generateClientId('pinm'),
+      payload: updated,
+    });
   };
 
   const handleSendVoiceBlob = async (chatId: string, blob: Blob, filename: string) => {
@@ -1270,6 +1535,30 @@ export const SocialApp: React.FC = () => {
     });
   };
 
+  if (!ready || !authChecked) {
+    return (
+      <div className="kc-boot-gate">
+        <span className="kc-brand-logo">{t.appName}</span>
+        <span className="kc-meta-line">{t.tagline}</span>
+      </div>
+    );
+  }
+
+  if (!fbUser) {
+    return (
+      <AuthLanding
+        t={t}
+        lang={lang}
+        theme={theme}
+        onChangeLang={setLang}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onAuthenticated={(profile) => {
+          if (profile) setCurrentUser(profile);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="kc-shell">
       {/* TOP BAR */}
@@ -1289,6 +1578,16 @@ export const SocialApp: React.FC = () => {
         </div>
 
         <div className="kc-top-actions">
+          <button
+            type="button"
+            className="kc-btn"
+            style={{ borderColor: hasPlusAccess ? 'var(--kc-warn)' : 'var(--kc-border)' }}
+            onClick={() => setPlusHubOpen(true)}
+          >
+            <Crown size={17} style={{ color: 'var(--kc-warn)' }} />
+            <span>{hasPlusAccess ? 'Plus ⭐' : 'Plus'}</span>
+          </button>
+
           <select
             aria-label="Language"
             className="kc-select"
@@ -1312,21 +1611,8 @@ export const SocialApp: React.FC = () => {
 
           <button type="button" className="kc-btn" onClick={() => setAccountOpen(true)}>
             <UserCircle size={18} />
-            <span>
-              {fbUser
-                ? `@${currentUser.username}`
-                : lang === 'en'
-                  ? 'Sign In'
-                  : lang === 'ar'
-                    ? 'دخول / حساب'
-                    : 'چوونەژوورەوە'}
-            </span>
-            {fbUser && currentUser.verified && (
-              <BadgeCheck size={15} style={{ color: 'var(--kc-accent)' }} />
-            )}
-            {fbUser && currentUser.isPlus && (
-              <Star size={14} style={{ color: 'var(--kc-warn)' }} />
-            )}
+            <span>@{currentUser.username}</span>
+            {renderUserBadge(currentUser)}
           </button>
         </div>
       </header>
@@ -1458,6 +1744,26 @@ export const SocialApp: React.FC = () => {
                       onChange={(e) => setStoryCaption(e.target.value)}
                     />
                     <div className="kc-btn-row">
+                      <input
+                        className="kc-input"
+                        style={{ flex: 1, minWidth: 160 }}
+                        placeholder="ستیکەری دۆخ (نموونە: 🔥 سەرهێڵ یان 📍 هەولێر)"
+                        value={storySticker}
+                        onChange={(e) => setStorySticker(e.target.value)}
+                      />
+                      <select
+                        className="kc-select"
+                        style={{ width: 'auto' }}
+                        value={storyGradient}
+                        onChange={(e) => setStoryGradient(e.target.value)}
+                      >
+                        <option value="">ڕەنگی بنەڕەت</option>
+                        <option value="linear-gradient(155deg, #0284c7, #1e1b4b)">شین و شەو</option>
+                        <option value="linear-gradient(155deg, #db2777, #ea580c)">ئاوابوون</option>
+                        <option value="linear-gradient(155deg, #059669, #064e3b)">زمەڕەد</option>
+                      </select>
+                    </div>
+                    <div className="kc-btn-row">
                       <label className="kc-btn" style={{ opacity: mediaLocked ? 0.5 : 1 }}>
                         <ImagePlus size={16} />
                         <span>{mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}</span>
@@ -1488,17 +1794,35 @@ export const SocialApp: React.FC = () => {
                   {stories.length === 0 ? (
                     <span className="kc-meta-line">هیچ ستۆرییەکی چالاک نییە · یەکەم ستۆری بڵاوبکەرەوە</span>
                   ) : (
-                    stories.map((st) => (
-                      <div key={st.id} className="kc-story-card">
+                    stories.map((st, idx) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        className="kc-story-card"
+                        style={{
+                          cursor: 'pointer',
+                          textAlign: 'start',
+                          color: 'var(--kc-text)',
+                          background: st.bgGradient || undefined,
+                        }}
+                        onClick={() => void handleOpenStory(idx)}
+                      >
                         {st.mediaUrl && st.mediaKind === 'image' && (
                           <img src={st.mediaUrl} alt={st.caption || st.authorName} className="kc-story-img" />
                         )}
                         {st.mediaUrl && st.mediaKind === 'video' && (
                           <video src={st.mediaUrl} className="kc-story-img" muted playsInline />
                         )}
+                        {st.stickerText && (
+                          <span className="kc-meta-line" style={{ color: '#fbbf24', fontWeight: 700 }}>
+                            {st.stickerText}
+                          </span>
+                        )}
                         <div className="kc-story-caption">{st.caption || st.authorName}</div>
-                        <span className="kc-meta-line">@{st.authorUsername}</span>
-                      </div>
+                        <span className="kc-meta-line">
+                          @{st.authorUsername} · 👁️ {st.viewerUids?.length || 0}
+                        </span>
+                      </button>
                     ))
                   )}
                 </div>
@@ -1512,6 +1836,55 @@ export const SocialApp: React.FC = () => {
                   value={postText}
                   onChange={(e) => setPostText(e.target.value)}
                 />
+
+                {hasPlusAccess && !postFile && !showPollBuilder && (
+                  <div className="kc-btn-row">
+                    <span className="kc-meta-line" style={{ display: 'inline' }}>
+                      <Palette size={13} style={{ verticalAlign: 'middle' }} /> ڕەنگی پۆست (Plus):
+                    </span>
+                    {(['none', 'ocean', 'sunset', 'emerald', 'violet', 'crimson'] as PostBgTheme[]).map((bg) => (
+                      <button
+                        key={bg}
+                        type="button"
+                        className={`kc-btn ${postBgTheme === bg ? 'primary' : ''}`}
+                        style={{ minHeight: 32, padding: '2px 9px', fontSize: '0.76rem' }}
+                        onClick={() => setPostBgTheme(bg)}
+                      >
+                        {bg === 'none' ? 'ئاسایی' : bg}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {showPollBuilder && (
+                  <div className="kc-poll-box">
+                    <input
+                      className="kc-input"
+                      placeholder="پرسیاری ڕاپرسی بنووسە..."
+                      value={pollQuestion}
+                      onChange={(e) => setPollQuestion(e.target.value)}
+                    />
+                    <input
+                      className="kc-input"
+                      placeholder="بژاردەی ١"
+                      value={pollOpt1}
+                      onChange={(e) => setPollOpt1(e.target.value)}
+                    />
+                    <input
+                      className="kc-input"
+                      placeholder="بژاردەی ٢"
+                      value={pollOpt2}
+                      onChange={(e) => setPollOpt2(e.target.value)}
+                    />
+                    <input
+                      className="kc-input"
+                      placeholder="بژاردەی ٣ (ئیختیاری)"
+                      value={pollOpt3}
+                      onChange={(e) => setPollOpt3(e.target.value)}
+                    />
+                  </div>
+                )}
+
                 {postFile && (
                   <div className="kc-roster-row">
                     <span className="kc-meta-line">
@@ -1523,17 +1896,26 @@ export const SocialApp: React.FC = () => {
                   </div>
                 )}
                 <div className="kc-roster-row">
-                  <label className="kc-btn" style={{ opacity: mediaLocked ? 0.5 : 1 }}>
-                    <ImagePlus size={16} />
-                    <span>{mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}</span>
-                    <input
-                      type="file"
-                      accept="image/*,video/*"
-                      hidden
-                      disabled={mediaLocked}
-                      onChange={handleSelectPostFile}
-                    />
-                  </label>
+                  <div className="kc-btn-row">
+                    <label className="kc-btn" style={{ opacity: mediaLocked ? 0.5 : 1 }}>
+                      <ImagePlus size={16} />
+                      <span>{mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}</span>
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        hidden
+                        disabled={mediaLocked}
+                        onChange={handleSelectPostFile}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={`kc-btn ${showPollBuilder ? 'primary' : ''}`}
+                      onClick={() => setShowPollBuilder((v) => !v)}
+                    >
+                      <ListChecks size={16} /> ڕاپرسی
+                    </button>
+                  </div>
                   <button type="submit" className="kc-btn primary" disabled={postSubmitting}>
                     <Send size={16} />
                     <span>{t.publishPost}</span>
@@ -1547,13 +1929,40 @@ export const SocialApp: React.FC = () => {
                   <span className="kc-meta-line">{t.noPostsYet}</span>
                 </div>
               ) : (
-                posts.map((post) => (
+                posts.map((post) => {
+                  const author = userMap.get(post.authorUid);
+                  const frameCls =
+                    author?.frameStyle && author.frameStyle !== 'none'
+                      ? `kc-frame-${author.frameStyle}`
+                      : '';
+                  const pollTotal = post.poll
+                    ? post.poll.options.reduce((sum, o) => sum + (o.voterUids?.length || 0), 0)
+                    : 0;
+                  const reactionChoices = hasPlusAccess
+                    ? ['👍', '❤️', '😂', '🔥', '😮', '💎', '🚀']
+                    : ['👍', '❤️', '😂'];
+
+                  return (
                   <article key={post.id} className="kc-card" data-testid={`post-${post.id}`}>
+                    {post.pinned && (
+                      <div className="kc-meta-line" style={{ color: 'var(--kc-accent)', fontWeight: 700 }}>
+                        <Pin size={13} style={{ verticalAlign: 'middle' }} /> پۆستی پینکراو
+                      </div>
+                    )}
                     <div className="kc-post-head">
                       <div className="kc-author-row">
-                        <div className="kc-avatar-circle">{post.authorName.slice(0, 1).toUpperCase()}</div>
+                        <div className={`kc-avatar-circle ${frameCls}`}>
+                          {post.authorName.slice(0, 1).toUpperCase()}
+                        </div>
                         <div>
-                          <strong>{post.authorName}</strong>
+                          <strong>
+                            {post.authorName} {renderUserBadge(author)}
+                          </strong>
+                          {author?.moodStatus && (
+                            <span className="kc-meta-line" style={{ display: 'inline', marginInlineStart: 6 }}>
+                              · {author.moodStatus}
+                            </span>
+                          )}
                           <span className="kc-meta-line">
                             <button
                               type="button"
@@ -1568,6 +1977,16 @@ export const SocialApp: React.FC = () => {
                         </div>
                       </div>
                       <div className="kc-btn-row">
+                        {(hasPlusAccess || post.authorUid === currentUser.uid) && (
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title="پینکردنی پۆست"
+                            onClick={() => void handleTogglePinPost(post)}
+                          >
+                            <Pin size={16} style={{ color: post.pinned ? 'var(--kc-accent)' : undefined }} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="kc-icon-btn"
@@ -1607,7 +2026,39 @@ export const SocialApp: React.FC = () => {
                       </div>
                     </div>
 
-                    {post.text && <div className="kc-post-body">{renderFormattedText(post.text)}</div>}
+                    {post.text &&
+                      (post.bgTheme && post.bgTheme !== 'none' && !post.mediaUrl ? (
+                        <div className={`kc-post-colored kc-post-bg-${post.bgTheme}`}>
+                          {renderFormattedText(post.text)}
+                        </div>
+                      ) : (
+                        <div className="kc-post-body">{renderFormattedText(post.text)}</div>
+                      ))}
+
+                    {post.poll && (
+                      <div className="kc-poll-box">
+                        <strong>{post.poll.question}</strong>
+                        {post.poll.options.map((opt) => {
+                          const count = opt.voterUids?.length || 0;
+                          const pct = pollTotal > 0 ? Math.round((count / pollTotal) * 100) : 0;
+                          const voted = opt.voterUids?.includes(currentUser.uid);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              className={`kc-poll-opt ${voted ? 'voted' : ''}`}
+                              onClick={() => void handleVotePoll(post, opt.id)}
+                            >
+                              <span className="kc-poll-bar" style={{ width: `${pct}%` }} />
+                              <span style={{ position: 'relative', zIndex: 1 }}>{opt.text}</span>
+                              <span className="mono" style={{ position: 'relative', zIndex: 1 }}>
+                                {pct}% ({count})
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {post.mediaUrl && post.mediaKind === 'image' && (
                       <div className="kc-media-box">
@@ -1619,6 +2070,24 @@ export const SocialApp: React.FC = () => {
                         <video src={post.mediaUrl} controls playsInline />
                       </div>
                     )}
+
+                    <div className="kc-reaction-bar">
+                      {reactionChoices.map((emoji) => {
+                        const list = post.reactions?.[emoji] || [];
+                        const mine = list.includes(currentUser.uid);
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            className={`kc-reaction-chip ${mine ? 'active' : ''}`}
+                            onClick={() => void handleTogglePostReaction(post, emoji)}
+                          >
+                            <span>{emoji}</span>
+                            {list.length > 0 && <span className="mono">{list.length}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
 
                     <div className="kc-post-actions">
                       <button
@@ -1670,7 +2139,8 @@ export const SocialApp: React.FC = () => {
                       </div>
                     )}
                   </article>
-                ))
+                  );
+                })
               )}
             </>
           )}
@@ -1838,15 +2308,51 @@ export const SocialApp: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="kc-messages-scroll">
+                    {activeChat.pinnedMessageId &&
+                      (() => {
+                        const pinnedMsg = activeMessages.find((x) => x.id === activeChat.pinnedMessageId);
+                        if (!pinnedMsg) return null;
+                        return (
+                          <div className="kc-pinned-banner">
+                            <span>
+                              <Pin size={13} style={{ verticalAlign: 'middle' }} /> <strong>{pinnedMsg.senderName}:</strong>{' '}
+                              {pinnedMsg.text.slice(0, 70)}
+                            </span>
+                            {(activeChat.createdBy === currentUser.uid ||
+                              (activeChat.adminUids || []).includes(currentUser.uid) ||
+                              hasPlusAccess) && (
+                              <button
+                                type="button"
+                                className="kc-msg-tool-btn"
+                                onClick={() => void handlePinChatMessage(activeChat, pinnedMsg.id)}
+                              >
+                                <X size={14} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                    <div
+                      className={`kc-messages-scroll ${
+                        currentUser.chatWallpaper && currentUser.chatWallpaper !== 'default'
+                          ? `kc-wallpaper-${currentUser.chatWallpaper}`
+                          : ''
+                      }`}
+                    >
                       {activeMessages.map((m) => {
                         const mine = m.senderUid === currentUser.uid;
+                        const senderProfile = userMap.get(m.senderUid);
+                        const msgReactChoices = hasPlusAccess ? ['👍', '❤️', '😂', '🔥', '💎'] : ['👍', '❤️'];
                         return (
                           <div key={m.id} className={`kc-msg-bubble ${mine ? 'mine' : ''}`}>
                             <span className="kc-meta-line">
-                              <strong>{m.senderName}</strong> (@{m.senderUsername}) ·{' '}
-                              {formatRelativeTime(m.createdAt, lang)}
+                              <strong>
+                                {m.senderName} {renderUserBadge(senderProfile)}
+                              </strong>{' '}
+                              (@{m.senderUsername}) · {formatRelativeTime(m.createdAt, lang)}
                               {m.editedAt ? ` · ${t.editedTag}` : ''}
+                              {m.expiresAt ? ' · ⏳ سناپ' : ''}
                               {m.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
                             </span>
 
@@ -1878,54 +2384,85 @@ export const SocialApp: React.FC = () => {
                             )}
 
                             {!m.deleted && (
-                              <div className="kc-msg-tools">
-                                <button
-                                  type="button"
-                                  className="kc-msg-tool-btn"
-                                  onClick={() => {
-                                    setEditTarget(null);
-                                    setReplyTarget(m);
-                                  }}
-                                >
-                                  <Reply size={13} /> {t.reply}
-                                </button>
-                                {mine && (
+                              <>
+                                <div className="kc-reaction-bar">
+                                  {msgReactChoices.map((emoji) => {
+                                    const list = m.reactions?.[emoji] || [];
+                                    const hasMine = list.includes(currentUser.uid);
+                                    return (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        className={`kc-reaction-chip ${hasMine ? 'active' : ''}`}
+                                        style={{ minHeight: 24, fontSize: '0.74rem', padding: '1px 6px' }}
+                                        onClick={() => void handleToggleMsgReaction(m, emoji)}
+                                      >
+                                        <span>{emoji}</span>
+                                        {list.length > 0 && <span className="mono">{list.length}</span>}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="kc-msg-tools">
                                   <button
                                     type="button"
                                     className="kc-msg-tool-btn"
                                     onClick={() => {
-                                      setReplyTarget(null);
-                                      setEditTarget(m);
-                                      setMsgInput(m.text);
+                                      setEditTarget(null);
+                                      setReplyTarget(m);
                                     }}
                                   >
-                                    <Edit3 size={13} /> {t.edit}
+                                    <Reply size={13} /> {t.reply}
                                   </button>
-                                )}
-                                {(mine || adminAccess) && (
+                                  {(hasPlusAccess ||
+                                    activeChat.createdBy === currentUser.uid ||
+                                    (activeChat.adminUids || []).includes(currentUser.uid)) && (
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() => void handlePinChatMessage(activeChat, m.id)}
+                                    >
+                                      <Pin size={13} /> پین
+                                    </button>
+                                  )}
+                                  {mine && (
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() => {
+                                        setReplyTarget(null);
+                                        setEditTarget(m);
+                                        setMsgInput(m.text);
+                                      }}
+                                    >
+                                      <Edit3 size={13} /> {t.edit}
+                                    </button>
+                                  )}
+                                  {(mine || adminAccess) && (
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() => void handleDeleteMessage(m)}
+                                    >
+                                      <Trash2 size={13} /> {t.delete}
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     className="kc-msg-tool-btn"
-                                    onClick={() => void handleDeleteMessage(m)}
+                                    onClick={() =>
+                                      setReportDraft({
+                                        targetType: 'message',
+                                        targetId: m.id,
+                                        chatId: activeChat.id,
+                                        preview: m.text || `[${m.mediaKind}]`,
+                                      })
+                                    }
                                   >
-                                    <Trash2 size={13} /> {t.delete}
+                                    <Flag size={13} /> {t.report}
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="kc-msg-tool-btn"
-                                  onClick={() =>
-                                    setReportDraft({
-                                      targetType: 'message',
-                                      targetId: m.id,
-                                      chatId: activeChat.id,
-                                      preview: m.text || `[${m.mediaKind}]`,
-                                    })
-                                  }
-                                >
-                                  <Flag size={13} /> {t.report}
-                                </button>
-                              </div>
+                                </div>
+                              </>
                             )}
                           </div>
                         );
@@ -2006,6 +2543,22 @@ export const SocialApp: React.FC = () => {
                           >
                             {recordingVoice ? <Square size={16} /> : <Mic size={18} />}
                           </button>
+
+                          {hasPlusAccess && (
+                            <select
+                              aria-label="Snap Disappearing Timer"
+                              title="نامەی خۆسڕینەوەی سناپچات"
+                              className="kc-select"
+                              style={{ width: 'auto', minHeight: 44, padding: '4px 8px', fontSize: '0.8rem' }}
+                              value={msgExpireSec}
+                              onChange={(e) => setMsgExpireSec(Number(e.target.value))}
+                            >
+                              <option value={0}>⏳</option>
+                              <option value={30}>30s</option>
+                              <option value={300}>5m</option>
+                              <option value={86400}>24h</option>
+                            </select>
+                          )}
 
                           <input
                             className="kc-input"
@@ -2419,6 +2972,30 @@ export const SocialApp: React.FC = () => {
         onRegisteredProfile={(profile) => setCurrentUser(profile)}
         onToast={showToast}
       />
+
+      {/* KUCHAT PLUS HUB MODAL */}
+      <PlusHubModal
+        lang={lang}
+        isOpen={plusHubOpen}
+        currentUser={currentUser}
+        isAdmin={adminAccess}
+        onClose={() => setPlusHubOpen(false)}
+        onSavePlusSettings={handleSavePlusSettings}
+        onRequestPlus={handleRequestPlus}
+      />
+
+      {/* INTERACTIVE STORY VIEWER MODAL */}
+      {viewerStoryIdx !== null && (
+        <StoryViewerModal
+          lang={lang}
+          stories={stories}
+          activeIndex={viewerStoryIdx}
+          currentUid={currentUser.uid}
+          onClose={() => setViewerStoryIdx(null)}
+          onSelectIndex={(idx) => void handleOpenStory(idx)}
+          onReplyToStory={handleReplyToStory}
+        />
+      )}
 
       {/* REPORT REASON MODAL */}
       {reportDraft && (

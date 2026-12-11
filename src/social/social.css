@@ -827,3 +827,306 @@ body {
     color: var(--kc-accent);
   }
 }
+
+/* Full-Page Auth Gate */
+.kc-auth-stage {
+  width: 100%;
+  max-width: 1080px;
+  margin: auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 440px);
+  gap: 28px;
+  align-items: center;
+  padding: 28px 18px 48px;
+}
+
+.kc-auth-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kc-auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid var(--kc-border-strong);
+  color: var(--kc-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.kc-auth-heading {
+  margin: 0;
+  font-size: clamp(1.55rem, 3vw, 2.3rem);
+  line-height: 1.25;
+}
+
+.kc-auth-sub {
+  margin: 0;
+  color: var(--kc-muted);
+  font-size: 0.98rem;
+  max-width: 48ch;
+}
+
+.kc-auth-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.kc-auth-feat-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--kc-surface);
+  border: 1px solid var(--kc-border);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.kc-auth-card {
+  border-color: var(--kc-border-strong);
+  padding: 20px;
+}
+
+.kc-boot-gate {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--kc-bg);
+  color: var(--kc-text);
+}
+
+@media (max-width: 860px) {
+  .kc-auth-stage {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 14px 36px;
+  }
+}
+
+/* Plus Avatar Frames */
+.kc-frame-gold {
+  border: 2px solid #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.kc-frame-neon {
+  border: 2px solid #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+
+.kc-frame-royal {
+  border: 2px solid #a855f7 !important;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.3);
+}
+
+.kc-frame-ruby {
+  border: 2px solid #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28);
+}
+
+.kc-frame-emerald {
+  border: 2px solid #10b981 !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+/* Plus Hub & Story Viewer */
+.kc-plus-perks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .kc-plus-perks-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kc-story-viewer-card {
+  max-width: 480px;
+}
+
+.kc-story-stage {
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid var(--kc-border);
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  text-align: center;
+}
+
+.kc-story-stage img,
+.kc-story-stage video {
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.kc-story-viewer-caption {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.kc-story-sticker-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Facebook-style Colored Status Posts */
+.kc-post-colored {
+  border-radius: 12px;
+  padding: 26px 18px;
+  text-align: center;
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.kc-post-bg-ocean {
+  background: linear-gradient(135deg, #0284c7, #1d4ed8);
+}
+
+.kc-post-bg-sunset {
+  background: linear-gradient(135deg, #f97316, #db2777);
+}
+
+.kc-post-bg-emerald {
+  background: linear-gradient(135deg, #059669, #0f766e);
+}
+
+.kc-post-bg-violet {
+  background: linear-gradient(135deg, #7c3aed, #4338ca);
+}
+
+.kc-post-bg-crimson {
+  background: linear-gradient(135deg, #dc2626, #9f1239);
+}
+
+/* Polls & Emoji Reactions */
+.kc-poll-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--kc-bg);
+  border: 1px solid var(--kc-border);
+}
+
+.kc-poll-opt {
+  position: relative;
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-surface);
+  color: var(--kc-text);
+  font: inherit;
+  padding: 8px 12px;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+}
+
+.kc-poll-opt.voted {
+  border-color: var(--kc-accent);
+}
+
+.kc-poll-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: rgba(56, 189, 248, 0.18);
+  pointer-events: none;
+}
+
+.kc-reaction-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kc-reaction-chip {
+  min-height: 30px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-bg);
+  color: var(--kc-text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kc-reaction-chip.active {
+  border-color: var(--kc-accent);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.kc-pinned-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(56, 189, 248, 0.1);
+  border-bottom: 1px solid var(--kc-border);
+  font-size: 0.84rem;
+}
+
+/* Telegram Chat Wallpapers */
+.kc-wallpaper-midnight {
+  background: linear-gradient(180deg, #070b18, #0f172a);
+}
+
+.kc-wallpaper-emerald {
+  background: linear-gradient(180deg, #051c17, #0b2c25);
+}
+
+.kc-wallpaper-sunset {
+  background: linear-gradient(180deg, #1f1024, #27121b);
+}
+
+.kc-wallpaper-aurora {
+  background: linear-gradient(180deg, #0b132b, #142646);
+}
+
