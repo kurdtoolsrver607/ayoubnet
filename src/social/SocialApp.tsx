@@ -72,6 +72,7 @@ import { getSocialStrings } from './i18n';
 import { sqliteStore } from './db/sqliteStore';
 import { outboxSync } from './sync/outboxSync';
 import {
+  fetchRemoteUserByUid,
   findRemoteChatByHandle,
   findRemoteChatByInviteCode,
   findRemoteUserByUsername,
@@ -80,11 +81,13 @@ import {
   subscribeFirebaseAuth,
   subscribeKuchatRealtime,
   subscribePostCommentsRealtime,
+  syncAuthLookupRemote,
 } from './services/firebaseSocial';
 import {
   QuotaLockedError,
   fetchQuotaState,
   getWorkerBaseUrl,
+  setWorkerBaseUrlOverride,
   updateFirebaseQuotaOverride,
   uploadMediaToR2,
 } from './services/r2UploadService';
@@ -250,6 +253,7 @@ export const SocialApp: React.FC = () => {
     preview: string;
   } | null>(null);
   const [reportReason, setReportReason] = useState('');
+  const [workerEndpointInput, setWorkerEndpointInput] = useState(() => getWorkerBaseUrl());
   const [toastMsg, setToastMsg] = useState('');
 
   const showToast = (msg: string) => {
@@ -302,8 +306,16 @@ export const SocialApp: React.FC = () => {
 
       unsubAuth = subscribeFirebaseAuth((user) => {
         setFbUser(user);
+        const hadCached = Boolean(user && sqliteStore.getUserByUid(user.uid));
         const profile = createOrLoadLocalUser(user);
         setCurrentUser(profile);
+        if (user && !hadCached && navigator.onLine) {
+          void fetchRemoteUserByUid(user.uid).then((remoteProfile) => {
+            if (mounted && remoteProfile) {
+              setCurrentUser(remoteProfile);
+            }
+          });
+        }
         if (navigator.onLine) {
           void outboxSync.flushQueue(false);
         }
@@ -440,6 +452,9 @@ export const SocialApp: React.FC = () => {
     };
     sqliteStore.upsertUser(updated);
     setCurrentUser(updated);
+    if (fbUser?.email && isOnline) {
+      void syncAuthLookupRemote(updated.username, updated.phone, fbUser.email);
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'UPSERT_USER',
       entityId: updated.uid,
@@ -1297,7 +1312,21 @@ export const SocialApp: React.FC = () => {
 
           <button type="button" className="kc-btn" onClick={() => setAccountOpen(true)}>
             <UserCircle size={18} />
-            <span>@{currentUser.username}</span>
+            <span>
+              {fbUser
+                ? `@${currentUser.username}`
+                : lang === 'en'
+                  ? 'Sign In'
+                  : lang === 'ar'
+                    ? 'دخول / حساب'
+                    : 'چوونەژوورەوە'}
+            </span>
+            {fbUser && currentUser.verified && (
+              <BadgeCheck size={15} style={{ color: 'var(--kc-accent)' }} />
+            )}
+            {fbUser && currentUser.isPlus && (
+              <Star size={14} style={{ color: 'var(--kc-warn)' }} />
+            )}
           </button>
         </div>
       </header>
@@ -2209,6 +2238,37 @@ export const SocialApp: React.FC = () => {
                   ))
                 )}
               </div>
+
+              {adminAccess && (
+                <div className="kc-card">
+                  <details>
+                    <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                      ڕێکخستنی تەکنیکی کۆگای R2 (تەنها بۆ ئەدمین)
+                    </summary>
+                    <div className="kc-subsection" style={{ marginTop: 12 }}>
+                      <label className="kc-meta-line">Cloudflare R2 Presign Worker URL</label>
+                      <div className="kc-code-copy-box">
+                        <input
+                          className="kc-input mono"
+                          value={workerEndpointInput}
+                          onChange={(e) => setWorkerEndpointInput(e.target.value)}
+                          placeholder="https://kuchat-r2-presign.<subdomain>.workers.dev"
+                        />
+                        <button
+                          type="button"
+                          className="kc-btn primary"
+                          onClick={() => {
+                            setWorkerBaseUrlOverride(workerEndpointInput);
+                            showToast('ڕێکخستنی R2 Worker پاشەکەوتکرا');
+                          }}
+                        >
+                          {t.save}
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              )}
             </>
           )}
         </section>
@@ -2349,12 +2409,14 @@ export const SocialApp: React.FC = () => {
       {/* ACCOUNT MODAL */}
       <AccountModal
         t={t}
+        lang={lang}
         isOpen={accountOpen}
         currentUser={currentUser}
         isFirebaseAuthed={Boolean(fbUser)}
         firebaseEmail={fbUser?.email}
         onClose={() => setAccountOpen(false)}
         onSaveProfile={handleSaveProfile}
+        onRegisteredProfile={(profile) => setCurrentUser(profile)}
         onToast={showToast}
       />
 

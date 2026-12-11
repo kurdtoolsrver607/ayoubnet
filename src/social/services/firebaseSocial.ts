@@ -1,14 +1,17 @@
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import { get, onValue, ref, runTransaction, set, update } from 'firebase/database';
 import { ADMIN_EMAIL, auth, db } from '../../firebase';
 import {
   type CallSession,
+  type LangCode,
   type SocialChat,
   type SocialComment,
   type SocialMessage,
@@ -29,19 +32,222 @@ export function isSocialAdmin(user: SocialUser | null, fbUser: User | null): boo
   if (user?.isAdmin) return true;
   const email = (fbUser?.email || user?.email || '').toLowerCase();
   if (!email) return false;
-  return email === ADMIN_EMAIL.toLowerCase() || email === 'tafteshok@gmail.com';
+  return (
+    email === ADMIN_EMAIL.toLowerCase() ||
+    email === 'tafteshok@gmail.com' ||
+    email === 'kooora.taqana@gmail.com'
+  );
 }
 
-export async function signInFirebaseUser(email: string, password: string): Promise<User> {
+export function normalizePhoneDigits(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00964')) return '0' + digits.slice(5);
+  if (digits.startsWith('964') && digits.length >= 12) return '0' + digits.slice(3);
+  return digits;
+}
+
+export function formatFriendlyAuthError(err: unknown, lang: LangCode = 'ckb'): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const codeMatch = raw.match(/auth\/[a-z0-9-]+/i);
+  const code = codeMatch ? codeMatch[0].toLowerCase() : '';
+
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return lang === 'en'
+      ? 'Incorrect username/phone/email or password.'
+      : lang === 'ar'
+        ? 'اسم المستخدم أو كلمة المرور غير صحيحة.'
+        : 'یوزەرنەیم / ژمارە یان وشەی نهێنی هەڵەیە.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return lang === 'en'
+      ? 'This account is already registered. Try signing in.'
+      : lang === 'ar'
+        ? 'هذا الحساب مسجل مسبقاً، قم بتسجيل الدخول.'
+        : 'ئەم هەژمارە پێشتر تۆمارکراوە، تکایە چوونەژوورەوە بەکاربهێنە.';
+  }
+  if (code === 'auth/weak-password') {
+    return lang === 'en'
+      ? 'Password must be at least 6 characters.'
+      : lang === 'ar'
+        ? 'يجب أن تكون كلمة المرور 6 أحرف على الأقل.'
+        : 'وشەی نهێنی دەبێت لانیکەم ٦ پیت یان ژمارە بێت.';
+  }
+  if (code === 'auth/invalid-email') {
+    return lang === 'en'
+      ? 'Please enter a valid username, phone number, or email.'
+      : lang === 'ar'
+        ? 'يرجى إدخال اسم مستخدم أو رقم هاتف أو بريد صحيح.'
+        : 'تکایە یوزەرنەیم، ژمارەی مۆبایل یان ئیمێڵێکی دروست بنووسە.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return lang === 'en'
+      ? 'Too many failed attempts. Please wait a moment and try again.'
+      : lang === 'ar'
+        ? 'محاولات كثيرة جداً، يرجى الانتظار قليلاً.'
+        : 'هەوڵی هەڵەی زۆر درا، تکایە کەمێک چاوەڕێ بکە.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return lang === 'en'
+      ? 'No internet connection for sign in.'
+      : lang === 'ar'
+        ? 'لا يوجد اتصال بالإنترنت لتسجيل الدخول.'
+        : 'هێڵی ئینتەرنێت نییە بۆ چوونەژوورەوە.';
+  }
+  return raw;
+}
+
+function buildSyntheticEmail(username: string, phone: string): string {
+  if (phone) return `p_${phone}@kuchat.ayoubi.site`;
+  return `u_${username}@kuchat.ayoubi.site`;
+}
+
+async function resolveIdentifierToAuthEmail(identifierRaw: string): Promise<string> {
+  const trimmed = identifierRaw.trim();
+  if (!trimmed) throw new Error('auth/invalid-email');
+
+  if (trimmed.includes('@') && !trimmed.startsWith('@')) {
+    return trimmed.toLowerCase();
+  }
+
+  const digits = normalizePhoneDigits(trimmed);
+  const cleanUser = normalizeUsername(trimmed);
+
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
+    try {
+      if (digits.length >= 8) {
+        const phoneSnap = await get(ref(db, `kuchat/auth_lookup/phone_${digits}`));
+        if (phoneSnap.exists() && phoneSnap.val()) return String(phoneSnap.val());
+      }
+      if (cleanUser) {
+        const userLook = await get(ref(db, `kuchat/auth_lookup/user_${cleanUser}`));
+        if (userLook.exists() && userLook.val()) return String(userLook.val());
+      }
+    } catch {
+      // fall through to deterministic fallback
+    }
+  }
+
+  if (digits.length >= 8 && /^[+\d\s-]+$/.test(trimmed)) {
+    return `p_${digits}@kuchat.ayoubi.site`;
+  }
+  if (cleanUser) {
+    return `u_${cleanUser}@kuchat.ayoubi.site`;
+  }
+  throw new Error('auth/invalid-email');
+}
+
+export async function signInKuchatAccount(identifier: string, password: string): Promise<User> {
   if (!auth) throw new Error('Firebase Auth unavailable');
-  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  const authEmail = await resolveIdentifierToAuthEmail(identifier);
+  const cred = await signInWithEmailAndPassword(auth, authEmail, password);
   return cred.user;
 }
 
-export async function registerFirebaseUser(email: string, password: string): Promise<User> {
+export async function registerKuchatAccount(params: {
+  displayName: string;
+  username: string;
+  contact: string; // email OR phone number (optional if username only)
+  password: string;
+}): Promise<{ fbUser: User; profile: SocialUser }> {
   if (!auth) throw new Error('Firebase Auth unavailable');
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  return cred.user;
+
+  const cleanHandle = normalizeUsername(params.username);
+  if (!cleanHandle || cleanHandle.length < 2) {
+    throw new Error('یوزەرنەیم دەبێت لانیکەم ٢ پیتی ئینگلیزی بێت (نموونە: amin_rst)');
+  }
+  if (params.password.length < 6) {
+    throw new Error('auth/weak-password');
+  }
+
+  const contact = params.contact.trim();
+  const isRealEmail = contact.includes('@') && contact.includes('.');
+  const phoneDigits = !isRealEmail ? normalizePhoneDigits(contact) : '';
+  const authEmail = isRealEmail ? contact.toLowerCase() : buildSyntheticEmail(cleanHandle, phoneDigits);
+
+  // Check if username already taken in RTDB
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
+    try {
+      const takenSnap = await get(ref(db, `kuchat/usernames/${cleanHandle}`));
+      if (takenSnap.exists()) {
+        throw new Error('ئەم یوزەرنەیمە (@' + cleanHandle + ') پێشتر گیراوە، دانەیەکی تر هەڵبژێرە.');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('گیراوە')) throw err;
+    }
+  }
+
+  const cred = await createUserWithEmailAndPassword(auth, authEmail, params.password);
+  try {
+    await updateProfile(cred.user, { displayName: params.displayName.trim() });
+  } catch {}
+
+  const now = Date.now();
+  const profile: SocialUser = {
+    uid: cred.user.uid,
+    username: cleanHandle,
+    displayName: params.displayName.trim(),
+    email: isRealEmail ? authEmail : undefined,
+    phone: phoneDigits || undefined,
+    bio: '',
+    isAdmin: isSocialAdmin(null, cred.user),
+    lastSeenAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+
+  sqliteStore.upsertUser(profile);
+  sqliteStore.setMeta('active_uid', profile.uid);
+
+  if (db) {
+    await pushUserRemote(profile);
+    await set(ref(db, `kuchat/auth_lookup/user_${cleanHandle}`), authEmail);
+    if (phoneDigits.length >= 8) {
+      await set(ref(db, `kuchat/auth_lookup/phone_${phoneDigits}`), authEmail);
+    }
+  }
+
+  return { fbUser: cred.user, profile };
+}
+
+export async function resetKuchatPassword(email: string): Promise<void> {
+  if (!auth) throw new Error('Firebase Auth unavailable');
+  await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+}
+
+export async function fetchRemoteUserByUid(uid: string): Promise<SocialUser | null> {
+  if (!db || !uid) return null;
+  try {
+    const snap = await get(ref(db, `kuchat/users/${uid}`));
+    if (!snap.exists()) return null;
+    const raw = snap.val() as SocialUser;
+    if (!raw || typeof raw !== 'object') return null;
+    const user: SocialUser = { ...raw, uid };
+    sqliteStore.upsertUser(user);
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncAuthLookupRemote(
+  username: string,
+  phone?: string,
+  authEmail?: string | null
+): Promise<void> {
+  if (!db || !authEmail) return;
+  const cleanHandle = normalizeUsername(username);
+  const phoneDigits = phone ? normalizePhoneDigits(phone) : '';
+  try {
+    if (cleanHandle) {
+      await set(ref(db, `kuchat/auth_lookup/user_${cleanHandle}`), authEmail.toLowerCase());
+    }
+    if (phoneDigits.length >= 8) {
+      await set(ref(db, `kuchat/auth_lookup/phone_${phoneDigits}`), authEmail.toLowerCase());
+    }
+  } catch {
+    // ignore offline errors
+  }
 }
 
 export async function signOutFirebaseUser(): Promise<void> {

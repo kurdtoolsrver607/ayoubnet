@@ -1,54 +1,213 @@
-import React, { useState } from 'react';
-import { LogOut, ShieldCheck, UserCheck, X } from 'lucide-react';
-import { type SocialUser, normalizeUsername } from '../core/socialCore';
+import React, { useEffect, useState } from 'react';
+import {
+  BadgeCheck,
+  Eye,
+  EyeOff,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { type LangCode, type SocialUser, normalizeUsername } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
 import {
-  ADMIN_EMAIL,
-  registerFirebaseUser,
-  signInFirebaseUser,
+  formatFriendlyAuthError,
+  isSocialAdmin,
+  registerKuchatAccount,
+  resetKuchatPassword,
+  signInKuchatAccount,
   signOutFirebaseUser,
 } from '../services/firebaseSocial';
-import { getWorkerBaseUrl, setWorkerBaseUrlOverride } from '../services/r2UploadService';
 
 interface AccountModalProps {
   t: SocialStrings;
+  lang: LangCode;
   isOpen: boolean;
   currentUser: SocialUser;
   isFirebaseAuthed: boolean;
   firebaseEmail?: string | null;
   onClose: () => void;
   onSaveProfile: (patch: { username: string; displayName: string; phone: string; bio: string }) => Promise<void>;
+  onRegisteredProfile?: (profile: SocialUser) => void;
   onToast: (msg: string) => void;
 }
 
 export const AccountModal: React.FC<AccountModalProps> = ({
   t,
+  lang,
   isOpen,
   currentUser,
   isFirebaseAuthed,
   firebaseEmail,
   onClose,
   onSaveProfile,
+  onRegisteredProfile,
   onToast,
 }) => {
+  // Sign In / Register state
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [regName, setRegName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regContact, setRegContact] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Authenticated profile edit state
   const [username, setUsername] = useState(currentUser.username);
   const [displayName, setDisplayName] = useState(currentUser.displayName);
   const [phone, setPhone] = useState(currentUser.phone || '');
   const [bio, setBio] = useState(currentUser.bio || '');
-  const [email, setEmail] = useState(firebaseEmail || '');
-  const [password, setPassword] = useState('');
-  const [workerUrl, setWorkerUrl] = useState(() => getWorkerBaseUrl());
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setErrMsg('');
+    setInfoMsg('');
+    setUsername(currentUser.username);
+    setDisplayName(currentUser.displayName);
+    setPhone(currentUser.phone || '');
+    setBio(currentUser.bio || '');
+  }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
 
-  const handleSaveLocalAndSync = async (e: React.FormEvent) => {
+  const L = {
+    tabLogin: lang === 'en' ? 'Sign In' : lang === 'ar' ? 'تسجيل الدخول' : 'چوونەژوورەوە',
+    tabRegister: lang === 'en' ? 'Create Account' : lang === 'ar' ? 'حساب جديد' : 'هەژماری نوێ',
+    idLabel:
+      lang === 'en'
+        ? 'Username, Phone, or Email'
+        : lang === 'ar'
+          ? 'اسم المستخدم أو رقم الهاتف أو البريد'
+          : 'یوزەرنەیم، ژمارەی مۆبایل، یان ئیمێڵ',
+    idPlaceholder: lang === 'en' ? 'amin_rst or 0750... or email' : 'amin_rst یان 0750... یان email',
+    passLabel: lang === 'en' ? 'Password' : lang === 'ar' ? 'كلمة المرور' : 'وشەی نهێنی',
+    passHintPlaceholder:
+      lang === 'en' ? 'At least 6 characters' : lang === 'ar' ? '6 أحرف على الأقل' : 'لانیکەم ٦ پیت یان ژمارە',
+    forgotPass:
+      lang === 'en' ? 'Forgot password?' : lang === 'ar' ? 'نسيت كلمة المرور؟' : 'وشەی نهێنیم لەبیرچووە',
+    fullNameLabel: lang === 'en' ? 'Full Name' : lang === 'ar' ? 'الاسم الكامل' : 'ناوی تەواو',
+    fullNamePlaceholder:
+      lang === 'en' ? 'Your display name' : lang === 'ar' ? 'الاسم الظاهر في الدردشة' : 'ناوەکەت لە چات و سۆشیاڵ',
+    handleLabel:
+      lang === 'en'
+        ? 'Username (English letters/numbers)'
+        : lang === 'ar'
+          ? 'اسم المستخدم (أحرف إنجليزية)'
+          : 'یوزەرنەیم بە ئینگلیزی',
+    contactLabel:
+      lang === 'en'
+        ? 'Phone Number or Email'
+        : lang === 'ar'
+          ? 'رقم الهاتف أو البريد الإلكتروني'
+          : 'ژمارەی مۆبایل یان ئیمێڵ',
+    contactPlaceholder:
+      lang === 'en' ? '07501234567 or name@gmail.com' : '07501234567 یان name@gmail.com',
+    createAccBtn: lang === 'en' ? 'Create Account' : lang === 'ar' ? 'إنشاء الحساب' : 'دروستکردنی هەژمار',
+    needFields:
+      lang === 'en'
+        ? 'Please fill in all required fields.'
+        : lang === 'ar'
+          ? 'يرجى ملء جميع الحقول المطلوبة.'
+          : 'تکایە هەموو خانە پێویستەکان پڕبکەرەوە.',
+    resetNeedEmail:
+      lang === 'en'
+        ? 'Enter your registered email address in the field above first.'
+        : lang === 'ar'
+          ? 'أدخل بريدك الإلكتروني المسجل في الحقل أعلاه أولاً.'
+          : 'سەرەتا ئیمێڵە تۆمارکراوەکەت لە خانەی سەرەوە بنووسە.',
+    resetSent:
+      lang === 'en'
+        ? 'Password reset link sent to your email.'
+        : lang === 'ar'
+          ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك.'
+          : 'لینکی گۆڕینی وشەی نهێنی نێردرا بۆ ئیمێڵەکەت.',
+    profileSaved:
+      lang === 'en' ? 'Profile saved' : lang === 'ar' ? 'تم حفظ الملف الشخصي' : 'پڕۆفایلەکەت پاشەکەوتکرا',
+    signedInToast:
+      lang === 'en' ? 'Signed in to KUCHAT' : lang === 'ar' ? 'تم تسجيل الدخول' : 'بە سەرکەوتوویی چوویتە ژوورەوە',
+    registeredToast:
+      lang === 'en' ? 'Account created!' : lang === 'ar' ? 'تم إنشاء الحساب!' : 'هەژمارەکەت دروستکرا!',
+  };
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!identifier.trim() || !password) {
+      setErrMsg(L.needFields);
+      return;
+    }
+    setBusy(true);
+    setErrMsg('');
+    setInfoMsg('');
+    try {
+      await signInKuchatAccount(identifier, password);
+      setPassword('');
+      onToast(L.signedInToast);
+      onClose();
+    } catch (err) {
+      setErrMsg(formatFriendlyAuthError(err, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!regName.trim() || !regUsername.trim() || !password) {
+      setErrMsg(L.needFields);
+      return;
+    }
+    setBusy(true);
+    setErrMsg('');
+    setInfoMsg('');
+    try {
+      const res = await registerKuchatAccount({
+        displayName: regName,
+        username: regUsername,
+        contact: regContact,
+        password,
+      });
+      onRegisteredProfile?.(res.profile);
+      setPassword('');
+      onToast(L.registeredToast);
+      onClose();
+    } catch (err) {
+      setErrMsg(formatFriendlyAuthError(err, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const clean = identifier.trim();
+    if (!clean.includes('@') || clean.startsWith('@')) {
+      setErrMsg(L.resetNeedEmail);
+      return;
+    }
+    setBusy(true);
+    setErrMsg('');
+    setInfoMsg('');
+    try {
+      await resetKuchatPassword(clean);
+      setInfoMsg(L.resetSent);
+    } catch (err) {
+      setErrMsg(formatFriendlyAuthError(err, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveProfileForm = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanHandle = normalizeUsername(username);
     if (!cleanHandle || !displayName.trim()) {
-      setErrMsg('تکایە ناو و ناسنامە (@username) بنووسە');
+      setErrMsg(L.needFields);
       return;
     }
     setBusy(true);
@@ -60,37 +219,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         phone: phone.trim(),
         bio: bio.trim(),
       });
-      if (workerUrl.trim() !== getWorkerBaseUrl()) {
-        setWorkerBaseUrlOverride(workerUrl);
-      }
-      onToast('پڕۆفایل لە SQLite پاشەکەوتکرا');
+      onToast(L.profileSaved);
       onClose();
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
+      setErrMsg(formatFriendlyAuthError(err, lang));
     } finally {
       setBusy(false);
     }
   };
 
-  const handleFirebaseAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) return;
-    setBusy(true);
-    setErrMsg('');
-    try {
-      if (authMode === 'login') {
-        await signInFirebaseUser(email, password);
-      } else {
-        await registerFirebaseUser(email, password);
-      }
-      onToast(authMode === 'login' ? 'چوویتە ژوورەوە' : 'هەژمار دروستکرا');
-      onClose();
-    } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const adminBadge = isSocialAdmin(currentUser, null) || (firebaseEmail ? isSocialAdmin({ ...currentUser, email: firebaseEmail }, null) : false);
+  const displayContact =
+    currentUser.phone ||
+    (firebaseEmail && !firebaseEmail.endsWith('@kuchat.ayoubi.site') ? firebaseEmail : '');
 
   return (
     <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t.accountTitle}>
@@ -106,98 +247,198 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </div>
 
         {errMsg && <div className="kc-alert-banner danger">{errMsg}</div>}
-
-        <form onSubmit={(e) => void handleSaveLocalAndSync(e)} className="kc-subsection">
-          <label className="kc-meta-line">{t.usernamePlaceholder}</label>
-          <input
-            className="kc-input mono"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="amin_rst"
-          />
-
-          <label className="kc-meta-line">{t.displayNamePlaceholder}</label>
-          <input
-            className="kc-input"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={t.displayNamePlaceholder}
-          />
-
-          <label className="kc-meta-line">{t.phonePlaceholder}</label>
-          <input
-            className="kc-input mono"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+964750..."
-          />
-
-          <label className="kc-meta-line">Bio</label>
-          <input className="kc-input" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Kurdistan · Developer" />
-
-          <label className="kc-meta-line">Cloudflare R2 Presign Worker URL (Public Endpoint)</label>
-          <input
-            className="kc-input mono"
-            value={workerUrl}
-            onChange={(e) => setWorkerUrl(e.target.value)}
-            placeholder="https://kuchat-r2-presign.<subdomain>.workers.dev"
-          />
-
-          <button type="submit" className="kc-btn primary" disabled={busy}>
-            {t.createProfileBtn}
-          </button>
-        </form>
-
-        <hr style={{ border: 'none', borderTop: '1px solid var(--kc-border)' }} />
+        {infoMsg && <div className="kc-alert-banner warn">{infoMsg}</div>}
 
         {isFirebaseAuthed ? (
-          <div className="kc-roster-row">
-            <div>
-              <strong>
-                <ShieldCheck size={15} style={{ verticalAlign: 'middle' }} /> {firebaseEmail}
-              </strong>
-              <span className="kc-meta-line">
-                {firebaseEmail?.toLowerCase() === ADMIN_EMAIL.toLowerCase() ? 'Admin Verified' : 'Firebase Member'}
-              </span>
+          <>
+            <div className="kc-comment-item kc-roster-row">
+              <div>
+                <strong>
+                  <ShieldCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-success)' }} />{' '}
+                  {currentUser.displayName}{' '}
+                  {currentUser.verified && (
+                    <BadgeCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />
+                  )}
+                </strong>
+                <span className="kc-meta-line">
+                  @{currentUser.username}
+                  {displayContact ? ` · ${displayContact}` : ''}
+                  {adminBadge ? ' · Admin' : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="kc-btn danger"
+                onClick={() => void signOutFirebaseUser()}
+              >
+                <LogOut size={16} /> {t.signOutBtn}
+              </button>
             </div>
-            <button
-              type="button"
-              className="kc-btn danger"
-              onClick={() => void signOutFirebaseUser()}
-            >
-              <LogOut size={16} /> {t.signOutBtn}
-            </button>
-          </div>
+
+            <form onSubmit={(e) => void handleSaveProfileForm(e)} className="kc-subsection">
+              <label className="kc-meta-line">{L.fullNameLabel}</label>
+              <input
+                className="kc-input"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder={L.fullNamePlaceholder}
+              />
+
+              <label className="kc-meta-line">{L.handleLabel}</label>
+              <input
+                className="kc-input mono"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.replace(/^@+/, ''))}
+                placeholder="amin_rst"
+              />
+
+              <label className="kc-meta-line">{t.phonePlaceholder}</label>
+              <input
+                className="kc-input mono"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="07501234567"
+              />
+
+              <label className="kc-meta-line">Bio</label>
+              <input
+                className="kc-input"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Kurdistan"
+              />
+
+              <button type="submit" className="kc-btn primary large" disabled={busy}>
+                {t.save}
+              </button>
+            </form>
+          </>
         ) : (
-          <form onSubmit={(e) => void handleFirebaseAuth(e)} className="kc-subsection">
-            <strong>{t.signInTitle}</strong>
-            <input
-              type="email"
-              className="kc-input"
-              placeholder={t.emailPlaceholder}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              type="password"
-              className="kc-input"
-              placeholder={t.passwordPlaceholder}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <div className="kc-btn-row">
-              <button type="submit" className="kc-btn primary" disabled={busy}>
-                {authMode === 'login' ? t.signInBtn : 'Create Firebase Account'}
+          <>
+            <div className="kc-segment-row" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              <button
+                type="button"
+                className={`kc-seg-btn ${authTab === 'login' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthTab('login');
+                  setErrMsg('');
+                  setInfoMsg('');
+                }}
+              >
+                <LogIn size={16} /> {L.tabLogin}
               </button>
               <button
                 type="button"
-                className="kc-btn"
-                onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                className={`kc-seg-btn ${authTab === 'register' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthTab('register');
+                  setErrMsg('');
+                  setInfoMsg('');
+                }}
               >
-                {authMode === 'login' ? 'Register New' : 'Back to Sign In'}
+                <UserPlus size={16} /> {L.tabRegister}
               </button>
             </div>
-          </form>
+
+            {authTab === 'login' ? (
+              <form onSubmit={(e) => void handleSignIn(e)} className="kc-subsection">
+                <label className="kc-meta-line">{L.idLabel}</label>
+                <input
+                  className="kc-input"
+                  autoComplete="username"
+                  placeholder={L.idPlaceholder}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+
+                <label className="kc-meta-line">{L.passLabel}</label>
+                <div className="kc-code-copy-box">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="kc-input"
+                    autoComplete="current-password"
+                    placeholder="••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="kc-icon-btn"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+
+                <button type="submit" className="kc-btn primary large" disabled={busy}>
+                  <LogIn size={17} /> {L.tabLogin}
+                </button>
+
+                <button
+                  type="button"
+                  className="kc-btn"
+                  disabled={busy}
+                  onClick={() => void handleForgotPassword()}
+                >
+                  {L.forgotPass}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={(e) => void handleRegister(e)} className="kc-subsection">
+                <label className="kc-meta-line">{L.fullNameLabel}</label>
+                <input
+                  className="kc-input"
+                  autoComplete="name"
+                  placeholder={L.fullNamePlaceholder}
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                />
+
+                <label className="kc-meta-line">{L.handleLabel}</label>
+                <input
+                  className="kc-input mono"
+                  autoComplete="username"
+                  placeholder="amin_rst"
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value.replace(/^@+/, ''))}
+                />
+
+                <label className="kc-meta-line">{L.contactLabel}</label>
+                <input
+                  className="kc-input"
+                  autoComplete="email"
+                  placeholder={L.contactPlaceholder}
+                  value={regContact}
+                  onChange={(e) => setRegContact(e.target.value)}
+                />
+
+                <label className="kc-meta-line">{L.passLabel}</label>
+                <div className="kc-code-copy-box">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="kc-input"
+                    autoComplete="new-password"
+                    placeholder={L.passHintPlaceholder}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="kc-icon-btn"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+
+                <button type="submit" className="kc-btn primary large" disabled={busy}>
+                  <UserPlus size={17} /> {L.createAccBtn}
+                </button>
+              </form>
+            )}
+          </>
         )}
       </div>
     </div>
