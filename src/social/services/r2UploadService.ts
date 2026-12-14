@@ -4,6 +4,7 @@ import {
   type MediaKind,
   type StorageQuotaState,
   QUOTA_LOCK_BYTES,
+  R2_PRESIGN_WORKER_URL_DEFAULT,
   R2_PUBLIC_BASE_URL_DEFAULT,
   STORAGE_LOCKED_MESSAGE_KU,
   isMediaUploadLocked,
@@ -23,67 +24,87 @@ export function getR2PublicBaseUrl(): string {
 }
 
 export function getWorkerBaseUrl(): string {
+  const saved = sqliteStore.getMeta('r2_worker_url');
+  if (saved && saved.trim()) return saved.trim().replace(/\/+$/, '');
   const envUrl = (import.meta.env.VITE_R2_PRESIGN_WORKER_URL || '').trim();
   if (envUrl) return envUrl.replace(/\/+$/, '');
-  const saved = sqliteStore.getMeta('r2_worker_url');
-  return (saved || '').trim().replace(/\/+$/, '');
+  return R2_PRESIGN_WORKER_URL_DEFAULT;
 }
 
 export function setWorkerBaseUrlOverride(url: string): void {
-  sqliteStore.setMeta('r2_worker_url', url.trim().replace(/\/+$/, ''));
+  const clean = url.trim().replace(/\/+$/, '');
+  sqliteStore.setMeta('r2_worker_url', clean || R2_PRESIGN_WORKER_URL_DEFAULT);
+}
+
+function inferMimeType(blobType: string, filename: string, kind: MediaKind): string {
+  const cleanBlobType = (blobType || '').trim();
+  if (cleanBlobType) return cleanBlobType;
+
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.mov')) return 'video/quicktime';
+  if (lower.endsWith('.webm')) return kind === 'audio' ? 'audio/webm' : 'video/webm';
+  if (lower.endsWith('.m4a')) return 'audio/mp4';
+  if (lower.endsWith('.mp3')) return 'audio/mpeg';
+  if (lower.endsWith('.ogg')) return 'audio/ogg';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  return 'application/octet-stream';
+}
+
+function sanitizeKeySegment(raw: string, fallback = 'item'): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^_+|_+$/g, '');
+  return cleaned || fallback;
+}
+
+export async function checkWorkerHealth(): Promise<{
+  ok: boolean;
+  service?: string;
+  bucket?: string;
+  url: string;
+  error?: string;
+}> {
+  const workerUrl = getWorkerBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+    let res = await fetch(`${workerUrl}/health`, { method: 'GET', signal: controller.signal }).finally(() =>
+      window.clearTimeout(timer)
+    );
+    if (res.status === 404) {
+      res = await fetch(`${workerUrl}/`, { method: 'GET' });
+    }
+    if (!res.ok) {
+      return { ok: false, url: workerUrl, error: `HTTP ${res.status}` };
+    }
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      service?: string;
+      bucket?: string;
+    };
+    return {
+      ok: Boolean(data.ok ?? true),
+      service: data.service || 'r2-presign-worker',
+      bucket: data.bucket || 'offnet',
+      url: workerUrl,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      url: workerUrl,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 export async function fetchQuotaState(): Promise<StorageQuotaState> {
   const cached = sqliteStore.getCachedQuota();
   const workerUrl = getWorkerBaseUrl();
 
-  // 1. Try Cloudflare Worker authoritative R2 tally if configured and online
-  if (workerUrl && (typeof navigator === 'undefined' || navigator.onLine)) {
-    try {
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(`${workerUrl}/quota`, { method: 'GET', signal: controller.signal }).finally(() =>
-        window.clearTimeout(timer)
-      );
-      if (res.ok) {
-        const data = (await res.json()) as {
-          usedBytes?: number;
-          limitBytes?: number;
-          locked?: boolean;
-          manualLock?: boolean;
-          objectCount?: number;
-        };
-        const usedBytes = Number(data.usedBytes) || 0;
-        const limitBytes = Number(data.limitBytes) || QUOTA_LOCK_BYTES;
-        const manualLock = Boolean(data.manualLock) || cached.manualLock;
-        const state: StorageQuotaState = {
-          usedBytes,
-          limitBytes,
-          manualLock,
-          locked: manualLock || Boolean(data.locked) || usedBytes >= limitBytes,
-          objectCount: Number(data.objectCount) || 0,
-          updatedAt: Date.now(),
-          source: 'worker',
-        };
-        sqliteStore.setCachedQuota(state);
-        if (db) {
-          void set(ref(db, 'kuchat/storage_quota'), {
-            usedBytes: state.usedBytes,
-            limitBytes: state.limitBytes,
-            locked: state.locked,
-            manualLock: state.manualLock,
-            objectCount: state.objectCount,
-            updatedAt: state.updatedAt,
-          }).catch(() => {});
-        }
-        return state;
-      }
-    } catch {
-      // fall through to Firebase RTDB quota state
-    }
-  }
-
-  // 2. Fallback to Firebase RTDB kuchat/storage_quota
+  // 1. Check Firebase RTDB authoritative kuchat/storage_quota first
   if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
       const snap = await get(ref(db, 'kuchat/storage_quota'));
@@ -105,7 +126,45 @@ export async function fetchQuotaState(): Promise<StorageQuotaState> {
         return state;
       }
     } catch {
-      // fall through to cached SQLite quota
+      // fall through
+    }
+  }
+
+  // 2. Optional Worker /quota probe if custom worker exposes it
+  if (workerUrl && (typeof navigator === 'undefined' || navigator.onLine)) {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${workerUrl}/quota`, { method: 'GET', signal: controller.signal }).finally(() =>
+        window.clearTimeout(timer)
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          usedBytes?: number;
+          limitBytes?: number;
+          locked?: boolean;
+          manualLock?: boolean;
+          objectCount?: number;
+        };
+        if (typeof data.usedBytes === 'number') {
+          const usedBytes = Number(data.usedBytes) || 0;
+          const limitBytes = Number(data.limitBytes) || QUOTA_LOCK_BYTES;
+          const manualLock = Boolean(data.manualLock) || cached.manualLock;
+          const state: StorageQuotaState = {
+            usedBytes,
+            limitBytes,
+            manualLock,
+            locked: manualLock || Boolean(data.locked) || usedBytes >= limitBytes,
+            objectCount: Number(data.objectCount) || 0,
+            updatedAt: Date.now(),
+            source: 'worker',
+          };
+          sqliteStore.setCachedQuota(state);
+          return state;
+        }
+      }
+    } catch {
+      // deployed worker only serves /health + POST /; safe to ignore
     }
   }
 
@@ -141,7 +200,7 @@ export async function updateFirebaseQuotaOverride(patch: {
         updatedAt: nextState.updatedAt,
       });
     } catch {
-      // ignore if offline or rule-restricted
+      // ignore if offline
     }
   }
   return nextState;
@@ -171,9 +230,7 @@ export async function uploadMediaToR2(
 
   const workerUrl = getWorkerBaseUrl();
   if (!workerUrl) {
-    throw new Error(
-      'ناونیشانی Cloudflare R2 Worker دانەنراوە (VITE_R2_PRESIGN_WORKER_URL). تکایە سەرەتا Worker دابمەزرێنە بۆ ئەوەی هیچ کلیلێکی نهێنی لە کڕیاردا نەبێت.'
-    );
+    throw new Error('ناونیشانی Cloudflare R2 Worker دانەنراوە.');
   }
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -191,21 +248,43 @@ export async function uploadMediaToR2(
     idToken = '';
   }
 
-  const mimeType = blob.type || 'application/octet-stream';
-  const presignRes = await fetch(`${workerUrl}/presign`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-    },
-    body: JSON.stringify({
-      filename,
-      contentType: mimeType,
-      sizeBytes: blob.size,
-      kind,
-      uid,
-    }),
+  const safeKind = sanitizeKeySegment(kind, 'file');
+  const safeUid = sanitizeKeySegment(uid, 'anon');
+  const safeFilename = sanitizeKeySegment(filename, `media_${Date.now()}.bin`);
+  const objectKey = `kuchat/${safeKind}/${safeUid}/${Date.now()}_${safeFilename}`;
+  const requestedContentType = inferMimeType(blob.type, safeFilename, kind);
+
+  const presignBody = JSON.stringify({
+    key: objectKey,
+    fileName: safeFilename,
+    filename: safeFilename,
+    contentType: requestedContentType,
+    expiresIn: 300,
+    sizeBytes: blob.size,
+    kind: safeKind,
+    uid: safeUid,
   });
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+  };
+
+  // Primary: POST directly to deployed Worker root URL (accepts { key, contentType, expiresIn })
+  let presignRes = await fetch(workerUrl, {
+    method: 'POST',
+    headers,
+    body: presignBody,
+  });
+
+  // Fallback for /presign route if a custom multi-route worker is used
+  if (presignRes.status === 404 || presignRes.status === 405) {
+    presignRes = await fetch(`${workerUrl}/presign`, {
+      method: 'POST',
+      headers,
+      body: presignBody,
+    });
+  }
 
   if (presignRes.status === 503) {
     const lockedQuota: StorageQuotaState = {
@@ -224,44 +303,36 @@ export async function uploadMediaToR2(
   }
 
   const presignData = (await presignRes.json()) as {
-    uploadUrl: string;
-    publicUrl: string;
-    key: string;
+    ok?: boolean;
+    uploadUrl?: string;
+    publicUrl?: string;
+    key?: string;
+    contentType?: string;
   };
+
+  if (!presignData.uploadUrl) {
+    throw new Error('Worker did not return uploadUrl');
+  }
 
   if (onProgress) onProgress(35);
 
+  // CRITICAL: PUT Content-Type MUST exactly match the signed contentType from the Worker!
+  const signedContentType = presignData.contentType || requestedContentType;
   const putRes = await fetch(presignData.uploadUrl, {
     method: 'PUT',
     headers: {
-      'Content-Type': mimeType,
+      'Content-Type': signedContentType,
     },
     body: blob,
   });
 
-  if (!putRes.ok) {
+  if (!putRes.ok && putRes.status !== 200 && putRes.status !== 204) {
     throw new Error(`Cloudflare R2 upload failed (${putRes.status})`);
   }
 
   if (onProgress) onProgress(85);
 
-  // Confirm upload to Worker / Firebase quota tracker
-  try {
-    await fetch(`${workerUrl}/confirm-upload`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-      },
-      body: JSON.stringify({
-        key: presignData.key,
-        sizeBytes: blob.size,
-      }),
-    });
-  } catch {
-    // non-fatal; update Firebase RTDB counter below too
-  }
-
+  // Update Firebase RTDB + SQLite quota tally after confirmed PUT
   if (db) {
     try {
       await runTransaction(ref(db, 'kuchat/storage_quota'), (curr) => {
@@ -281,12 +352,25 @@ export async function uploadMediaToR2(
     }
   }
 
+  const cachedNow = sqliteStore.getCachedQuota();
+  const nextUsed = cachedNow.usedBytes + blob.size;
+  sqliteStore.setCachedQuota({
+    ...cachedNow,
+    usedBytes: nextUsed,
+    objectCount: cachedNow.objectCount + 1,
+    locked: cachedNow.manualLock || nextUsed >= QUOTA_LOCK_BYTES,
+    updatedAt: Date.now(),
+  });
+
   if (onProgress) onProgress(100);
 
+  const finalKey = presignData.key || objectKey;
+  const publicUrl = presignData.publicUrl || `${getR2PublicBaseUrl()}/${finalKey.replace(/^\/+/, '')}`;
+
   return {
-    publicUrl: presignData.publicUrl || `${getR2PublicBaseUrl()}/${presignData.key}`,
-    objectKey: presignData.key,
+    publicUrl,
+    objectKey: finalKey,
     sizeBytes: blob.size,
-    mimeType,
+    mimeType: signedContentType,
   };
 }

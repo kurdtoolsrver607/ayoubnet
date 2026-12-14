@@ -1,25 +1,17 @@
 # KUCHAT (`ayoubi.site/social`) — Deployment & Testing Checklist
 
-## 1. Security First (Rotate Keys + Configure Cloudflare Worker Secrets)
-> **Important:** Access Key ID, Secret Access Key, and API Token values should **never** exist in browser/client JavaScript or Git repositories. Because keys were pasted in chat, consider rotating them inside the Cloudflare R2 dashboard and storing the fresh keys only via `wrangler secret put`:
+## 1. Security Reminder (Keep R2 Keys Strictly in Worker Secrets)
+> **Critical Security Note:** Never place `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, or `R2_API_TOKEN` inside frontend JavaScript or Git repositories. Because keys were shared in chat earlier, rotate them inside the Cloudflare R2 Dashboard and store the active keys exclusively inside **Cloudflare Worker -> Settings -> Variables and Secrets** (as Encrypted Secrets).
 
-```bash
-cd cloudflare-worker
-npx wrangler login
-npx wrangler secret put R2_ACCESS_KEY_ID
-npx wrangler secret put R2_SECRET_ACCESS_KEY
-npx wrangler secret put R2_API_TOKEN
-npx wrangler deploy
-```
-
-After `wrangler deploy`, copy your Worker URL (e.g. `https://kuchat-r2-presign.<your-subdomain>.workers.dev`) and set:
-- Either `.env` / GitHub Actions build env: `VITE_R2_PRESIGN_WORKER_URL=https://kuchat-r2-presign.<your-subdomain>.workers.dev`
-- Or inside **KUCHAT -> Account Modal -> Cloudflare R2 Presign Worker URL**.
+Wired public endpoints (safe for browser runtime):
+- **R2 Presign Worker URL:** `https://offnet-r2-presign.kooora-taqana.workers.dev`
+- **R2 Public Bucket Base URL:** `https://pub-319cba0e27394192bcc60d41e329d122.r2.dev`
+- **Client `Content-Type` Rule:** Every `PUT` upload to `uploadUrl` sends the **exact** `contentType` string returned/signed by the Worker to prevent AWS SigV4 signature mismatch errors.
 
 ---
 
 ## 2. Cloudflare R2 Bucket (`offnet`) CORS Configuration
-Apply this CORS rule in **Cloudflare Dashboard -> R2 -> `offnet` -> Settings -> CORS Policy** so browsers on `https://ayoubi.site` can execute direct Presigned `PUT` uploads cleanly:
+In **Cloudflare Dashboard -> R2 -> `offnet` -> Settings -> CORS Policy**, ensure `PUT`, `GET`, `HEAD` are allowed from `https://ayoubi.site`:
 
 ```json
 [
@@ -29,18 +21,9 @@ Apply this CORS rule in **Cloudflare Dashboard -> R2 -> `offnet` -> Settings -> 
       "https://www.ayoubi.site",
       "http://localhost:3000"
     ],
-    "AllowedMethods": [
-      "GET",
-      "PUT",
-      "HEAD"
-    ],
-    "AllowedHeaders": [
-      "Content-Type",
-      "Authorization"
-    ],
-    "ExposeHeaders": [
-      "ETag"
-    ],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Authorization"],
+    "ExposeHeaders": ["ETag"],
     "MaxAgeSeconds": 3600
   }
 ]
@@ -49,39 +32,42 @@ Apply this CORS rule in **Cloudflare Dashboard -> R2 -> `offnet` -> Settings -> 
 ---
 
 ## 3. Firebase RTDB Rules for `kuchat/`
-Ensure your Firebase Realtime Database rules allow `kuchat/` reads/writes cleanly without modifying existing root, `site_posts`, `ayoubi_news`, or `slfa` rules:
+Keep your existing `site_posts`, `ayoubi_news`, and `slfa` rules intact and ensure `kuchat/` is enabled:
 
 ```json
 {
   "rules": {
     "kuchat": {
       ".read": true,
-      ".write": true,
-      "storage_quota": {
-        ".read": true,
-        ".write": true
-      }
+      ".write": true
     }
   }
 }
 ```
-*(For stricter production rules, restrict `kuchat/storage_quota` writes to `auth != null && auth.token.email === 'tafteshok@gmail.com'` or your Worker.)*
 
 ---
 
-## 4. iPhone Safari & Offline Testing Checklist
-1. **HTTPS Microphone/Camera Unlock (iOS Safari & WebView):**
-   - Open `https://ayoubi.site/social/` in Safari on iPhone.
-   - Start an **Online Voice Call** or **Online Video Call**; verify iOS prompts cleanly for Microphone/Camera, plays remote audio after tap unlock, and renders local `<video playsInline muted>` without black-screen freeze.
-2. **Offline SQLite + Outbox Sync Test:**
-   - Enable Airplane Mode / Chrome DevTools `Offline`.
-   - Confirm cached Feed posts, Stories, Chats, Groups, and Contacts still load smoothly with zero console errors.
-   - Publish a text post and send a chat message/reply while offline; verify status shows `Queued` in Outbox.
-   - Turn internet back on; verify Outbox automatically flushes to Firebase RTDB with zero duplicate messages.
-3. **Offline Direct Call & Offline Group Call Test:**
-   - Open Calling -> **Offline Direct Call**: verify `tel:` links work for cached contacts and LAN Offer/Answer code generation works without internet.
-   - Open **Offline Group Call**: record a Walkie-Talkie voice burst while offline (under 9.90 GB) and confirm it queues in Outbox.
-4. **Hard 9.90 GB Storage Lock Test:**
-   - Open **Admin** tab -> click **Test 9.91 GB Lock**.
-   - Verify the banner **`سیستم وەستاوە لە چاکردندایە`** appears immediately, image/video/voice uploads are disabled and blocked, and pure text posts/messages still succeed.
-   - Click **Reset to Real R2 Bytes** to unlock media uploads.
+## 4. Step-by-Step Test Checklist
+
+1. **Admin R2 Worker URL & Health Check:**
+   - Sign in as Admin (`kooora.taqana@gmail.com` or `tafteshok@gmail.com`).
+   - Open **Admin** -> **ڕێکخستنی تەکنیکی کۆگای R2** -> verify `https://offnet-r2-presign.kooora-taqana.workers.dev` is pre-filled.
+   - Click **تاقیکردنەوەی پەیوەندیی Worker (/health)** and confirm `Worker کارایە ✓ (offnet)`.
+
+2. **Image / Video / Voice Note Upload via R2 Worker:**
+   - In **Feed**, attach an image or short video and publish -> verify `POST https://offnet-r2-presign.kooora-taqana.workers.dev` returns `uploadUrl`, `PUT` returns `200`, and Firebase `kuchat/posts/...` stores only `https://pub-319cba0e27394192bcc60d41e329d122.r2.dev/...`.
+   - In **Chats**, record a Voice Note or attach an image -> verify playback works across browsers with zero Firebase Storage calls.
+
+3. **Offline Queue & Reconnect Sync:**
+   - Turn on Airplane Mode / Browser DevTools `Offline`.
+   - Create a text post, vote on a poll, or send/reply/edit a chat message -> confirm local SQLite updates immediately with `Queued` status and zero console errors.
+   - Re-enable internet -> confirm `Outbox` auto-flushes to Firebase RTDB cleanly without duplicate items.
+
+4. **9.90 GB Quota Hard Lock Verification:**
+   - Open **Admin** -> click **Test 9.91 GB Lock** -> confirm banner **`سیستم وەستاوە لە چاکردندایە`** appears and all file/voice uploads are blocked while text posts/messages remain active.
+   - Click **Reset to Real R2 Bytes** to unlock uploads.
+
+5. **iPhone (iOS Safari) & Calling Verification:**
+   - Open `https://ayoubi.site/social/` in iOS Safari.
+   - Verify **Online Audio / Video Call** unlocks audio on tap, prompts cleanly for mic/camera, and recovers cleanly if offline.
+   - Verify **Offline Direct Call** (`tel:` dialer + LAN Offer/Answer bridge) and **Offline Group Call** (Walkie-Talkie burst queue).

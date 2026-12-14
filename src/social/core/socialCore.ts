@@ -3,6 +3,7 @@ export type ThemeMode = 'dark' | 'light';
 export type MediaKind = 'none' | 'image' | 'video' | 'audio' | 'file';
 
 export const QUOTA_LOCK_BYTES = 9_900_000_000; // 9.90 GB hard limit (stops before 10 GB)
+export const R2_PRESIGN_WORKER_URL_DEFAULT = 'https://offnet-r2-presign.kooora-taqana.workers.dev';
 export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev';
 export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
 

@@ -218,6 +218,14 @@ export default {
     const url = new URL(request.url);
 
     try {
+      if ((url.pathname === '/' || url.pathname === '/health') && request.method === 'GET') {
+        return jsonResponse(request, {
+          ok: true,
+          service: 'r2-presign-worker',
+          bucket: env.R2_BUCKET || 'offnet',
+        });
+      }
+
       if (url.pathname === '/quota' && request.method === 'GET') {
         const usage = await computeBucketUsage(env);
         const locked = usage.usedBytes >= HARD_LIMIT_BYTES;
@@ -231,21 +239,23 @@ export default {
         });
       }
 
-      if (url.pathname === '/presign' && request.method === 'POST') {
+      if ((url.pathname === '/' || url.pathname === '/presign') && request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
-        const filename = String(body.filename || 'media.bin').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const rawKey = String(body.key || '').trim();
+        const filename = String(body.fileName || body.filename || 'media.bin').replace(/[^a-zA-Z0-9._-]/g, '_');
         const contentType = String(body.contentType || 'application/octet-stream');
+        const expiresIn = Math.max(60, Math.min(3600, Number(body.expiresIn) || 300));
         const sizeBytes = Number(body.sizeBytes) || 0;
         const kind = String(body.kind || 'file').replace(/[^a-z]/g, '');
         const uid = String(body.uid || 'anon').replace(/[^a-zA-Z0-9_-]/g, '');
 
-        if (sizeBytes <= 0 || sizeBytes > 250 * 1024 * 1024) {
+        if (sizeBytes < 0 || sizeBytes > 250 * 1024 * 1024) {
           return jsonResponse(request, { ok: false, error: 'INVALID_SIZE' }, 400);
         }
 
         // Strict pre-upload 9.90 GB enforcement
         const usage = await computeBucketUsage(env);
-        if (usage.usedBytes >= HARD_LIMIT_BYTES || usage.usedBytes + sizeBytes > HARD_LIMIT_BYTES) {
+        if (usage.usedBytes >= HARD_LIMIT_BYTES || (sizeBytes > 0 && usage.usedBytes + sizeBytes > HARD_LIMIT_BYTES)) {
           return jsonResponse(
             request,
             {
@@ -260,7 +270,15 @@ export default {
           );
         }
 
-        const key = `kuchat/${kind}/${uid}/${Date.now()}_${filename}`;
+        const sanitizedPath = rawKey
+          ? rawKey
+              .split('/')
+              .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
+              .filter(Boolean)
+              .join('/')
+          : `kuchat/${kind}/${uid}/${Date.now()}_${filename}`;
+        const key = sanitizedPath || `kuchat/${kind}/${uid}/${Date.now()}_${filename}`;
+
         const uploadUrl = await createPresignedPutUrl({
           accountId: env.R2_ACCOUNT_ID,
           bucket: env.R2_BUCKET || 'offnet',
@@ -268,7 +286,7 @@ export default {
           secretAccessKey: env.R2_SECRET_ACCESS_KEY,
           objectKey: key,
           contentType,
-          expiresSec: 300,
+          expiresSec: expiresIn,
         });
 
         const publicBase = (env.R2_PUBLIC_BASE_URL || 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev').replace(
@@ -278,8 +296,10 @@ export default {
         return jsonResponse(request, {
           ok: true,
           key,
+          contentType,
           uploadUrl,
           publicUrl: `${publicBase}/${key}`,
+          expiresIn,
           usedBytes: usage.usedBytes,
           limitBytes: HARD_LIMIT_BYTES,
         });

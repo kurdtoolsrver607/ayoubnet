@@ -6153,7 +6153,10 @@
               '<h1 style="margin:0;font-size:20px;font-weight:800;color:var(--nt-text);">' + esc(t('liveMarketTitle')) + '</h1>' +
               '<div style="font-size:12.5px;color:var(--nt-muted);margin-top:2px;">' + esc(activeInst.label) + ' (' + esc(activeInst.symbol) + ') · ' + esc(t('liveMarketSub')) + '</div>' +
             '</div>' +
-            '<div class="nt-segmented">' + tfButtons + '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<a href="/trading/widget/" class="nt-btn nt-btn-ghost" style="text-decoration:none;font-size:12px;padding:7px 11px;">Live Widget ↗</a>' +
+              '<div class="nt-segmented">' + tfButtons + '</div>' +
+            '</div>' +
           '</div>' +
           '<div class="nt-scroll-x" style="display:flex;gap:8px;padding-bottom:2px;">' + pairButtons + '</div>' +
           '<div id="tv-chart-slot" class="tradingview-widget-container" style="width:100%;height:clamp(380px,60vh,540px);border-radius:16px;overflow:hidden;border:1px solid var(--nt-border);background:var(--nt-chart-bg);"></div>';

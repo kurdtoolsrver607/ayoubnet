@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14" id="meta-theme-color">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="application-name" content="Noti Trade Live Widget">
+  <meta name="apple-mobile-web-app-title" content="Noti Trade Live">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Noti Trade — نرخی ڕاستەوخۆی دراوەکان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+  <style>
+    :root, :root[data-theme="dark"] {
+      --bg: #070B14;
+      --surface: #0D1424;
+      --surface-hover: #131C31;
+      --surface-expanded: #0A101D;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #F1F5F9;
+      --text-muted: #8B9BB2;
+      --up: #10B981;
+      --up-text: #34D399;
+      --up-bg: rgba(16, 185, 129, 0.14);
+      --down: #F43F5E;
+      --down-text: #FB7185;
+      --down-bg: rgba(244, 63, 94, 0.14);
+      --accent: #38BDF8;
+      --accent-fg: #03131E;
+      --chart-bg: #090E1A;
+      --font-sans: 'Noto Sans Arabic', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      color-scheme: dark;
+    }
+
+    :root[data-theme="light"] {
+      --bg: #F1F5F9;
+      --surface: #FFFFFF;
+      --surface-hover: #F8FAFC;
+      --surface-expanded: #F8FAFC;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text: #0F172A;
+      --text-muted: #5B6B82;
+      --up: #059669;
+      --up-text: #047857;
+      --up-bg: rgba(5, 150, 105, 0.10);
+      --down: #E11D48;
+      --down-text: #BE123C;
+      --down-bg: rgba(225, 29, 72, 0.10);
+      --accent: #0284C7;
+      --accent-fg: #FFFFFF;
+      --chart-bg: #FFFFFF;
+      color-scheme: light;
+    }
+
+    :root[data-bg="transparent"] body {
+      background: transparent !important;
+    }
+    :root[data-bg="transparent"] .widget-shell {
+      background: rgba(9, 13, 24, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    :root[data-theme="light"][data-bg="transparent"] .widget-shell {
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-wrap {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 10px) 12px env(safe-area-inset-bottom, 14px) 12px;
+    }
+
+    body.compact .page-wrap {
+      padding: 6px;
+      max-width: 100%;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 4px 10px 4px;
+    }
+
+    body.compact .topbar {
+      display: none;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .live-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--up);
+      flex-shrink: 0;
+    }
+    .live-dot.connecting {
+      background: #F59E0B;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .widget-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .ticker-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ticker-row-wrap {
+      border-bottom: 1px solid var(--border);
+    }
+    .ticker-row-wrap:last-child {
+      border-bottom: none;
+    }
+
+    .ticker-row {
+      width: 100%;
+      min-height: 58px;
+      padding: 10px 14px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) auto minmax(112px, auto);
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: start;
+      font-family: inherit;
+      transition: background 0.16s ease;
+    }
+    .ticker-row:hover {
+      background: var(--surface-hover);
+    }
+    .ticker-row:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .ticker-row.flash-up {
+      background: var(--up-bg);
+    }
+    .ticker-row.flash-down {
+      background: var(--down-bg);
+    }
+
+    .pair-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .pair-code {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      direction: ltr;
+      text-align: start;
+      white-space: nowrap;
+    }
+
+    .pair-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spark-col {
+      width: 66px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .price-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      direction: ltr;
+    }
+
+    .price-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .price-val.up { color: var(--up-text); }
+    .price-val.down { color: var(--down-text); }
+
+    .delta-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .delta-val.up { color: var(--up-text); }
+    .delta-val.down { color: var(--down-text); }
+
+    .chart-drawer {
+      background: var(--surface-expanded);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px 12px;
+      display: none;
+    }
+    .chart-drawer.open {
+      display: block;
+    }
+
+    .chart-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .tf-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tf-btn {
+      min-height: 30px;
+      padding: 0 9px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tf-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .tv-slot {
+      width: 100%;
+      height: 290px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--chart-bg);
+      border: 1px solid var(--border);
+    }
+
+    /* Customize Drawer / Sheet */
+    .custom-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 14, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+      padding: 12px;
+    }
+    .custom-backdrop.open {
+      display: flex;
+    }
+    @media (min-width: 640px) {
+      .custom-backdrop { align-items: center; }
+    }
+
+    .custom-panel {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .pairs-check-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .pair-toggle {
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .pair-toggle.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.10);
+    }
+
+    .pair-toggle-code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      direction: ltr;
+    }
+
+    .opt-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      min-height: 34px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .url-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      direction: ltr;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .widget-hint {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    body.compact .widget-hint {
+      display: none;
+    }
+
+    .compact-unlock {
+      display: none;
+      position: fixed;
+      bottom: 8px;
+      left: 8px;
+      z-index: 40;
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0.55;
+    }
+    body.compact .compact-unlock {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    @media (max-width: 390px) {
+      .spark-col { width: 48px; }
+      .ticker-row { padding: 9px 10px; gap: 8px; }
+      .price-val { font-size: 15px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="topbar">
+      <div class="brand-group">
+        <h1 class="brand-title">Noti Trade Live</h1>
+        <span class="live-meta">
+          <span class="live-dot connecting" id="conn-dot" aria-hidden="true"></span>
+          <span id="conn-label">پەیوەندیکردن...</span>
+          <span aria-hidden="true">·</span>
+          <span id="last-tick-time" style="font-family:var(--font-mono);font-variant-numeric:tabular-nums;">--:--:--</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-theme" title="گۆڕینی ڕووکار">☀ / ☾</button>
+        <button type="button" class="icon-btn" id="btn-customize">ڕێکخستن</button>
+        <a href="/trading/" class="icon-btn">Noti Trade</a>
+      </div>
+    </header>
+
+    <main class="widget-shell">
+      <div class="ticker-list" id="ticker-list"></div>
+    </main>
+
+    <div class="widget-hint">
+      دەست بنێ بە هەر دراوێکدا بۆ بینینی چارتی ڕاستەوخۆی TradingView · دەتوانیت لینکەکە لەسەر شاشە دابنێیت
+    </div>
+  </div>
+
+  <button type="button" class="compact-unlock" id="btn-exit-compact">ڕێکخستن</button>
+
+  <div class="custom-backdrop" id="custom-backdrop" role="dialog" aria-modal="true" aria-labelledby="custom-title">
+    <div class="custom-panel">
+      <div class="panel-head">
+        <h2 class="panel-title" id="custom-title">هەڵبژاردنی دراوەکان و شێوازی ویجێت</h2>
+        <button type="button" class="icon-btn" id="btn-close-custom">داخستن</button>
+      </div>
+
+      <div class="pairs-check-grid" id="pairs-check-grid"></div>
+
+      <div class="opt-row">
+        <span style="font-size:13px;font-weight:600;">شێوازی شاشە</span>
+        <div class="seg-group">
+          <button type="button" class="seg-btn" data-mode="standard">ئاسایی</button>
+          <button type="button" class="seg-btn" data-mode="compact">ویجێتی پاک (بێ سەرەپەڕە)</button>
+        </div>
+      </div>
+
+      <div class="opt-row">
+        <span style="font-size:13px;font-weight:600;">ڕەنگ</span>
+        <div class="seg-group">
+          <button type="button" class="seg-btn" data-theme-opt="dark">تاریک</button>
+          <button type="button" class="seg-btn" data-theme-opt="light">ڕووناک</button>
+          <button type="button" class="seg-btn" data-theme-opt="transparent">شووشەیی</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">لینکی تایبەت بۆ ویجێتی شاشە:</div>
+        <div class="url-box" id="generated-url-box"></div>
+      </div>
+
+      <button type="button" class="primary-btn" id="btn-copy-link">کۆپیکردنی لینکی ویجێت</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CATALOG = [
+        { symbol: 'XAUUSD', label: 'ئاڵتون / دۆلار', enLabel: 'Gold / USD', decimals: 2, binance: 'PAXGUSDT', fxCode: null, metal: 'XAU', tvSymbol: 'OANDA:XAUUSD', refPrice: 2650.00 },
+        { symbol: 'EURUSD', label: 'یۆرۆ / دۆلار', enLabel: 'EUR / USD', decimals: 5, binance: 'EURUSDT', fxCode: 'EUR', fxInvert: true, tvSymbol: 'OANDA:EURUSD', refPrice: 1.08450 },
+        { symbol: 'GBPUSD', label: 'پاوەند / دۆلار', enLabel: 'GBP / USD', decimals: 5, binance: null, fxCode: 'GBP', fxInvert: true, tvSymbol: 'OANDA:GBPUSD', refPrice: 1.27300 },
+        { symbol: 'AUDUSD', label: 'ئوسترالی / دۆلار', enLabel: 'AUD / USD', decimals: 5, binance: null, fxCode: 'AUD', fxInvert: true, tvSymbol: 'OANDA:AUDUSD', refPrice: 0.65400 },
+        { symbol: 'USDJPY', label: 'دۆلار / یەنی ژاپۆنی', enLabel: 'USD / JPY', decimals: 3, binance: null, fxCode: 'JPY', fxInvert: false, tvSymbol: 'OANDA:USDJPY', refPrice: 154.200 },
+        { symbol: 'USDCAD', label: 'دۆلار / کەنەدی', enLabel: 'USD / CAD', decimals: 5, binance: null, fxCode: 'CAD', fxInvert: false, tvSymbol: 'OANDA:USDCAD', refPrice: 1.39200 },
+        { symbol: 'USDCHF', label: 'دۆلار / فرانکی سویسری', enLabel: 'USD / CHF', decimals: 5, binance: null, fxCode: 'CHF', fxInvert: false, tvSymbol: 'OANDA:USDCHF', refPrice: 0.88400 },
+        { symbol: 'NZDUSD', label: 'نیوزلەندی / دۆلار', enLabel: 'NZD / USD', decimals: 5, binance: null, fxCode: 'NZD', fxInvert: true, tvSymbol: 'OANDA:NZDUSD', refPrice: 0.59200 },
+        { symbol: 'XAGUSD', label: 'زیو / دۆلار', enLabel: 'Silver / USD', decimals: 3, binance: null, fxCode: null, metal: 'XAG', tvSymbol: 'OANDA:XAGUSD', refPrice: 31.250 },
+        { symbol: 'BTCUSD', label: 'بیتکۆین / دۆلار', enLabel: 'Bitcoin / USD', decimals: 2, binance: 'BTCUSDT', fxCode: null, tvSymbol: 'BITSTAMP:BTCUSD', refPrice: 91500.00 },
+        { symbol: 'ETHUSD', label: 'ئیتریۆم / دۆلار', enLabel: 'Ethereum / USD', decimals: 2, binance: 'ETHUSDT', fxCode: null, tvSymbol: 'BITSTAMP:ETHUSD', refPrice: 3250.00 },
+        { symbol: 'NAS100', label: 'ناسداک ١٠٠', enLabel: 'Nasdaq 100', decimals: 1, binance: null, fxCode: null, tvSymbol: 'NASDAQ:NDX', refPrice: 21150.0 }
+      ];
+
+      const DEFAULT_PAIRS = ['XAUUSD', 'EURUSD', 'GBPUSD', 'AUDUSD', 'USDJPY', 'USDCAD', 'USDCHF', 'BTCUSD', 'XAGUSD'];
+      const STORAGE_KEY_PAIRS = 'nt_widget_pairs_v1';
+      const STORAGE_KEY_THEME = 'nt_widget_theme_v1';
+
+      const params = new URLSearchParams(window.location.search);
+      const tdApiKey = (params.get('tdkey') || localStorage.getItem('nt_td_apikey') || '').trim();
+
+      let selectedPairs = parsePairsParam(params.get('pairs')) || loadSavedPairs() || DEFAULT_PAIRS.slice();
+      let themeMode = params.get('bg') === 'transparent'
+        ? 'transparent'
+        : (params.get('theme') || localStorage.getItem(STORAGE_KEY_THEME) || 'dark');
+      let compactMode = params.get('compact') === '1' || params.get('mode') === 'widget';
+      let expandedSymbol = null;
+      let chartInterval = params.get('tf') || '15';
+
+      const prices = {};
+      const history = {};
+      const goldAnchor = { spot: null, paxg: null };
+      let binanceWs = null;
+      let twelveWs = null;
+      let lastTickEpoch = 0;
+
+      function parsePairsParam(raw) {
+        if (!raw) return null;
+        const list = raw
+          .split(',')
+          .map(function (s) { return s.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); })
+          .filter(function (sym) { return CATALOG.some(function (c) { return c.symbol === sym; }); });
+        return list.length ? Array.from(new Set(list)) : null;
+      }
+
+      function loadSavedPairs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_PAIRS);
+          if (!raw) return null;
+          const arr = JSON.parse(raw);
+          if (!Array.isArray(arr)) return null;
+          const valid = arr.filter(function (sym) { return CATALOG.some(function (c) { return c.symbol === sym; }); });
+          return valid.length ? valid : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function getMeta(sym) {
+        return CATALOG.find(function (c) { return c.symbol === sym; }) || CATALOG[0];
+      }
+
+      function applyVisualTheme() {
+        const root = document.documentElement;
+        if (themeMode === 'transparent') {
+          root.setAttribute('data-theme', 'dark');
+          root.setAttribute('data-bg', 'transparent');
+        } else {
+          root.removeAttribute('data-bg');
+          root.setAttribute('data-theme', themeMode === 'light' ? 'light' : 'dark');
+        }
+        const meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', themeMode === 'light' ? '#F1F5F9' : '#070B14');
+        document.body.classList.toggle('compact', compactMode);
+      }
+
+      function formatPrice(sym, val) {
+        const meta = getMeta(sym);
+        if (typeof val !== 'number' || !isFinite(val)) return '---';
+        return val.toFixed(meta.decimals);
+      }
+
+      function buildSparklineSvg(sym, dir) {
+        const pts = history[sym] || [];
+        if (pts.length < 2) {
+          return '<svg width="64" height="22" viewBox="0 0 64 22" aria-hidden="true"><line x1="2" y1="11" x2="62" y2="11" stroke="rgba(148,163,184,0.28)" stroke-width="1.5" stroke-dasharray="2 3"/></svg>';
+        }
+        const min = Math.min.apply(null, pts);
+        const max = Math.max.apply(null, pts);
+        const span = max - min || 1e-9;
+        const coords = pts.map(function (v, idx) {
+          const x = 2 + (idx / (pts.length - 1)) * 60;
+          const y = 19 - ((v - min) / span) * 16;
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        }).join(' ');
+        const stroke = dir > 0 ? '#10B981' : (dir < 0 ? '#F43F5E' : '#38BDF8');
+        return '<svg width="64" height="22" viewBox="0 0 64 22" aria-hidden="true"><polyline fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '"/></svg>';
+      }
+
+      function markConnected(sourceLabel) {
+        lastTickEpoch = Date.now();
+        const dot = document.getElementById('conn-dot');
+        const label = document.getElementById('conn-label');
+        const clock = document.getElementById('last-tick-time');
+        if (dot) dot.classList.remove('connecting');
+        if (label) label.textContent = sourceLabel || 'ڕاستەوخۆ';
+        if (clock) {
+          const d = new Date(lastTickEpoch);
+          clock.textContent = d.toTimeString().slice(0, 8);
+        }
+      }
+
+      function ingestPrice(sym, rawPrice, pct24h, source) {
+        const val = Number(rawPrice);
+        if (!isFinite(val) || val <= 0) return;
+        const prevObj = prices[sym];
+        const prev = prevObj ? prevObj.price : null;
+        const openRef = prevObj && prevObj.open ? prevObj.open : val;
+
+        let dir = 0;
+        if (prev !== null) {
+          if (val > prev) dir = 1;
+          else if (val < prev) dir = -1;
+          else dir = prevObj.dir || 0;
+        }
+
+        const pct = typeof pct24h === 'number' && isFinite(pct24h)
+          ? pct24h
+          : (openRef > 0 ? ((val - openRef) / openRef) * 100 : 0);
+
+        prices[sym] = {
+          price: val,
+          prev: prev,
+          open: openRef,
+          dir: dir,
+          pct: pct,
+          source: source,
+          ts: Date.now()
+        };
+
+        if (!history[sym]) history[sym] = [];
+        const arr = history[sym];
+        if (arr[arr.length - 1] !== val || arr.length === 0) {
+          arr.push(val);
+          if (arr.length > 22) arr.shift();
+        }
+
+        markConnected('ڕاستەوخۆ');
+        updateRowDom(sym, prev !== null && val !== prev ? (val > prev ? 'up' : 'down') : '');
+      }
+
+      function updateRowDom(sym, flashClass) {
+        const row = document.getElementById('row-' + sym);
+        const priceEl = document.getElementById('price-' + sym);
+        const deltaEl = document.getElementById('delta-' + sym);
+        const sparkEl = document.getElementById('spark-' + sym);
+        const info = prices[sym];
+        if (!row || !priceEl || !deltaEl || !info) return;
+
+        priceEl.textContent = formatPrice(sym, info.price);
+        priceEl.classList.remove('up', 'down');
+        deltaEl.classList.remove('up', 'down');
+
+        if (info.dir > 0) {
+          priceEl.classList.add('up');
+          deltaEl.classList.add('up');
+        } else if (info.dir < 0) {
+          priceEl.classList.add('down');
+          deltaEl.classList.add('down');
+        }
+
+        const arrow = info.dir > 0 ? '▲' : (info.dir < 0 ? '▼' : '•');
+        const sign = info.pct > 0 ? '+' : '';
+        deltaEl.textContent = arrow + ' ' + sign + info.pct.toFixed(2) + '%';
+
+        if (sparkEl) {
+          sparkEl.innerHTML = buildSparklineSvg(sym, info.dir);
+        }
+
+        if (flashClass) {
+          row.classList.remove('flash-up', 'flash-down');
+          void row.offsetWidth;
+          row.classList.add(flashClass === 'up' ? 'flash-up' : 'flash-down');
+          window.setTimeout(function () {
+            row.classList.remove('flash-up', 'flash-down');
+          }, 320);
+        }
+      }
+
+      function renderList() {
+        const container = document.getElementById('ticker-list');
+        if (!container) return;
+
+        container.innerHTML = selectedPairs.map(function (sym) {
+          const meta = getMeta(sym);
+          const info = prices[sym];
+          const priceStr = info ? formatPrice(sym, info.price) : '...';
+          const dir = info ? info.dir : 0;
+          const pctStr = info ? ((dir > 0 ? '▲' : (dir < 0 ? '▼' : '•')) + ' ' + (info.pct > 0 ? '+' : '') + info.pct.toFixed(2) + '%') : 'چاوەڕوانی نرخ';
+          const cls = dir > 0 ? 'up' : (dir < 0 ? 'down' : '');
+          const isOpen = expandedSymbol === sym;
+
+          return (
+            '<div class="ticker-row-wrap">' +
+              '<button type="button" class="ticker-row" id="row-' + sym + '" data-sym="' + sym + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
+                '<div class="pair-col">' +
+                  '<span class="pair-code">' + sym + '</span>' +
+                  '<span class="pair-sub">' + meta.label + '</span>' +
+                '</div>' +
+                '<div class="spark-col" id="spark-' + sym + '">' + buildSparklineSvg(sym, dir) + '</div>' +
+                '<div class="price-col">' +
+                  '<span class="price-val ' + cls + '" id="price-' + sym + '">' + priceStr + '</span>' +
+                  '<span class="delta-val ' + cls + '" id="delta-' + sym + '">' + pctStr + '</span>' +
+                '</div>' +
+              '</button>' +
+              '<div class="chart-drawer' + (isOpen ? ' open' : '') + '" id="drawer-' + sym + '">' +
+                (isOpen ? renderDrawerInnerHtml(sym) : '') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        container.querySelectorAll('.ticker-row').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const sym = btn.getAttribute('data-sym');
+            if (!sym) return;
+            expandedSymbol = expandedSymbol === sym ? null : sym;
+            renderList();
+            if (expandedSymbol) mountTradingViewChart(expandedSymbol);
+          });
+        });
+
+        if (expandedSymbol) {
+          bindDrawerControls(expandedSymbol);
+          mountTradingViewChart(expandedSymbol);
+        }
+      }
+
+      function renderDrawerInnerHtml(sym) {
+        const meta = getMeta(sym);
+        const tfs = [
+          { label: '1m', val: '1' },
+          { label: '5m', val: '5' },
+          { label: '15m', val: '15' },
+          { label: '1H', val: '60' },
+          { label: '4H', val: '240' },
+          { label: '1D', val: 'D' }
+        ];
+        return (
+          '<div class="chart-drawer-head">' +
+            '<span style="font-size:12.5px;font-weight:700;direction:ltr;">' + meta.tvSymbol + '</span>' +
+            '<div class="tf-bar">' +
+              tfs.map(function (tf) {
+                return '<button type="button" class="tf-btn' + (chartInterval === tf.val ? ' active' : '') + '" data-tf="' + tf.val + '">' + tf.label + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="tv-slot tradingview-widget-container" id="tv-slot-' + sym + '"></div>'
+        );
+      }
+
+      function bindDrawerControls(sym) {
+        const drawer = document.getElementById('drawer-' + sym);
+        if (!drawer) return;
+        drawer.querySelectorAll('.tf-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            const tf = btn.getAttribute('data-tf');
+            if (!tf) return;
+            chartInterval = tf;
+            drawer.querySelectorAll('.tf-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+            mountTradingViewChart(sym);
+          });
+        });
+      }
+
+      function mountTradingViewChart(sym) {
+        const slot = document.getElementById('tv-slot-' + sym);
+        if (!slot) return;
+        const meta = getMeta(sym);
+        const tvTheme = themeMode === 'light' ? 'light' : 'dark';
+        slot.innerHTML = '';
+
+        const widgetDiv = document.createElement('div');
+        widgetDiv.className = 'tradingview-widget-container__widget';
+        widgetDiv.style.width = '100%';
+        widgetDiv.style.height = '100%';
+        slot.appendChild(widgetDiv);
+
+        const script = document.createElement('script');
+        script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+        script.async = true;
+        script.innerHTML = JSON.stringify({
+          autosize: true,
+          symbol: meta.tvSymbol,
+          interval: chartInterval,
+          timezone: 'Etc/UTC',
+          theme: tvTheme,
+          style: '1',
+          locale: 'en',
+          hide_top_toolbar: true,
+          hide_side_toolbar: true,
+          allow_symbol_change: false,
+          save_image: false,
+          calendar: false,
+          backgroundColor: tvTheme === 'light' ? '#FFFFFF' : '#090E1A',
+          support_host: 'https://www.tradingview.com'
+        });
+        slot.appendChild(script);
+      }
+
+      // ---------------------------------------------------------
+      // ULTRA-FAST REAL-TIME FEED ENGINE (NotiTrade Architecture)
+      // ---------------------------------------------------------
+      function connectBinanceStreams() {
+        const streams = [];
+        selectedPairs.forEach(function (sym) {
+          const m = getMeta(sym);
+          if (m.binance) streams.push(m.binance.toLowerCase() + '@miniTicker');
+        });
+        if (!streams.length) return;
+        if (binanceWs) { try { binanceWs.close(); } catch (_) {} }
+        try {
+          binanceWs = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + streams.join('/'));
+          binanceWs.onmessage = function (ev) {
+            try {
+              const payload = JSON.parse(ev.data);
+              const d = payload && payload.data;
+              if (!d || !d.s || !d.c) return;
+              const matched = CATALOG.find(function (c) { return c.binance === d.s; });
+              if (!matched) return;
+              const closeVal = parseFloat(d.c);
+              const openVal = parseFloat(d.o);
+              const pct = openVal > 0 ? ((closeVal - openVal) / openVal) * 100 : undefined;
+
+              if (matched.symbol === 'XAUUSD') {
+                goldAnchor.paxg = closeVal;
+                if (goldAnchor.spot !== null) {
+                  // Anchor PAXG real-time micro-ticks to Gold spot offset
+                  const offset = goldAnchor.spotOffset || 0;
+                  ingestPrice('XAUUSD', closeVal + offset, pct, 'binance-ws');
+                } else {
+                  ingestPrice('XAUUSD', closeVal, pct, 'binance-ws');
+                }
+                return;
+              }
+              ingestPrice(matched.symbol, closeVal, pct, 'binance-ws');
+            } catch (_) {}
+          };
+          binanceWs.onclose = function () {
+            window.setTimeout(connectBinanceStreams, 4000);
+          };
+        } catch (_) {}
+      }
+
+      function connectTwelveDataStream() {
+        if (!tdApiKey) return;
+        if (twelveWs) { try { twelveWs.close(); } catch (_) {} }
+        try {
+          const tdMap = {
+            XAUUSD: 'XAU/USD',
+            XAGUSD: 'XAG/USD',
+            EURUSD: 'EUR/USD',
+            GBPUSD: 'GBP/USD',
+            AUDUSD: 'AUD/USD',
+            USDJPY: 'USD/JPY',
+            USDCAD: 'USD/CAD',
+            USDCHF: 'USD/CHF',
+            NZDUSD: 'NZD/USD',
+            BTCUSD: 'BTC/USD',
+            ETHUSD: 'ETH/USD',
+            NAS100: 'NDX'
+          };
+          const syms = selectedPairs.map(function (s) { return tdMap[s]; }).filter(Boolean).join(',');
+          if (!syms) return;
+          twelveWs = new WebSocket('wss://ws.twelvedata.com/v1/quotes/price?apikey=' + encodeURIComponent(tdApiKey));
+          twelveWs.onopen = function () {
+            twelveWs.send(JSON.stringify({ action: 'subscribe', params: { symbols: syms } }));
+          };
+          twelveWs.onmessage = function (ev) {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg && msg.event === 'price' && msg.symbol && msg.price) {
+                const sym = msg.symbol.replace('/', '');
+                const normalized = sym === 'NDX' ? 'NAS100' : sym;
+                ingestPrice(normalized, parseFloat(msg.price), undefined, 'twelvedata-ws');
+              }
+            } catch (_) {}
+          };
+        } catch (_) {}
+      }
+
+      async function pollFastRestFeeds() {
+        const needsXau = selectedPairs.includes('XAUUSD');
+        const needsXag = selectedPairs.includes('XAGUSD');
+        const needsFx = selectedPairs.some(function (s) { return Boolean(getMeta(s).fxCode); });
+        const needsNas = selectedPairs.includes('NAS100');
+
+        // 1. Gold & Silver Spot (Gold-API)
+        if (needsXau) {
+          fetch('https://api.gold-api.com/price/XAU')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (!d || !d.price) return;
+              const spot = Number(d.price);
+              goldAnchor.spot = spot;
+              if (goldAnchor.paxg) goldAnchor.spotOffset = spot - goldAnchor.paxg;
+              ingestPrice('XAUUSD', spot, undefined, 'gold-api');
+            })
+            .catch(function () {});
+        }
+        if (needsXag) {
+          fetch('https://api.gold-api.com/price/XAG')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (d && d.price) ingestPrice('XAGUSD', d.price, undefined, 'gold-api');
+            })
+            .catch(function () {});
+        }
+
+        // 2. Binance REST instant snapshot (for immediate first paint before WS tick)
+        selectedPairs.forEach(function (sym) {
+          const meta = getMeta(sym);
+          if (!meta.binance || (prices[sym] && Date.now() - prices[sym].ts < 2500)) return;
+          fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + meta.binance)
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (!d || !d.lastPrice) return;
+              const lp = parseFloat(d.lastPrice);
+              const pct = parseFloat(d.priceChangePercent);
+              if (sym === 'XAUUSD') {
+                goldAnchor.paxg = lp;
+                if (goldAnchor.spot !== null) return;
+              }
+              ingestPrice(sym, lp, pct, 'binance-rest');
+            })
+            .catch(function () {});
+        });
+
+        // 3. Forex Cross Rates (Open ER-API + FawazAhmed FX API fallback)
+        if (needsFx) {
+          fetch('https://open.er-api.com/v6/latest/USD')
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              const rates = d && d.rates;
+              if (!rates) return;
+              selectedPairs.forEach(function (sym) {
+                const meta = getMeta(sym);
+                if (!meta.fxCode || !rates[meta.fxCode]) return;
+                // Keep EURUSD WebSocket ticks if fresh within last 3 seconds
+                if (sym === 'EURUSD' && prices.EURUSD && prices.EURUSD.source === 'binance-ws' && Date.now() - prices.EURUSD.ts < 3000) {
+                  return;
+                }
+                const rateVal = meta.fxInvert ? (1 / rates[meta.fxCode]) : rates[meta.fxCode];
+                ingestPrice(sym, rateVal, undefined, 'fx-api');
+              });
+            })
+            .catch(function () {});
+        }
+
+        // 4. TwelveData REST batch if user provided a key
+        if (tdApiKey) {
+          const tdSyms = selectedPairs.map(function (s) {
+            return s === 'NAS100' ? 'NDX' : (s.slice(0, 3) + '/' + s.slice(3));
+          }).join(',');
+          fetch('https://api.twelvedata.com/price?symbol=' + encodeURIComponent(tdSyms) + '&apikey=' + encodeURIComponent(tdApiKey))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (!data) return;
+              selectedPairs.forEach(function (sym) {
+                const key = sym === 'NAS100' ? 'NDX' : (sym.slice(0, 3) + '/' + sym.slice(3));
+                const node = selectedPairs.length === 1 ? data : data[key];
+                if (node && node.price) ingestPrice(sym, parseFloat(node.price), undefined, 'twelvedata');
+              });
+            })
+            .catch(function () {});
+        }
+
+        if (needsNas && !tdApiKey && !prices.NAS100) {
+          ingestPrice('NAS100', getMeta('NAS100').refPrice, 0, 'ref');
+        }
+      }
+
+      // ---------------------------------------------------------
+      // CUSTOMIZER & LINK BUILDER
+      // ---------------------------------------------------------
+      function buildWidgetUrl() {
+        const base = window.location.origin + window.location.pathname;
+        const q = new URLSearchParams();
+        q.set('pairs', selectedPairs.join(','));
+        if (themeMode === 'transparent') {
+          q.set('bg', 'transparent');
+        } else {
+          q.set('theme', themeMode);
+        }
+        if (compactMode) q.set('compact', '1');
+        if (tdApiKey) q.set('tdkey', tdApiKey);
+        return base + '?' + q.toString();
+      }
+
+      function renderCustomizer() {
+        const grid = document.getElementById('pairs-check-grid');
+        if (grid) {
+          grid.innerHTML = CATALOG.map(function (item) {
+            const active = selectedPairs.indexOf(item.symbol) !== -1;
+            return (
+              '<button type="button" class="pair-toggle' + (active ? ' active' : '') + '" data-toggle-sym="' + item.symbol + '">' +
+                '<span class="pair-toggle-code">' + item.symbol + '</span>' +
+                '<span style="font-size:11.5px;color:var(--text-muted);">' + (active ? '✓' : '+') + '</span>' +
+              '</button>'
+            );
+          }).join('');
+
+          grid.querySelectorAll('.pair-toggle').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              const sym = btn.getAttribute('data-toggle-sym');
+              if (!sym) return;
+              const idx = selectedPairs.indexOf(sym);
+              if (idx !== -1) {
+                if (selectedPairs.length <= 1) return; // keep at least 1 pair
+                selectedPairs.splice(idx, 1);
+              } else {
+                selectedPairs.push(sym);
+              }
+              try { localStorage.setItem(STORAGE_KEY_PAIRS, JSON.stringify(selectedPairs)); } catch (_) {}
+              renderCustomizer();
+              renderList();
+              connectBinanceStreams();
+              pollFastRestFeeds();
+            });
+          });
+        }
+
+        document.querySelectorAll('[data-mode]').forEach(function (btn) {
+          const isC = btn.getAttribute('data-mode') === 'compact';
+          btn.classList.toggle('active', isC === compactMode);
+        });
+
+        document.querySelectorAll('[data-theme-opt]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-theme-opt') === themeMode);
+        });
+
+        const urlBox = document.getElementById('generated-url-box');
+        if (urlBox) urlBox.textContent = buildWidgetUrl();
+      }
+
+      function initEvents() {
+        document.getElementById('btn-theme').addEventListener('click', function () {
+          themeMode = themeMode === 'light' ? 'dark' : 'light';
+          try { localStorage.setItem(STORAGE_KEY_THEME, themeMode); } catch (_) {}
+          applyVisualTheme();
+          if (expandedSymbol) mountTradingViewChart(expandedSymbol);
+          renderCustomizer();
+        });
+
+        document.getElementById('btn-customize').addEventListener('click', function () {
+          renderCustomizer();
+          document.getElementById('custom-backdrop').classList.add('open');
+        });
+
+        document.getElementById('btn-exit-compact').addEventListener('click', function () {
+          compactMode = false;
+          applyVisualTheme();
+          renderCustomizer();
+          document.getElementById('custom-backdrop').classList.add('open');
+        });
+
+        document.getElementById('btn-close-custom').addEventListener('click', function () {
+          document.getElementById('custom-backdrop').classList.remove('open');
+        });
+
+        document.getElementById('custom-backdrop').addEventListener('click', function (ev) {
+          if (ev.target === ev.currentTarget) {
+            document.getElementById('custom-backdrop').classList.remove('open');
+          }
+        });
+
+        document.querySelectorAll('[data-mode]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            compactMode = btn.getAttribute('data-mode') === 'compact';
+            applyVisualTheme();
+            renderCustomizer();
+          });
+        });
+
+        document.querySelectorAll('[data-theme-opt]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            themeMode = btn.getAttribute('data-theme-opt') || 'dark';
+            try { localStorage.setItem(STORAGE_KEY_THEME, themeMode); } catch (_) {}
+            applyVisualTheme();
+            if (expandedSymbol) mountTradingViewChart(expandedSymbol);
+            renderCustomizer();
+          });
+        });
+
+        document.getElementById('btn-copy-link').addEventListener('click', function () {
+          const url = buildWidgetUrl();
+          const btn = document.getElementById('btn-copy-link');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function () {
+              btn.textContent = 'کۆپی کرا ✓';
+              window.setTimeout(function () { btn.textContent = 'کۆپیکردنی لینکی ویجێت'; }, 1800);
+            }).catch(function () {});
+          }
+        });
+      }
+
+      applyVisualTheme();
+      renderList();
+      initEvents();
+      connectBinanceStreams();
+      connectTwelveDataStream();
+      pollFastRestFeeds();
+      window.setInterval(pollFastRestFeeds, 3000);
+    })();
+  </script>
+</body>
+</html>

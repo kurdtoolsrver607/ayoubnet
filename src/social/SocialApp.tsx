@@ -96,6 +96,7 @@ import {
 } from './services/firebaseSocial';
 import {
   QuotaLockedError,
+  checkWorkerHealth,
   fetchQuotaState,
   getWorkerBaseUrl,
   setWorkerBaseUrlOverride,
@@ -324,6 +325,7 @@ export const SocialApp: React.FC = () => {
       if (!mounted) return;
 
       setQuota(sqliteStore.getCachedQuota());
+      setWorkerEndpointInput(getWorkerBaseUrl());
       unsubDb = sqliteStore.subscribeChange(() => {
         setDbTick((v) => v + 1);
       });
@@ -2805,17 +2807,35 @@ export const SocialApp: React.FC = () => {
                           className="kc-input mono"
                           value={workerEndpointInput}
                           onChange={(e) => setWorkerEndpointInput(e.target.value)}
-                          placeholder="https://kuchat-r2-presign.<subdomain>.workers.dev"
+                          placeholder="https://offnet-r2-presign.kooora-taqana.workers.dev"
                         />
                         <button
                           type="button"
                           className="kc-btn primary"
                           onClick={() => {
                             setWorkerBaseUrlOverride(workerEndpointInput);
+                            setWorkerEndpointInput(getWorkerBaseUrl());
                             showToast('ڕێکخستنی R2 Worker پاشەکەوتکرا');
                           }}
                         >
                           {t.save}
+                        </button>
+                      </div>
+                      <div className="kc-btn-row">
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          onClick={async () => {
+                            setWorkerBaseUrlOverride(workerEndpointInput);
+                            const res = await checkWorkerHealth();
+                            showToast(
+                              res.ok
+                                ? `Worker کارایە ✓ (${res.bucket || 'offnet'})`
+                                : `کێشە لە پەیوەندیی Worker: ${res.error || 'Failed'}`
+                            );
+                          }}
+                        >
+                          تاقیکردنەوەی پەیوەندیی Worker (/health)
                         </button>
                       </div>
                     </div>

@@ -9,6 +9,16 @@ function staticTradingRoute(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const cleanPath = (req.url || '').split('?')[0];
+        if (cleanPath === '/trading/widget' || cleanPath === '/trading/widget/' || cleanPath === '/trading/widget/index.html') {
+          const htmlPath = path.resolve(process.cwd(), 'trading/widget/index.html');
+          if (fs.existsSync(htmlPath)) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            return;
+          }
+        }
         if (cleanPath === '/trading' || cleanPath === '/trading/' || cleanPath === '/trading/index.html') {
           const htmlPath = path.resolve(process.cwd(), 'trading/index.html');
           if (fs.existsSync(htmlPath)) {
