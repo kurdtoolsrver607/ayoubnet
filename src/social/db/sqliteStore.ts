@@ -498,6 +498,8 @@ export class KuchatSqliteStore {
       snapStreak: Number(normalized.snapStreak) || 0,
       followersCount: Number(normalized.followersCount) || 0,
       followingCount: Number(normalized.followingCount) || 0,
+      statusNote: normalized.statusNote || '',
+      statusNoteUpdatedAt: Number(normalized.statusNoteUpdatedAt) || 0,
     });
 
     this.runSql(
@@ -612,6 +614,8 @@ export class KuchatSqliteStore {
       snapStreak: Number(extra.snapStreak) || 0,
       followersCount: Number(extra.followersCount) || 0,
       followingCount: Number(extra.followingCount) || 0,
+      statusNote: extra.statusNote || '',
+      statusNoteUpdatedAt: Number(extra.statusNoteUpdatedAt) || 0,
       lastSeenAt: Number(r.last_seen_at) || 0,
       updatedAt: Number(r.updated_at) || 0,
       version: Number(r.version) || 1,
@@ -649,6 +653,7 @@ export class KuchatSqliteStore {
       repostOf: post.repostOf || null,
       reactions: post.reactions || {},
       poll: post.poll || null,
+      viewsCount: Number(post.viewsCount) || 0,
     });
 
     this.runSql(
@@ -712,6 +717,7 @@ export class KuchatSqliteStore {
           mediaSizeBytes: Number(r.media_size_bytes) || 0,
           likesCount: Number(r.likes_count) || 0,
           commentsCount: Number(r.comments_count) || 0,
+          viewsCount: Number(extra.viewsCount) || 0,
           likedByMe: Number(r.liked_by_me) === 1,
           bgTheme: extra.bgTheme || 'none',
           pinned: Boolean(extra.pinned),

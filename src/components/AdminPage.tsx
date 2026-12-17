@@ -252,7 +252,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     if (file) {
       setSelectedFile(file);
       setUploadedDriveData(null);
-      if (file.type.startsWith('image/')) {
+      if (file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name)) {
         setFilePreviewUrl(URL.createObjectURL(file));
       } else {
         setFilePreviewUrl(null);

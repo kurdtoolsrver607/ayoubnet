@@ -7,6 +7,7 @@ import {
   R2_PRESIGN_WORKER_URL_DEFAULT,
   R2_PUBLIC_BASE_URL_DEFAULT,
   STORAGE_LOCKED_MESSAGE_KU,
+  detectMediaKind,
   isMediaUploadLocked,
 } from '../core/socialCore';
 import { sqliteStore } from '../db/sqliteStore';
@@ -211,6 +212,7 @@ export interface R2UploadResult {
   objectKey: string;
   sizeBytes: number;
   mimeType: string;
+  inline?: boolean;
 }
 
 export async function uploadMediaToR2(
@@ -384,77 +386,128 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function compressImageToCompactDataUrl(blob: Blob): Promise<{ dataUrl: string; mimeType: string; sizeBytes: number }> {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const steps: Array<[number, number]> = [
-          [960, 0.68],
-          [760, 0.56],
-          [580, 0.44],
-          [420, 0.34],
-        ];
-        let bestUrl = '';
-        let bestMime = 'image/webp';
+async function decodeImageSource(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(blob);
+    } catch {
+      // fall back to HTMLImageElement
+    }
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('objectUrl decode failed'));
+      img.src = objectUrl;
+    });
+  } catch {
+    const dataUrl = await readBlobAsDataUrl(blob);
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('image decode failed'));
+      img.src = dataUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
-        for (const [maxDim, quality] of steps) {
-          let w = img.naturalWidth || img.width || 800;
-          let h = img.naturalHeight || img.height || 600;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.max(1, Math.round((h * maxDim) / w));
-              w = maxDim;
-            } else {
-              w = Math.max(1, Math.round((w * maxDim) / h));
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) continue;
-          ctx.drawImage(img, 0, 0, w, h);
+async function compressImageToCompactDataUrl(
+  blob: Blob,
+  filename = ''
+): Promise<{ dataUrl: string; mimeType: string; sizeBytes: number }> {
+  try {
+    const src = await decodeImageSource(blob);
+    const rawW: number =
+      'naturalWidth' in src
+        ? src.naturalWidth || src.width || 800
+        : src.width || 800;
+    const rawH: number =
+      'naturalHeight' in src
+        ? src.naturalHeight || src.height || 600
+        : src.height || 600;
 
-          let encoded = canvas.toDataURL('image/webp', quality);
-          let mime = 'image/webp';
-          if (!encoded.startsWith('data:image/webp')) {
-            encoded = canvas.toDataURL('image/jpeg', quality);
-            mime = 'image/jpeg';
-          }
-          bestUrl = encoded;
-          bestMime = mime;
-          if (encoded.length <= 145_000) break;
+    const steps: Array<[number, number]> = [
+      [1080, 0.76],
+      [840, 0.64],
+      [640, 0.52],
+      [480, 0.42],
+      [340, 0.35],
+      [240, 0.3],
+      [160, 0.26],
+    ];
+
+    let bestUrl = '';
+    let bestMime = 'image/jpeg';
+
+    for (const [maxDim, quality] of steps) {
+      let w = rawW || 800;
+      let h = rawH || 600;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.max(1, Math.round((h * maxDim) / w));
+          w = maxDim;
+        } else {
+          w = Math.max(1, Math.round((w * maxDim) / h));
+          h = maxDim;
         }
-
-        if (!bestUrl) {
-          reject(new Error('نەتوانرا وێنەکە بچووک بکرێتەوە'));
-          return;
-        }
-        const approxBytes = Math.round((bestUrl.length * 3) / 4);
-        resolve({ dataUrl: bestUrl, mimeType: bestMime, sizeBytes: approxBytes });
-      } catch (err) {
-        reject(err);
-      } finally {
-        URL.revokeObjectURL(objectUrl);
       }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(src, 0, 0, w, h);
+
+      const jpegUrl = canvas.toDataURL('image/jpeg', quality);
+      const webpUrl = canvas.toDataURL('image/webp', quality);
+      let chosen = jpegUrl;
+      let chosenMime = 'image/jpeg';
+      if (webpUrl.startsWith('data:image/webp') && webpUrl.length < jpegUrl.length) {
+        chosen = webpUrl;
+        chosenMime = 'image/webp';
+      }
+
+      if (!bestUrl || chosen.length < bestUrl.length) {
+        bestUrl = chosen;
+        bestMime = chosenMime;
+      }
+      if (chosen.length <= 185_000) break;
+    }
+
+    if ('close' in src && typeof src.close === 'function') {
+      try {
+        src.close();
+      } catch {}
+    }
+
+    if (bestUrl) {
+      return {
+        dataUrl: bestUrl,
+        mimeType: bestMime,
+        sizeBytes: Math.round((bestUrl.length * 3) / 4),
+      };
+    }
+  } catch {
+    // fallback below
+  }
+
+  // Raw DataURL fallback for small GIF/SVG or formats canvas couldn't decode
+  const rawDataUrl = await readBlobAsDataUrl(blob);
+  if (rawDataUrl.length <= 1_400_000) {
+    return {
+      dataUrl: rawDataUrl,
+      mimeType: inferMimeType(blob.type, filename, 'image'),
+      sizeBytes: blob.size,
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      void readBlobAsDataUrl(blob)
-        .then((dataUrl) =>
-          resolve({
-            dataUrl,
-            mimeType: blob.type || 'image/jpeg',
-            sizeBytes: blob.size,
-          })
-        )
-        .catch(reject);
-    };
-    img.src = objectUrl;
-  });
+  }
+  throw new Error('نەتوانرا وێنەکە بچووک بکرێتەوە بۆ ناو داتابەیس.');
 }
 
 export async function encodeMediaForDatabase(
@@ -465,9 +518,10 @@ export async function encodeMediaForDatabase(
 ): Promise<R2UploadResult> {
   if (onProgress) onProgress(25);
 
-  if (kind === 'image' || blob.type.startsWith('image/')) {
-    const compressed = await compressImageToCompactDataUrl(blob);
-    if (compressed.dataUrl.length > 900_000) {
+  const resolvedKind = detectMediaKind(blob, filename);
+  if (kind === 'image' || resolvedKind === 'image') {
+    const compressed = await compressImageToCompactDataUrl(blob, filename);
+    if (compressed.dataUrl.length > 1_400_000) {
       throw new Error('وێنەکە زۆر گەورەیە بۆ پاشەکەوتکردن لە داتابەیسدا.');
     }
     if (onProgress) onProgress(100);
@@ -476,14 +530,15 @@ export async function encodeMediaForDatabase(
       objectKey: `db_inline_${Date.now()}_${sanitizeKeySegment(filename, 'img')}`,
       sizeBytes: compressed.sizeBytes,
       mimeType: compressed.mimeType,
+      inline: true,
     };
   }
 
   // Audio / Voice notes / Short Videos encoded directly into compact database payload
-  const maxRawBytes = 2_400_000;
+  const maxRawBytes = 4_500_000;
   if (blob.size > maxRawBytes) {
     throw new Error(
-      'لە مۆدی داتابەیسدا (بەبێ ستۆرەیج) ڤیدیۆ یان فایل دەبێت کەمتر بێت لە 2.4 MB؛ تکایە کلیپێکی کورتتر هەڵبژێرە یان لە سیتینگ ستۆرەیجی R2 هەڵبکە.'
+      'لە مۆدی داتابەیسدا (بەبێ ستۆرەیج) ڤیدیۆ یان فایل دەبێت کەمتر بێت لە 4.5 MB؛ تکایە کلیپێکی کورتتر هەڵبژێرە یان لە سیتینگ ستۆرەیجی R2 هەڵبکە.'
     );
   }
   const dataUrl = await readBlobAsDataUrl(blob);
@@ -493,10 +548,18 @@ export async function encodeMediaForDatabase(
     objectKey: `db_inline_${Date.now()}_${sanitizeKeySegment(filename, 'media')}`,
     sizeBytes: blob.size,
     mimeType: inferMimeType(blob.type, filename, kind),
+    inline: true,
   };
 }
 
 export function isInlineDbMediaModeEnabled(): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const ls = window.localStorage.getItem('kuchat_inline_db_media');
+      if (ls === '1') return true;
+      if (ls === '0') return false;
+    }
+  } catch {}
   return sqliteStore.getMeta('inline_db_media_mode') === '1';
 }
 
@@ -514,6 +577,15 @@ export async function uploadMediaSmart(
   if (inlineMode) {
     return encodeMediaForDatabase(blob, filename, kind, onProgress);
   }
-  return uploadMediaToR2(blob, filename, kind, uid, quotaState, onProgress);
+  try {
+    return await uploadMediaToR2(blob, filename, kind, uid, quotaState, onProgress);
+  } catch (err) {
+    // If R2 presign/upload fails due to network or worker CORS and it's a compact image, gracefully encode inline so user never loses their post
+    const resolvedKind = detectMediaKind(blob, filename);
+    if (!(err instanceof QuotaLockedError) && (kind === 'image' || resolvedKind === 'image')) {
+      return encodeMediaForDatabase(blob, filename, 'image', onProgress);
+    }
+    throw err;
+  }
 }
 

@@ -48,9 +48,23 @@ export interface SocialUser {
   snapStreak?: number;
   followersCount?: number;
   followingCount?: number;
+  statusNote?: string;
+  statusNoteUpdatedAt?: number;
   lastSeenAt: number;
   updatedAt: number;
   version: number;
+}
+
+export interface FriendRequest {
+  id: string;
+  fromUid: string;
+  fromUsername: string;
+  fromName: string;
+  fromAvatar?: string;
+  toUid: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface SocialPost {
@@ -403,19 +417,51 @@ export function isSecureCallContext(loc?: { protocol?: string; hostname?: string
   return false;
 }
 
+export function detectMediaKind(blobOrFile: Pick<Blob, 'type'>, filename = ''): MediaKind {
+  const mime = (blobOrFile.type || '').toLowerCase();
+  const lower = (filename || '').toLowerCase();
+  if (
+    mime.startsWith('image/') ||
+    /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|svg)$/.test(lower)
+  ) {
+    return 'image';
+  }
+  if (
+    mime.startsWith('video/') ||
+    /\.(mp4|mov|webm|m4v|mkv|3gp|avi)$/.test(lower)
+  ) {
+    return 'video';
+  }
+  if (
+    mime.startsWith('audio/') ||
+    /\.(mp3|m4a|ogg|wav|aac|opus|flac)$/.test(lower)
+  ) {
+    return 'audio';
+  }
+  return 'file';
+}
+
 /**
- * Builds an invite or post share link under ayoubi.site/social.
+ * Builds an invite or post/reel share link under ayoubi.site/social.
  */
-export function buildShareLink(params: { joinHandle?: string; postId?: string; userHandle?: string }): string {
+export function buildShareLink(params: {
+  joinHandle?: string;
+  postId?: string;
+  reelId?: string;
+  userHandle?: string;
+}): string {
   const base =
     typeof window !== 'undefined' &&
     (window.location.hostname === 'ayoubi.site' || window.location.hostname.endsWith('.ayoubi.site'))
       ? `${window.location.origin}/social/`
-      : 'https://ayoubi.site/social/';
+      : typeof window !== 'undefined' && window.location.origin
+        ? `${window.location.origin}/social/`
+        : 'https://ayoubi.site/social/';
 
   const search = new URLSearchParams();
   if (params.joinHandle) search.set('join', `@${normalizeUsername(params.joinHandle)}`);
   if (params.postId) search.set('post', params.postId);
+  if (params.reelId) search.set('reel', params.reelId);
   if (params.userHandle) search.set('u', `@${normalizeUsername(params.userHandle)}`);
   const qs = search.toString();
   return qs ? `${base}?${qs}` : base;

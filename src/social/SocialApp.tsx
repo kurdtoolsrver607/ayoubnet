@@ -1,30 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   BadgeCheck,
   Bell,
   BellOff,
   Bookmark,
+  Check,
   CheckCheck,
   Crown,
   Database,
   Edit3,
   Eye,
+  Film,
   Flag,
   Forward,
   Gem,
-  Globe,
   HardDrive,
   Heart,
+  Home,
   ImagePlus,
   KeyRound,
   ListChecks,
-  Lock,
   MapPin,
-  Megaphone,
+  Menu,
   MessageCircle,
   MessageSquare,
   Mic,
-  Moon,
   Palette,
   Phone,
   PhoneCall,
@@ -37,17 +39,11 @@ import {
   Send,
   Settings,
   Share2,
-  Shield,
   ShieldAlert,
   Smile,
-  Sparkles,
   Square,
   Star,
-  Sun,
-  Timer,
   Trash2,
-  Unlock,
-  UserCircle,
   UserPlus,
   Users,
   Video,
@@ -59,6 +55,7 @@ import {
   type CallMediaType,
   type CallMode,
   type CallSession,
+  type FriendRequest,
   type LangCode,
   type MediaKind,
   type OutboxItem,
@@ -78,6 +75,7 @@ import {
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
   buildShareLink,
+  detectMediaKind,
   formatBytes,
   formatCallDuration,
   formatRelativeTime,
@@ -97,10 +95,14 @@ import {
   findRemoteChatByInviteCode,
   findRemoteUserByUsername,
   getCachedSystemSettings,
+  incrementPostViewRemote,
   isSocialAdmin,
   pushSystemSettingsRemote,
+  respondFriendRequestRemote,
+  sendFriendRequestRemote,
   subscribeChatMessagesRealtime,
   subscribeFirebaseAuth,
+  subscribeFriendRequests,
   subscribeKuchatRealtime,
   subscribePostCommentsRealtime,
   subscribeSystemSettings,
@@ -108,11 +110,8 @@ import {
 } from './services/firebaseSocial';
 import {
   QuotaLockedError,
-  checkWorkerHealth,
   fetchQuotaState,
   getWorkerBaseUrl,
-  setWorkerBaseUrlOverride,
-  updateFirebaseQuotaOverride,
   uploadMediaSmart,
 } from './services/r2UploadService';
 import {
@@ -125,11 +124,17 @@ import {
 import { CallModal } from './components/CallModal';
 import { AccountModal } from './components/AccountModal';
 import { AuthLanding } from './components/AuthLanding';
+import { AvatarImg } from './components/AvatarImg';
+import { MenuAndSettingsView } from './components/MenuAndSettingsView';
+import { PeopleDirectoryView } from './components/PeopleDirectoryView';
 import { PlusHubModal } from './components/PlusHubModal';
+import { PublicPostView } from './components/PublicPostView';
+import { ReelsView } from './components/ReelsView';
+import { StatusNoteModal } from './components/StatusNoteModal';
 import { StoryViewerModal } from './components/StoryViewerModal';
 import type { User } from 'firebase/auth';
 
-type MainTab = 'feed' | 'chats' | 'alerts' | 'calls' | 'admin';
+type MainTab = 'home' | 'reels' | 'people' | 'alerts' | 'menu' | 'chats' | 'calls';
 type FeedFilter = 'all' | 'following' | 'media' | 'polls' | 'saved';
 
 function detectInitialLang(): LangCode {
@@ -146,6 +151,19 @@ function detectInitialTheme(): ThemeMode {
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {}
   return 'dark';
+}
+
+function readInitialUrlParams() {
+  if (typeof window === 'undefined') {
+    return { postId: '', reelId: '', joinHandle: '', dmHandle: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  return {
+    postId: (params.get('post') || '').trim(),
+    reelId: (params.get('reel') || '').trim(),
+    joinHandle: (params.get('join') || '').trim(),
+    dmHandle: (params.get('u') || '').trim(),
+  };
 }
 
 function createOrLoadLocalUser(fbUser: User | null): SocialUser {
@@ -168,13 +186,15 @@ function createOrLoadLocalUser(fbUser: User | null): SocialUser {
     return fresh;
   }
 
-  const savedUid = sqliteStore.getMeta('active_uid') || (() => {
-    try {
-      return localStorage.getItem('kuchat_guest_uid') || '';
-    } catch {
-      return '';
-    }
-  })();
+  const savedUid =
+    sqliteStore.getMeta('active_uid') ||
+    (() => {
+      try {
+        return localStorage.getItem('kuchat_guest_uid') || '';
+      } catch {
+        return '';
+      }
+    })();
 
   if (savedUid) {
     const existing = sqliteStore.getUserByUid(savedUid);
@@ -203,9 +223,11 @@ export const SocialApp: React.FC = () => {
   const [lang, setLang] = useState<LangCode>(detectInitialLang);
   const [theme, setTheme] = useState<ThemeMode>(detectInitialTheme);
   const t = useMemo(() => getSocialStrings(lang), [lang]);
+  const initialUrl = useMemo(() => readInitialUrlParams(), []);
+  const [showLoginOverride, setShowLoginOverride] = useState(false);
 
   const [ready, setReady] = useState(false);
-  const [activeTab, setActiveTab] = useState<MainTab>('feed');
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const [dbTick, setDbTick] = useState(0);
@@ -236,7 +258,9 @@ export const SocialApp: React.FC = () => {
     updatedAt: 0,
   }));
 
-  // Feed & Stories state
+  // Feed, Reels & Stories state
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  const [showFeedSearchBar, setShowFeedSearchBar] = useState(false);
   const [postText, setPostText] = useState('');
   const [postFile, setPostFile] = useState<File | null>(null);
   const [postBgTheme, setPostBgTheme] = useState<PostBgTheme>('none');
@@ -263,6 +287,10 @@ export const SocialApp: React.FC = () => {
   const [storyFile, setStoryFile] = useState<File | null>(null);
   const [viewerStoryIdx, setViewerStoryIdx] = useState<number | null>(null);
 
+  // Friend Requests & Status Notes
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
+  const [statusNoteOpen, setStatusNoteOpen] = useState(false);
+
   // Chats & Groups state
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [joinHandleInput, setJoinHandleInput] = useState('');
@@ -284,6 +312,7 @@ export const SocialApp: React.FC = () => {
   const [voiceSec, setVoiceSec] = useState(0);
   const voiceRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
+  const viewedIdsRef = useRef<Set<string>>(new Set());
 
   // Calling modal state
   const [callOpen, setCallOpen] = useState(false);
@@ -310,10 +339,6 @@ export const SocialApp: React.FC = () => {
     preview: string;
   } | null>(null);
   const [reportReason, setReportReason] = useState('');
-  const [workerEndpointInput, setWorkerEndpointInput] = useState(() => getWorkerBaseUrl());
-  const [broadcastTitle, setBroadcastTitle] = useState('');
-  const [broadcastBody, setBroadcastBody] = useState('');
-  const [broadcastSending, setBroadcastSending] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   const showToast = (msg: string) => {
@@ -359,7 +384,6 @@ export const SocialApp: React.FC = () => {
 
       setQuota(sqliteStore.getCachedQuota());
       setSystemSettings(getCachedSystemSettings());
-      setWorkerEndpointInput(getWorkerBaseUrl());
       unsubDb = sqliteStore.subscribeChange(() => {
         setDbTick((v) => v + 1);
       });
@@ -406,7 +430,7 @@ export const SocialApp: React.FC = () => {
     };
   }, []);
 
-  // Realtime Firebase RTDB + Live System Settings subscription
+  // Realtime Firebase RTDB + Friend Requests + Live System Settings subscription
   useEffect(() => {
     if (!ready) return;
     const unsub = subscribeKuchatRealtime(
@@ -419,11 +443,16 @@ export const SocialApp: React.FC = () => {
     const unsubSys = subscribeSystemSettings((settings) => {
       setSystemSettings(settings);
     });
+    const unsubReq = fbUser
+      ? subscribeFriendRequests(currentUser.uid, (reqs) => setFriendRequests(reqs))
+      : () => {};
+
     return () => {
       unsub();
       unsubSys();
+      unsubReq();
     };
-  }, [ready, currentUser.uid]);
+  }, [ready, currentUser.uid, fbUser]);
 
   // Ringtone when incoming call exists
   useEffect(() => {
@@ -444,22 +473,22 @@ export const SocialApp: React.FC = () => {
     return subscribePostCommentsRealtime(openCommentsPostId);
   }, [ready, openCommentsPostId]);
 
-  // Handle deep links (?join=@handle, ?u=@username, ?post=id)
+  // Deep links when signed in (?join=@handle, ?u=@username, ?post=id, ?reel=id)
   useEffect(() => {
-    if (!ready || typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const join = params.get('join');
-    const dmHandle = params.get('u');
-    const postParam = params.get('post');
-    if (join) {
-      void handleJoinOrOpenByHandle(join);
-    } else if (dmHandle) {
-      void handleStartDmByUsername(dmHandle);
-    } else if (postParam) {
-      setActiveTab('feed');
-      setOpenCommentsPostId(postParam);
+    if (!ready || !fbUser) return;
+    if (initialUrl.joinHandle) {
+      void handleJoinOrOpenByHandle(initialUrl.joinHandle);
+    } else if (initialUrl.dmHandle) {
+      void handleStartDmByUsername(initialUrl.dmHandle);
+    } else if (initialUrl.reelId) {
+      setActiveTab('reels');
+      handleRecordView(initialUrl.reelId);
+    } else if (initialUrl.postId) {
+      setActiveTab('home');
+      setOpenCommentsPostId(initialUrl.postId);
+      handleRecordView(initialUrl.postId);
     }
-  }, [ready]);
+  }, [ready, fbUser]);
 
   useEffect(() => {
     if (!recordingVoice) {
@@ -471,7 +500,7 @@ export const SocialApp: React.FC = () => {
   }, [recordingVoice]);
 
   // Queries derived from SQLite (re-evaluated on dbTick)
-  const posts = useMemo<SocialPost[]>(() => (ready ? sqliteStore.listPosts(100) : []), [ready, dbTick]);
+  const posts = useMemo<SocialPost[]>(() => (ready ? sqliteStore.listPosts(120) : []), [ready, dbTick]);
   const stories = useMemo<SocialStory[]>(() => (ready ? sqliteStore.listActiveStories() : []), [ready, dbTick]);
   const chats = useMemo<SocialChat[]>(() => (ready ? sqliteStore.listChats() : []), [ready, dbTick]);
   const users = useMemo<SocialUser[]>(() => (ready ? sqliteStore.listUsers() : []), [ready, dbTick]);
@@ -481,7 +510,10 @@ export const SocialApp: React.FC = () => {
     [ready, dbTick, currentUser.uid]
   );
   const outboxItems = useMemo<OutboxItem[]>(() => (ready ? sqliteStore.listOutbox() : []), [ready, dbTick]);
-  const dbStats = useMemo(() => (ready ? sqliteStore.getStats() : { posts: 0, chats: 0, messages: 0, outboxPending: 0 }), [ready, dbTick]);
+  const dbStats = useMemo(
+    () => (ready ? sqliteStore.getStats() : { posts: 0, chats: 0, messages: 0, outboxPending: 0 }),
+    [ready, dbTick]
+  );
 
   const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId) || null, [chats, activeChatId]);
   const activeMessages = useMemo<SocialMessage[]>(
@@ -509,12 +541,6 @@ export const SocialApp: React.FC = () => {
   const workerConfigured = Boolean(getWorkerBaseUrl());
 
   useEffect(() => {
-    if (!adminAccess && activeTab === 'admin') {
-      setActiveTab('feed');
-    }
-  }, [adminAccess, activeTab]);
-
-  useEffect(() => {
     try {
       const raw = localStorage.getItem(`kuchat_saved_posts_${currentUser.uid}`);
       setSavedPostIds(raw ? (JSON.parse(raw) as string[]) : []);
@@ -529,6 +555,14 @@ export const SocialApp: React.FC = () => {
     map.set(currentUser.uid, currentUser);
     return map;
   }, [users, currentUser]);
+
+  const reelsPosts = useMemo(
+    () =>
+      posts
+        .filter((p) => !p.deleted && p.mediaKind === 'video' && Boolean(p.mediaUrl))
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [posts]
+  );
 
   const filteredPosts = useMemo(() => {
     const q = feedSearch.trim().toLowerCase();
@@ -569,6 +603,15 @@ export const SocialApp: React.FC = () => {
     );
   }, [activeMessages, chatSearchQuery]);
 
+  const activeStripUsers = useMemo(
+    () =>
+      users
+        .filter((u) => u.uid !== currentUser.uid && !u.ghostMode)
+        .sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0))
+        .slice(0, 14),
+    [users, currentUser.uid]
+  );
+
   const isUserOnline = (u?: SocialUser | null) => {
     if (!u || u.ghostMode) return false;
     return Date.now() - (u.lastSeenAt || 0) < 5 * 60 * 1000;
@@ -590,6 +633,19 @@ export const SocialApp: React.FC = () => {
   };
 
   // ---------- ACTIONS ----------
+
+  const handleRecordView = (postId: string) => {
+    if (!postId || viewedIdsRef.current.has(postId)) return;
+    viewedIdsRef.current.add(postId);
+    const existing = posts.find((p) => p.id === postId);
+    if (existing) {
+      sqliteStore.upsertPost({
+        ...existing,
+        viewsCount: (existing.viewsCount || 0) + 1,
+      });
+    }
+    void incrementPostViewRemote(postId);
+  };
 
   const handleSaveProfile = async (patch: { username: string; displayName: string; phone: string; bio: string }) => {
     const updated: SocialUser = {
@@ -615,6 +671,85 @@ export const SocialApp: React.FC = () => {
     });
   };
 
+  const handleUploadAvatar = async (file: File) => {
+    if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, file.size)) {
+      throw new Error(STORAGE_LOCKED_MESSAGE_KU);
+    }
+    const up = await uploadMediaSmart(
+      file,
+      file.name || 'avatar.jpg',
+      'image',
+      currentUser.uid,
+      quota,
+      systemSettings.inlineDbMediaMode
+    );
+    if (!systemSettings.inlineDbMediaMode) {
+      setQuota(await fetchQuotaState());
+    }
+    const updated: SocialUser = {
+      ...currentUser,
+      avatarUrl: up.publicUrl,
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+      version: (currentUser.version || 1) + 1,
+    };
+    sqliteStore.upsertUser(updated);
+    setCurrentUser(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPSERT_USER',
+      entityId: updated.uid,
+      clientId: generateClientId('ava'),
+      payload: updated,
+    });
+  };
+
+  const handleSaveStatusNote = async (note: string) => {
+    const updated: SocialUser = {
+      ...currentUser,
+      statusNote: note || undefined,
+      moodStatus: note || currentUser.moodStatus,
+      statusNoteUpdatedAt: Date.now(),
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+      version: (currentUser.version || 1) + 1,
+    };
+    sqliteStore.upsertUser(updated);
+    setCurrentUser(updated);
+    showToast(note ? 'دۆخ و یادداشتەکەت بڵاوکرایەوە ✓' : 'یادداشتەکەت سڕایەوە ✓');
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPSERT_USER',
+      entityId: updated.uid,
+      clientId: generateClientId('note'),
+      payload: updated,
+    });
+  };
+
+  const handleSendFriendRequest = async (target: SocialUser) => {
+    try {
+      await sendFriendRequestRemote(currentUser, target.uid);
+      showToast(`داواکاری هاوڕێیەتی نێردرا بۆ ${target.displayName} ✓`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRespondFriendRequest = async (req: FriendRequest, action: 'accepted' | 'rejected') => {
+    try {
+      await respondFriendRequestRemote(currentUser.uid, req.fromUid, action);
+      setFriendRequests((prev) => prev.filter((r) => r.fromUid !== req.fromUid));
+      if (action === 'accepted') {
+        if (!sqliteStore.isFollowing(currentUser.uid, req.fromUid)) {
+          sqliteStore.toggleFollowLocal(currentUser.uid, req.fromUid);
+        }
+        showToast(`بوویت بە هاوڕێ لەگەڵ ${req.fromName} ✓`);
+      } else {
+        showToast('داواکارییەکە ڕەتکرایەوە');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleSelectPostFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -624,6 +759,7 @@ export const SocialApp: React.FC = () => {
       return;
     }
     setPostFile(f);
+    setComposerExpanded(true);
   };
 
   const handleToggleSavePost = (postId: string) => {
@@ -676,7 +812,7 @@ export const SocialApp: React.FC = () => {
       await pushSystemSettingsRemote(nextSettings);
       showToast(
         nextVal
-          ? 'مۆدی داتابەیس چالاککرا ✓ هەموو میدیایەک دەکرێتە کۆد لە داتابەیسدا'
+          ? 'مۆدی داتابەیس چالاککرا ✓ هەموو وێنە و ڤیدیۆیەک دەکرێتە کۆد لە ناو داتابەیسدا'
           : 'کۆگای R2 چالاککرایەوە بۆ هەڵگرتنی وێنە و ڤیدیۆ'
       );
     } catch (err) {
@@ -684,20 +820,10 @@ export const SocialApp: React.FC = () => {
     }
   };
 
-  const handleAdminBroadcast = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adminAccess || !broadcastTitle.trim() || broadcastSending) return;
-    setBroadcastSending(true);
-    try {
-      const sentCount = await broadcastGlobalNotificationRemote(users, broadcastTitle, broadcastBody);
-      setBroadcastTitle('');
-      setBroadcastBody('');
-      showToast(`ئاگادارکردنەوە نێردرا بۆ ${sentCount} ئەندام ✓`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBroadcastSending(false);
-    }
+  const handleAdminBroadcast = async (title: string, body: string) => {
+    if (!adminAccess || !title.trim()) return;
+    const sentCount = await broadcastGlobalNotificationRemote(users, title, body);
+    showToast(`ئاگادارکردنەوە نێردرا بۆ ${sentCount} ئەندام ✓`);
   };
 
   const handleAdminDeleteChat = async (chat: SocialChat) => {
@@ -825,20 +951,13 @@ export const SocialApp: React.FC = () => {
     try {
       const clientId = generateClientId('post');
       const now = Date.now();
-      const mediaKind: MediaKind = postFile
-        ? postFile.type.startsWith('image/')
-          ? 'image'
-          : postFile.type.startsWith('video/')
-            ? 'video'
-            : 'file'
-        : 'none';
+      const mediaKind: MediaKind = postFile ? detectMediaKind(postFile, postFile.name) : 'none';
 
       let mediaUrl = '';
       let mediaMime = postFile?.type || '';
       let mediaSizeBytes = postFile?.size || 0;
       let deferredBlob: Blob | null = postFile;
 
-      // In DB inline mode: compress & encode directly into DB even offline/no-R2; in R2 mode: upload via Worker when online
       if (postFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
         const up = await uploadMediaSmart(
           postFile,
@@ -852,7 +971,7 @@ export const SocialApp: React.FC = () => {
         mediaMime = up.mimeType;
         mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        if (!systemSettings.inlineDbMediaMode) {
+        if (!systemSettings.inlineDbMediaMode && !up.inline) {
           setQuota(await fetchQuotaState());
         }
       } else if (postFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
@@ -867,6 +986,7 @@ export const SocialApp: React.FC = () => {
         authorUid: currentUser.uid,
         authorUsername: currentUser.username,
         authorName: currentUser.displayName,
+        authorAvatar: currentUser.avatarUrl,
         text: cleanText,
         mediaKind,
         mediaUrl: mediaUrl || undefined,
@@ -874,6 +994,7 @@ export const SocialApp: React.FC = () => {
         mediaSizeBytes,
         likesCount: 0,
         commentsCount: 0,
+        viewsCount: 0,
         likedByMe: false,
         bgTheme: !postFile && !pollObj && !repostTarget ? postBgTheme : 'none',
         pinned: false,
@@ -923,6 +1044,8 @@ export const SocialApp: React.FC = () => {
       setPollOpt1('');
       setPollOpt2('');
       setPollOpt3('');
+      setComposerExpanded(false);
+      showToast('پۆستەکەت بڵاوکرایەوە ✓');
     } catch (err) {
       if (err instanceof QuotaLockedError) {
         showToast(STORAGE_LOCKED_MESSAGE_KU);
@@ -931,6 +1054,80 @@ export const SocialApp: React.FC = () => {
       }
     } finally {
       setPostSubmitting(false);
+    }
+  };
+
+  const handleUploadReelFile = async (file: File, caption: string) => {
+    if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, file.size)) {
+      showToast(STORAGE_LOCKED_MESSAGE_KU);
+      return;
+    }
+    try {
+      const clientId = generateClientId('reel');
+      const now = Date.now();
+      let mediaUrl = '';
+      let mediaMime = file.type || 'video/mp4';
+      let mediaSizeBytes = file.size;
+      let deferredBlob: Blob | null = file;
+
+      if (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured)) {
+        const up = await uploadMediaSmart(
+          file,
+          file.name,
+          'video',
+          currentUser.uid,
+          quota,
+          systemSettings.inlineDbMediaMode
+        );
+        mediaUrl = up.publicUrl;
+        mediaMime = up.mimeType;
+        mediaSizeBytes = up.sizeBytes;
+        deferredBlob = null;
+        if (!systemSettings.inlineDbMediaMode && !up.inline) {
+          setQuota(await fetchQuotaState());
+        }
+      } else if (isOnline && !workerConfigured) {
+        showToast(t.r2NotConfiguredHint);
+        return;
+      }
+
+      const newReel: SocialPost = {
+        id: clientId,
+        clientId,
+        authorUid: currentUser.uid,
+        authorUsername: currentUser.username,
+        authorName: currentUser.displayName,
+        authorAvatar: currentUser.avatarUrl,
+        text: caption.trim(),
+        mediaKind: 'video',
+        mediaUrl: mediaUrl || undefined,
+        mediaMime,
+        mediaSizeBytes,
+        likesCount: 0,
+        commentsCount: 0,
+        viewsCount: 0,
+        likedByMe: false,
+        reactions: {},
+        mentions: parseMentions(caption),
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+        deleted: false,
+        syncStatus: isOnline ? 'synced' : 'queued',
+      };
+      sqliteStore.upsertPost(newReel);
+      await outboxSync.enqueueAndMaybeSync({
+        op: 'CREATE_POST',
+        entityId: newReel.id,
+        clientId,
+        payload: newReel,
+        mediaBlob: deferredBlob,
+        mediaFilename: file.name,
+        quota,
+      });
+      showToast('ڕیلزە نوێیەکەت بڵاوکرایەوە ✓');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -1043,8 +1240,8 @@ export const SocialApp: React.FC = () => {
     });
   };
 
-  const handleAddComment = async (post: SocialPost) => {
-    const clean = commentInput.trim();
+  const handleAddCommentText = async (post: SocialPost, rawText: string) => {
+    const clean = rawText.trim();
     if (!clean) return;
     const clientId = generateClientId('cmt');
     const now = Date.now();
@@ -1068,13 +1265,19 @@ export const SocialApp: React.FC = () => {
       updatedAt: now,
       version: post.version + 1,
     });
-    setCommentInput('');
     await outboxSync.enqueueAndMaybeSync({
       op: 'CREATE_COMMENT',
       entityId: comment.id,
       clientId,
       payload: comment,
     });
+  };
+
+  const handleAddComment = async (post: SocialPost) => {
+    if (!commentInput.trim()) return;
+    const txt = commentInput;
+    setCommentInput('');
+    await handleAddCommentText(post, txt);
   };
 
   const handleCreateStory = async (e: React.FormEvent) => {
@@ -1089,11 +1292,9 @@ export const SocialApp: React.FC = () => {
       let mediaUrl = '';
       let mediaSizeBytes = storyFile?.size || 0;
       let deferredBlob: Blob | null = storyFile;
-      const mediaKind: SocialStory['mediaKind'] = storyFile
-        ? storyFile.type.startsWith('video/')
-          ? 'video'
-          : 'image'
-        : 'none';
+      const detected = storyFile ? detectMediaKind(storyFile, storyFile.name) : 'none';
+      const mediaKind: SocialStory['mediaKind'] =
+        detected === 'video' ? 'video' : detected === 'image' ? 'image' : 'none';
 
       if (storyFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
         const up = await uploadMediaSmart(
@@ -1107,7 +1308,7 @@ export const SocialApp: React.FC = () => {
         mediaUrl = up.publicUrl;
         mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        if (!systemSettings.inlineDbMediaMode) {
+        if (!systemSettings.inlineDbMediaMode && !up.inline) {
           setQuota(await fetchQuotaState());
         }
       } else if (storyFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
@@ -1123,6 +1324,7 @@ export const SocialApp: React.FC = () => {
         authorUid: currentUser.uid,
         authorUsername: currentUser.username,
         authorName: currentUser.displayName,
+        authorAvatar: currentUser.avatarUrl,
         caption: storyCaption.trim(),
         mediaKind,
         mediaUrl: mediaUrl || undefined,
@@ -1151,6 +1353,7 @@ export const SocialApp: React.FC = () => {
       setStoryGradient('');
       setStoryFile(null);
       setShowStoryComposer(false);
+      showToast('ستۆرییەکەت بڵاوکرایەوە ✓');
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
@@ -1242,7 +1445,6 @@ export const SocialApp: React.FC = () => {
     const trimmed = rawHandle.trim();
     if (!trimmed) return;
 
-    // 0. Check invite code match if looks like uppercase code or doesn't start with @
     if (!trimmed.startsWith('@')) {
       const codeUpper = trimmed.toUpperCase();
       let byInvite = chats.find((c) => (c.inviteCode || '').toUpperCase() === codeUpper) || null;
@@ -1280,7 +1482,6 @@ export const SocialApp: React.FC = () => {
     const clean = normalizeUsername(trimmed);
     if (!clean) return;
 
-    // 1. Check local SQLite chats
     let targetChat = sqliteStore.findChatByHandle(clean);
     if (!targetChat && isOnline) {
       targetChat = await findRemoteChatByHandle(clean);
@@ -1313,7 +1514,6 @@ export const SocialApp: React.FC = () => {
       return;
     }
 
-    // 2. Otherwise check user @username and open DM
     await handleStartDmByUsername(clean);
   };
 
@@ -1458,7 +1658,6 @@ export const SocialApp: React.FC = () => {
     if (!activeChat) return;
     const cleanText = msgInput.trim();
 
-    // Edit existing message flow
     if (editTarget) {
       if (!cleanText) return;
       const updatedMsg: SocialMessage = {
@@ -1494,15 +1693,7 @@ export const SocialApp: React.FC = () => {
       let mediaMime = msgFile?.type || '';
       let mediaSizeBytes = msgFile?.size || 0;
       let deferredBlob: Blob | null = msgFile;
-      const mediaKind: MediaKind = msgFile
-        ? msgFile.type.startsWith('image/')
-          ? 'image'
-          : msgFile.type.startsWith('video/')
-            ? 'video'
-            : msgFile.type.startsWith('audio/')
-              ? 'audio'
-              : 'file'
-        : 'none';
+      const mediaKind: MediaKind = msgFile ? detectMediaKind(msgFile, msgFile.name) : 'none';
 
       if (msgFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
         const up = await uploadMediaSmart(
@@ -1517,7 +1708,7 @@ export const SocialApp: React.FC = () => {
         mediaMime = up.mimeType;
         mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        if (!systemSettings.inlineDbMediaMode) {
+        if (!systemSettings.inlineDbMediaMode && !up.inline) {
           setQuota(await fetchQuotaState());
         }
       } else if (msgFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
@@ -1654,7 +1845,7 @@ export const SocialApp: React.FC = () => {
       mediaMime = up.mimeType;
       mediaSizeBytes = up.sizeBytes;
       deferredBlob = null;
-      if (!systemSettings.inlineDbMediaMode) {
+      if (!systemSettings.inlineDbMediaMode && !up.inline) {
         setQuota(await fetchQuotaState());
       }
     } else if (!systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
@@ -1816,7 +2007,6 @@ export const SocialApp: React.FC = () => {
     setCallOpen(true);
   };
 
-  // Helper to render text with clickable @mentions
   const renderFormattedText = (text: string) => {
     const parts = text.split(/(@[a-zA-Z0-9_.-]{2,32})/g);
     return parts.map((part, idx) => {
@@ -1837,15 +2027,33 @@ export const SocialApp: React.FC = () => {
     });
   };
 
+  // Boot Gate
   if (!ready || !authChecked) {
     return (
       <div className="kc-boot-gate">
-        <span className="kc-brand-logo">{t.appName}</span>
+        <span className="kc-fb-brand-mark" style={{ fontSize: '2rem' }}>
+          {t.appName}
+        </span>
         <span className="kc-meta-line">{t.tagline}</span>
       </div>
     );
   }
 
+  // Unauthenticated Visitor with Public ?post= or ?reel= Share Link
+  if (!fbUser && (initialUrl.postId || initialUrl.reelId) && !showLoginOverride) {
+    return (
+      <PublicPostView
+        t={t}
+        lang={lang}
+        theme={theme}
+        postId={initialUrl.reelId || initialUrl.postId}
+        isReel={Boolean(initialUrl.reelId)}
+        onOpenLogin={() => setShowLoginOverride(true)}
+      />
+    );
+  }
+
+  // Unauthenticated Standard Auth Landing
   if (!fbUser) {
     return (
       <AuthLanding
@@ -1861,60 +2069,90 @@ export const SocialApp: React.FC = () => {
     );
   }
 
+  const navLabels = {
+    home: lang === 'en' ? 'Home' : lang === 'ar' ? 'الرئيسية' : 'سەرەکی',
+    reels: lang === 'en' ? 'Reels' : lang === 'ar' ? 'ريلز' : 'ڕیلز',
+    people: lang === 'en' ? 'People' : lang === 'ar' ? 'الأشخاص' : 'خەڵک',
+    alerts: lang === 'en' ? 'Alerts' : lang === 'ar' ? 'الإشعارات' : 'ئاگاداری',
+    menu: lang === 'en' ? 'Menu' : lang === 'ar' ? 'القائمة' : 'مێنیو',
+    whatsOnMind:
+      lang === 'en'
+        ? `What's on your mind, ${currentUser.displayName.split(' ')[0]}?`
+        : lang === 'ar'
+          ? `بم تفكر يا ${currentUser.displayName.split(' ')[0]}؟`
+          : `لە مێشکت چیدایە، ${currentUser.displayName.split(' ')[0]}؟`,
+  };
+
+  const alertsBadgeCount = unreadAlerts + friendRequests.length + outboxItems.length;
+
   return (
     <div className="kc-shell">
-      {/* TOP BAR */}
-      <header className="kc-topbar">
-        <div className="kc-brand-wrap">
-          <a href="/social/" className="kc-brand-logo">
+      {/* FACEBOOK + MESSENGER TOP BAR */}
+      <header className="kc-fb-header">
+        <div className="kc-fb-brand">
+          <button
+            type="button"
+            className={`kc-circle-action-btn ${activeTab === 'menu' ? 'active' : ''}`}
+            aria-label={navLabels.menu}
+            onClick={() => setActiveTab('menu')}
+          >
+            <Menu size={20} />
+          </button>
+          <a
+            href="/social/"
+            className="kc-fb-brand-mark"
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveTab('home');
+            }}
+          >
             {t.appName}
           </a>
-          <span className={`kc-status-text ${isOnline ? 'online' : 'offline'}`}>
-            {syncing
-              ? t.statusSyncing
-              : isOnline
-                ? t.statusOnline
-                : t.statusOfflineSaved}
-            {outboxItems.length > 0 ? ` · ${outboxItems.length} ${t.queuedBadge}` : ''}
+          <span
+            className={`kc-status-text ${isOnline ? 'online' : 'offline'}`}
+            style={{ fontSize: '0.72rem' }}
+          >
+            {syncing ? '⟳' : isOnline ? '●' : '○ Offline'}
+            {outboxItems.length > 0 ? ` (${outboxItems.length})` : ''}
           </span>
         </div>
 
-        <div className="kc-top-actions">
+        <div className="kc-fb-header-actions">
           <button
             type="button"
-            className="kc-btn"
-            style={{ borderColor: hasPlusAccess ? 'var(--kc-warn)' : 'var(--kc-border)' }}
-            onClick={() => setPlusHubOpen(true)}
+            className="kc-circle-action-btn"
+            aria-label="Create Post"
+            title="پۆستی نوێ"
+            onClick={() => {
+              setActiveTab('home');
+              setComposerExpanded(true);
+            }}
           >
-            <Crown size={17} style={{ color: 'var(--kc-warn)' }} />
-            <span>{hasPlusAccess ? 'Plus ⭐' : 'Plus'}</span>
+            <Plus size={20} />
           </button>
-
-          <select
-            aria-label="Language"
-            className="kc-select"
-            style={{ width: 'auto', minHeight: 40, padding: '4px 10px' }}
-            value={lang}
-            onChange={(e) => setLang(e.target.value as LangCode)}
-          >
-            <option value="ckb">کوردی</option>
-            <option value="ar">العربية</option>
-            <option value="en">EN</option>
-          </select>
 
           <button
             type="button"
-            className="kc-icon-btn"
-            aria-label="Toggle Theme"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            className={`kc-circle-action-btn ${showFeedSearchBar ? 'active' : ''}`}
+            aria-label="Search"
+            title="گەڕان"
+            onClick={() => {
+              setActiveTab('home');
+              setShowFeedSearchBar((v) => !v);
+            }}
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <Search size={19} />
           </button>
 
-          <button type="button" className="kc-btn" onClick={() => setAccountOpen(true)}>
-            <UserCircle size={18} />
-            <span>@{currentUser.username}</span>
-            {renderUserBadge(currentUser)}
+          <button
+            type="button"
+            className={`kc-circle-action-btn ${activeTab === 'chats' ? 'active' : ''}`}
+            aria-label={t.navChats}
+            title={t.navChats}
+            onClick={() => setActiveTab('chats')}
+          >
+            <MessageCircle size={20} />
+            {chats.length > 0 && <span className="kc-badge-dot">{chats.length}</span>}
           </button>
         </div>
       </header>
@@ -1945,19 +2183,39 @@ export const SocialApp: React.FC = () => {
         </div>
       )}
 
-      {/* MAIN 3-COLUMN LAYOUT */}
+      {/* MAIN 3-COLUMN WORKSPACE */}
       <main className="kc-main-grid">
-        {/* LEFT SIDEBAR */}
+        {/* DESKTOP LEFT NAVIGATION RAIL */}
         <aside className="kc-sidebar">
           <nav className="kc-nav-list" aria-label="Primary Navigation">
             <button
               type="button"
-              className={`kc-nav-btn ${activeTab === 'feed' ? 'active' : ''}`}
-              onClick={() => setActiveTab('feed')}
+              className={`kc-nav-btn ${activeTab === 'home' ? 'active' : ''}`}
+              onClick={() => setActiveTab('home')}
             >
               <span className="kc-nav-btn-inner">
-                <Globe size={18} /> {t.navFeed}
+                <Home size={18} /> {navLabels.home}
               </span>
+            </button>
+            <button
+              type="button"
+              className={`kc-nav-btn ${activeTab === 'reels' ? 'active' : ''}`}
+              onClick={() => setActiveTab('reels')}
+            >
+              <span className="kc-nav-btn-inner">
+                <Film size={18} /> {navLabels.reels}
+              </span>
+              {reelsPosts.length > 0 && <span className="kc-count-mark">{reelsPosts.length}</span>}
+            </button>
+            <button
+              type="button"
+              className={`kc-nav-btn ${activeTab === 'people' ? 'active' : ''}`}
+              onClick={() => setActiveTab('people')}
+            >
+              <span className="kc-nav-btn-inner">
+                <Users size={18} /> {navLabels.people}
+              </span>
+              {friendRequests.length > 0 && <span className="kc-count-mark">{friendRequests.length}</span>}
             </button>
             <button
               type="button"
@@ -1978,11 +2236,9 @@ export const SocialApp: React.FC = () => {
               }}
             >
               <span className="kc-nav-btn-inner">
-                <Bell size={18} /> {t.navAlerts}
+                <Bell size={18} /> {navLabels.alerts}
               </span>
-              {(unreadAlerts > 0 || outboxItems.length > 0) && (
-                <span className="kc-count-mark">{unreadAlerts + outboxItems.length}</span>
-              )}
+              {alertsBadgeCount > 0 && <span className="kc-count-mark">{alertsBadgeCount}</span>}
             </button>
             <button
               type="button"
@@ -1993,24 +2249,28 @@ export const SocialApp: React.FC = () => {
                 <Phone size={18} /> {t.navCalls}
               </span>
             </button>
-            {adminAccess && (
-              <button
-                type="button"
-                className={`kc-nav-btn ${activeTab === 'admin' ? 'active' : ''}`}
-                onClick={() => setActiveTab('admin')}
-              >
-                <span className="kc-nav-btn-inner">
-                  <Shield size={18} /> {t.navAdmin}
-                </span>
-                {reports.filter((r) => r.status === 'open').length > 0 && (
-                  <span className="kc-count-mark">{reports.filter((r) => r.status === 'open').length}</span>
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              className={`kc-nav-btn ${activeTab === 'menu' ? 'active' : ''}`}
+              onClick={() => setActiveTab('menu')}
+            >
+              <span className="kc-nav-btn-inner">
+                <Settings size={18} /> {navLabels.menu}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="kc-nav-btn"
+              onClick={() => setStatusNoteOpen(true)}
+            >
+              <span className="kc-nav-btn-inner">
+                <Smile size={18} /> دۆخی ئێستا
+              </span>
+            </button>
           </nav>
         </aside>
 
-        {/* CENTER WORKSPACE */}
+        {/* CENTER CONTENT COLUMN */}
         <section className="kc-center-col">
           {/* HARD 9.90 GB LOCK BANNER */}
           {mediaLocked && (
@@ -2023,24 +2283,234 @@ export const SocialApp: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 1: FEED & STORIES */}
-          {activeTab === 'feed' && (
+          {/* TAB 1: HOME (Facebook Feed + Tall Stories + Mind Composer) */}
+          {activeTab === 'home' && (
             <>
-              {/* Stories Bar */}
-              <div className="kc-card">
-                <div className="kc-card-title">
-                  <span>{t.storiesTitle}</span>
+              {/* Compact "What's on your mind?" Composer Bar matching Screenshot 2 */}
+              <div className="kc-card" style={{ padding: 12 }}>
+                <div className="kc-fb-composer-bar">
+                  <AvatarImg
+                    user={currentUser}
+                    size={42}
+                    online
+                    onClick={() => setAccountOpen(true)}
+                  />
                   <button
                     type="button"
-                    className="kc-btn"
+                    className="kc-mind-pill-btn"
+                    onClick={() => setComposerExpanded((v) => !v)}
+                  >
+                    {navLabels.whatsOnMind}
+                  </button>
+                  <label
+                    className="kc-circle-action-btn"
+                    title={t.addPhotoVideo}
+                    style={{ opacity: mediaLocked ? 0.5 : 1, cursor: 'pointer' }}
+                  >
+                    <ImagePlus size={20} style={{ color: '#31a24c' }} />
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      hidden
+                      disabled={mediaLocked}
+                      onChange={handleSelectPostFile}
+                    />
+                  </label>
+                </div>
+
+                {/* Expandable Full Post Composer */}
+                {(composerExpanded || postFile || repostTarget || showPollBuilder) && (
+                  <form
+                    onSubmit={(e) => void handleCreatePost(e)}
+                    className="kc-subsection"
+                    style={{ paddingTop: 10, borderTop: '1px solid var(--kc-border)' }}
+                  >
+                    {systemSettings.inlineDbMediaMode && (
+                      <div className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
+                        <Database size={13} style={{ verticalAlign: 'middle' }} /> مۆدی داتابەیس چالاکە: وێنە و ڤیدیۆکان بە کۆد لە ناو داتابەیسدا پاشەکەوت دەکرێن
+                      </div>
+                    )}
+
+                    {repostTarget && (
+                      <div className="kc-repost-card kc-roster-row">
+                        <div>
+                          <span className="kc-meta-line">
+                            <Repeat2 size={13} style={{ verticalAlign: 'middle' }} /> ڕیپۆستکردنی پۆستی @{repostTarget.authorUsername}
+                          </span>
+                          <strong>{repostTarget.text.slice(0, 90) || '[Media]'}</strong>
+                        </div>
+                        <button type="button" className="kc-icon-btn" onClick={() => setRepostTarget(null)}>
+                          <X size={15} />
+                        </button>
+                      </div>
+                    )}
+
+                    <textarea
+                      className="kc-textarea"
+                      placeholder={t.composePlaceholder}
+                      value={postText}
+                      onChange={(e) => setPostText(e.target.value)}
+                    />
+
+                    <div className="kc-btn-row">
+                      <select
+                        aria-label="Feeling"
+                        className="kc-select"
+                        style={{ width: 'auto', minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
+                        value={postFeeling}
+                        onChange={(e) => setPostFeeling(e.target.value)}
+                      >
+                        <option value="">😊 هەست / دۆخ</option>
+                        <option value="😊 دڵخۆش">😊 دڵخۆش</option>
+                        <option value="🔥 پڕجۆش">🔥 پڕجۆش</option>
+                        <option value="💡 بیرکردنەوە">💡 بیرکردنەوە</option>
+                        <option value="🎉 ئاهەنگ">🎉 ئاهەنگ</option>
+                        <option value="☕ پشوو">☕ پشوو</option>
+                      </select>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 140 }}>
+                        <MapPin size={15} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                        <input
+                          className="kc-input"
+                          style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
+                          placeholder="شوێن (نموونە: هەولێر)"
+                          value={postLocation}
+                          onChange={(e) => setPostLocation(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {!postFile && !showPollBuilder && !repostTarget && (
+                      <div className="kc-btn-row">
+                        <span className="kc-meta-line" style={{ display: 'inline' }}>
+                          <Palette size={13} style={{ verticalAlign: 'middle' }} /> ڕەنگی پۆست:
+                        </span>
+                        {(['none', 'ocean', 'sunset', 'emerald', 'violet', 'crimson'] as PostBgTheme[]).map((bg) => (
+                          <button
+                            key={bg}
+                            type="button"
+                            className={`kc-btn ${postBgTheme === bg ? 'primary' : ''}`}
+                            style={{ minHeight: 32, padding: '2px 9px', fontSize: '0.76rem' }}
+                            onClick={() => setPostBgTheme(bg)}
+                          >
+                            {bg === 'none' ? 'ئاسایی' : bg}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {showPollBuilder && (
+                      <div className="kc-poll-box">
+                        <input
+                          className="kc-input"
+                          placeholder="پرسیاری ڕاپرسی بنووسە..."
+                          value={pollQuestion}
+                          onChange={(e) => setPollQuestion(e.target.value)}
+                        />
+                        <input
+                          className="kc-input"
+                          placeholder="بژاردەی ١"
+                          value={pollOpt1}
+                          onChange={(e) => setPollOpt1(e.target.value)}
+                        />
+                        <input
+                          className="kc-input"
+                          placeholder="بژاردەی ٢"
+                          value={pollOpt2}
+                          onChange={(e) => setPollOpt2(e.target.value)}
+                        />
+                        <input
+                          className="kc-input"
+                          placeholder="بژاردەی ٣ (ئیختیاری)"
+                          value={pollOpt3}
+                          onChange={(e) => setPollOpt3(e.target.value)}
+                        />
+                      </div>
+                    )}
+
+                    {postFile && (
+                      <div className="kc-roster-row">
+                        <span className="kc-meta-line">
+                          {postFile.name} · {formatBytes(postFile.size)}
+                        </span>
+                        <button type="button" className="kc-btn" onClick={() => setPostFile(null)}>
+                          <X size={15} />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="kc-roster-row">
+                      <div className="kc-btn-row">
+                        <label className="kc-btn" style={{ opacity: mediaLocked ? 0.5 : 1 }}>
+                          <ImagePlus size={16} />
+                          <span>{mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}</span>
+                          <input
+                            type="file"
+                            accept="image/*,video/*"
+                            hidden
+                            disabled={mediaLocked}
+                            onChange={handleSelectPostFile}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className={`kc-btn ${showPollBuilder ? 'primary' : ''}`}
+                          onClick={() => setShowPollBuilder((v) => !v)}
+                        >
+                          <ListChecks size={16} /> ڕاپرسی
+                        </button>
+                      </div>
+                      <button type="submit" className="kc-btn primary" disabled={postSubmitting}>
+                        <Send size={16} />
+                        <span>{postSubmitting ? '...' : t.publishPost}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {/* Tall Vertical Stories Strip matching Screenshot 2 */}
+              <div className="kc-card" style={{ padding: 12 }}>
+                <div className="kc-tall-stories-row">
+                  <button
+                    type="button"
+                    className="kc-tall-story-card create"
                     onClick={() => setShowStoryComposer((v) => !v)}
                   >
-                    <Plus size={16} /> {t.addStory}
+                    {currentUser.avatarUrl ? (
+                      <img src={currentUser.avatarUrl} alt={currentUser.displayName} className="kc-tall-story-bg" />
+                    ) : (
+                      <div className="kc-tall-story-bg fallback" />
+                    )}
+                    <div className="kc-tall-story-plus">
+                      <Plus size={20} />
+                    </div>
+                    <span className="kc-tall-story-name">{t.addStory}</span>
                   </button>
+
+                  {stories.map((st, idx) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      className="kc-tall-story-card"
+                      style={{ background: st.bgGradient || undefined }}
+                      onClick={() => void handleOpenStory(idx)}
+                    >
+                      {st.mediaUrl && st.mediaKind === 'image' && (
+                        <img src={st.mediaUrl} alt={st.caption || st.authorName} className="kc-tall-story-bg" />
+                      )}
+                      {st.mediaUrl && st.mediaKind === 'video' && (
+                        <video src={st.mediaUrl} className="kc-tall-story-bg" muted playsInline />
+                      )}
+                      <div className="kc-tall-story-ring">
+                        <AvatarImg name={st.authorName} src={st.authorAvatar} size={34} />
+                      </div>
+                      <span className="kc-tall-story-name">{st.caption || st.authorName}</span>
+                    </button>
+                  ))}
                 </div>
 
                 {showStoryComposer && (
-                  <form onSubmit={(e) => void handleCreateStory(e)} className="kc-subsection">
+                  <form onSubmit={(e) => void handleCreateStory(e)} className="kc-subsection" style={{ paddingTop: 10 }}>
                     <input
                       className="kc-input"
                       placeholder={t.storyCaptionPlaceholder}
@@ -2093,203 +2563,27 @@ export const SocialApp: React.FC = () => {
                     </div>
                   </form>
                 )}
-
-                <div className="kc-stories-row">
-                  {stories.length === 0 ? (
-                    <span className="kc-meta-line">هیچ ستۆرییەکی چالاک نییە · یەکەم ستۆری بڵاوبکەرەوە</span>
-                  ) : (
-                    stories.map((st, idx) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        className="kc-story-card"
-                        style={{
-                          cursor: 'pointer',
-                          textAlign: 'start',
-                          color: 'var(--kc-text)',
-                          background: st.bgGradient || undefined,
-                        }}
-                        onClick={() => void handleOpenStory(idx)}
-                      >
-                        {st.mediaUrl && st.mediaKind === 'image' && (
-                          <img src={st.mediaUrl} alt={st.caption || st.authorName} className="kc-story-img" />
-                        )}
-                        {st.mediaUrl && st.mediaKind === 'video' && (
-                          <video src={st.mediaUrl} className="kc-story-img" muted playsInline />
-                        )}
-                        {st.stickerText && (
-                          <span className="kc-meta-line" style={{ color: '#fbbf24', fontWeight: 700 }}>
-                            {st.stickerText}
-                          </span>
-                        )}
-                        <div className="kc-story-caption">{st.caption || st.authorName}</div>
-                        <span className="kc-meta-line">
-                          @{st.authorUsername} · 👁️ {st.viewerUids?.length || 0}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
               </div>
 
-              {/* Post Composer */}
-              <form className="kc-card" onSubmit={(e) => void handleCreatePost(e)}>
-                {systemSettings.inlineDbMediaMode && (
-                  <div className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
-                    <Database size={13} style={{ verticalAlign: 'middle' }} /> مۆدی داتابەیس چالاکە: وێنە و ڤیدیۆکان بە کۆد لە داتابەیسدا پاشەکەوت دەکرێن
-                  </div>
-                )}
-
-                {repostTarget && (
-                  <div className="kc-repost-card kc-roster-row">
-                    <div>
-                      <span className="kc-meta-line">
-                        <Repeat2 size={13} style={{ verticalAlign: 'middle' }} /> ڕیپۆستکردنی پۆستی @{repostTarget.authorUsername}
-                      </span>
-                      <strong>{repostTarget.text.slice(0, 90) || '[Media]'}</strong>
-                    </div>
-                    <button type="button" className="kc-icon-btn" onClick={() => setRepostTarget(null)}>
-                      <X size={15} />
-                    </button>
-                  </div>
-                )}
-
-                <textarea
-                  className="kc-textarea"
-                  placeholder={t.composePlaceholder}
-                  value={postText}
-                  onChange={(e) => setPostText(e.target.value)}
-                />
-
-                <div className="kc-btn-row">
-                  <select
-                    aria-label="Feeling"
-                    className="kc-select"
-                    style={{ width: 'auto', minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
-                    value={postFeeling}
-                    onChange={(e) => setPostFeeling(e.target.value)}
-                  >
-                    <option value="">😊 هەست / دۆخ</option>
-                    <option value="😊 دڵخۆش">😊 دڵخۆش</option>
-                    <option value="🔥 پڕجۆش">🔥 پڕجۆش</option>
-                    <option value="💡 بیرکردنەوە">💡 بیرکردنەوە</option>
-                    <option value="🎉 ئاهەنگ">🎉 ئاهەنگ</option>
-                    <option value="☕ پشوو">☕ پشوو</option>
-                  </select>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 140 }}>
-                    <MapPin size={15} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+              {/* Search Input (when toggled) + Category Filter Chips */}
+              <div className="kc-card" style={{ padding: 10 }}>
+                {showFeedSearchBar && (
+                  <div className="kc-search-pill-box" style={{ marginBottom: 6 }}>
+                    <Search size={17} style={{ color: 'var(--kc-muted)' }} />
                     <input
-                      className="kc-input"
-                      style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
-                      placeholder="شوێن (نموونە: هەولێر)"
-                      value={postLocation}
-                      onChange={(e) => setPostLocation(e.target.value)}
+                      className="kc-search-bare"
+                      placeholder="گەڕان لە پۆست، @یوزەر، یان شوێن..."
+                      value={feedSearch}
+                      onChange={(e) => setFeedSearch(e.target.value)}
+                      autoFocus
                     />
-                  </div>
-                </div>
-
-                {!postFile && !showPollBuilder && !repostTarget && (
-                  <div className="kc-btn-row">
-                    <span className="kc-meta-line" style={{ display: 'inline' }}>
-                      <Palette size={13} style={{ verticalAlign: 'middle' }} /> ڕەنگی پۆست:
-                    </span>
-                    {(['none', 'ocean', 'sunset', 'emerald', 'violet', 'crimson'] as PostBgTheme[]).map((bg) => (
-                      <button
-                        key={bg}
-                        type="button"
-                        className={`kc-btn ${postBgTheme === bg ? 'primary' : ''}`}
-                        style={{ minHeight: 32, padding: '2px 9px', fontSize: '0.76rem' }}
-                        onClick={() => setPostBgTheme(bg)}
-                      >
-                        {bg === 'none' ? 'ئاسایی' : bg}
+                    {feedSearch && (
+                      <button type="button" className="kc-msg-tool-btn" onClick={() => setFeedSearch('')}>
+                        <X size={16} />
                       </button>
-                    ))}
+                    )}
                   </div>
                 )}
-
-                {showPollBuilder && (
-                  <div className="kc-poll-box">
-                    <input
-                      className="kc-input"
-                      placeholder="پرسیاری ڕاپرسی بنووسە..."
-                      value={pollQuestion}
-                      onChange={(e) => setPollQuestion(e.target.value)}
-                    />
-                    <input
-                      className="kc-input"
-                      placeholder="بژاردەی ١"
-                      value={pollOpt1}
-                      onChange={(e) => setPollOpt1(e.target.value)}
-                    />
-                    <input
-                      className="kc-input"
-                      placeholder="بژاردەی ٢"
-                      value={pollOpt2}
-                      onChange={(e) => setPollOpt2(e.target.value)}
-                    />
-                    <input
-                      className="kc-input"
-                      placeholder="بژاردەی ٣ (ئیختیاری)"
-                      value={pollOpt3}
-                      onChange={(e) => setPollOpt3(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {postFile && (
-                  <div className="kc-roster-row">
-                    <span className="kc-meta-line">
-                      {postFile.name} · {formatBytes(postFile.size)}
-                    </span>
-                    <button type="button" className="kc-btn" onClick={() => setPostFile(null)}>
-                      <X size={15} />
-                    </button>
-                  </div>
-                )}
-                <div className="kc-roster-row">
-                  <div className="kc-btn-row">
-                    <label className="kc-btn" style={{ opacity: mediaLocked ? 0.5 : 1 }}>
-                      <ImagePlus size={16} />
-                      <span>{mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}</span>
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        hidden
-                        disabled={mediaLocked}
-                        onChange={handleSelectPostFile}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className={`kc-btn ${showPollBuilder ? 'primary' : ''}`}
-                      onClick={() => setShowPollBuilder((v) => !v)}
-                    >
-                      <ListChecks size={16} /> ڕاپرسی
-                    </button>
-                  </div>
-                  <button type="submit" className="kc-btn primary" disabled={postSubmitting}>
-                    <Send size={16} />
-                    <span>{t.publishPost}</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Feed Search & Filter Strip */}
-              <div className="kc-card" style={{ padding: 12 }}>
-                <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
-                  <input
-                    className="kc-input"
-                    style={{ minHeight: 40 }}
-                    placeholder="گەڕان لە پۆست، @یوزەر، یان شوێن..."
-                    value={feedSearch}
-                    onChange={(e) => setFeedSearch(e.target.value)}
-                  />
-                  {feedSearch && (
-                    <button type="button" className="kc-icon-btn" onClick={() => setFeedSearch('')}>
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
                 <div className="kc-filter-strip">
                   {(
                     [
@@ -2312,7 +2606,7 @@ export const SocialApp: React.FC = () => {
                 </div>
               </div>
 
-              {/* Posts Feed */}
+              {/* Feed Posts */}
               {filteredPosts.length === 0 ? (
                 <div className="kc-card">
                   <span className="kc-meta-line">{t.noPostsYet}</span>
@@ -2320,10 +2614,6 @@ export const SocialApp: React.FC = () => {
               ) : (
                 filteredPosts.map((post) => {
                   const author = userMap.get(post.authorUid);
-                  const frameCls =
-                    author?.frameStyle && author.frameStyle !== 'none'
-                      ? `kc-frame-${author.frameStyle}`
-                      : '';
                   const pollTotal = post.poll
                     ? post.poll.options.reduce((sum, o) => sum + (o.voterUids?.length || 0), 0)
                     : 0;
@@ -2333,749 +2623,443 @@ export const SocialApp: React.FC = () => {
                   const isSaved = savedPostIds.includes(post.id);
 
                   return (
-                  <article key={post.id} className="kc-card" data-testid={`post-${post.id}`}>
-                    {post.pinned && (
-                      <div className="kc-meta-line" style={{ color: 'var(--kc-accent)', fontWeight: 700 }}>
-                        <Pin size={13} style={{ verticalAlign: 'middle' }} /> پۆستی پینکراو
-                      </div>
-                    )}
-                    <div className="kc-post-head">
-                      <div
-                        className="kc-author-row"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => setSelectedProfileUid(post.authorUid)}
-                      >
-                        <div className={`kc-avatar-circle ${frameCls}`}>
-                          {post.authorName.slice(0, 1).toUpperCase()}
+                    <article key={post.id} className="kc-card kc-feed-card" data-testid={`post-${post.id}`}>
+                      {post.pinned && (
+                        <div className="kc-meta-line" style={{ color: 'var(--kc-accent)', fontWeight: 700 }}>
+                          <Pin size={13} style={{ verticalAlign: 'middle' }} /> پۆستی پینکراو
                         </div>
-                        <div>
-                          <strong>
-                            {post.authorName} {renderUserBadge(author)}
-                            {isUserOnline(author) && <span className="kc-online-dot" title="سەرهێڵ" />}
-                          </strong>
-                          {author?.moodStatus && (
-                            <span className="kc-meta-line" style={{ display: 'inline', marginInlineStart: 6 }}>
-                              · {author.moodStatus}
+                      )}
+                      <div className="kc-post-head">
+                        <div
+                          className="kc-author-row"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setSelectedProfileUid(post.authorUid)}
+                        >
+                          <AvatarImg
+                            user={author}
+                            name={post.authorName}
+                            src={post.authorAvatar}
+                            size={44}
+                            online={isUserOnline(author)}
+                          />
+                          <div>
+                            <strong>
+                              {post.authorName} {renderUserBadge(author)}
+                            </strong>
+                            {author?.moodStatus && (
+                              <span className="kc-meta-line" style={{ display: 'inline', marginInlineStart: 6 }}>
+                                · {author.moodStatus}
+                              </span>
+                            )}
+                            {(post.feeling || post.location) && (
+                              <span className="kc-meta-line" style={{ color: 'var(--kc-accent)' }}>
+                                {post.feeling ? `${post.feeling}` : ''}
+                                {post.feeling && post.location ? ' · ' : ''}
+                                {post.location ? `📍 ${post.location}` : ''}
+                              </span>
+                            )}
+                            <span className="kc-meta-line">
+                              <button
+                                type="button"
+                                className="kc-mention-link"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  setSelectedProfileUid(post.authorUid);
+                                }}
+                              >
+                                @{post.authorUsername}
+                              </button>{' '}
+                              · {formatRelativeTime(post.createdAt, lang)}
+                              {post.editedAt ? ` · ${t.editedTag}` : ''}
+                              {post.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
                             </span>
-                          )}
-                          {(post.feeling || post.location) && (
-                            <span className="kc-meta-line" style={{ color: 'var(--kc-accent)' }}>
-                              {post.feeling ? `${post.feeling}` : ''}
-                              {post.feeling && post.location ? ' · ' : ''}
-                              {post.location ? `📍 ${post.location}` : ''}
-                            </span>
-                          )}
-                          <span className="kc-meta-line">
+                          </div>
+                        </div>
+
+                        <div className="kc-btn-row">
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title="پاشەکەوتکردن"
+                            onClick={() => handleToggleSavePost(post.id)}
+                          >
+                            <Bookmark size={16} style={{ color: isSaved ? 'var(--kc-warn)' : undefined }} />
+                          </button>
+                          {(hasPlusAccess || post.authorUid === currentUser.uid || adminAccess) && (
                             <button
                               type="button"
-                              className="kc-mention-link"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                setSelectedProfileUid(post.authorUid);
+                              className="kc-icon-btn"
+                              title="پینکردنی پۆست"
+                              onClick={() => void handleTogglePinPost(post)}
+                            >
+                              <Pin size={16} style={{ color: post.pinned ? 'var(--kc-accent)' : undefined }} />
+                            </button>
+                          )}
+                          {(post.authorUid === currentUser.uid || adminAccess) && (
+                            <button
+                              type="button"
+                              className="kc-icon-btn"
+                              title={t.edit}
+                              onClick={() => {
+                                setEditingPost(post);
+                                setEditPostText(post.text);
                               }}
                             >
-                              @{post.authorUsername}
-                            </button>{' '}
-                            · {formatRelativeTime(post.createdAt, lang)}
-                            {post.editedAt ? ` · ${t.editedTag}` : ''}
-                            {post.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="kc-btn-row">
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title="پاشەکەوتکردن"
-                          onClick={() => handleToggleSavePost(post.id)}
-                        >
-                          <Bookmark size={16} style={{ color: isSaved ? 'var(--kc-warn)' : undefined }} />
-                        </button>
-                        {(hasPlusAccess || post.authorUid === currentUser.uid || adminAccess) && (
+                              <Edit3 size={16} />
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="kc-icon-btn"
-                            title="پینکردنی پۆست"
-                            onClick={() => void handleTogglePinPost(post)}
-                          >
-                            <Pin size={16} style={{ color: post.pinned ? 'var(--kc-accent)' : undefined }} />
-                          </button>
-                        )}
-                        {(post.authorUid === currentUser.uid || adminAccess) && (
-                          <button
-                            type="button"
-                            className="kc-icon-btn"
-                            title={t.edit}
+                            title={t.share}
                             onClick={() => {
-                              setEditingPost(post);
-                              setEditPostText(post.text);
+                              const url = buildShareLink(
+                                post.mediaKind === 'video' ? { reelId: post.id } : { postId: post.id }
+                              );
+                              void navigator.clipboard?.writeText(url);
+                              showToast(t.copiedToast);
                             }}
                           >
-                            <Edit3 size={16} />
+                            <Share2 size={16} />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.share}
-                          onClick={() => {
-                            const url = buildShareLink({ postId: post.id });
-                            void navigator.clipboard?.writeText(url);
-                            showToast(t.copiedToast);
-                          }}
-                        >
-                          <Share2 size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.report}
-                          onClick={() =>
-                            setReportDraft({
-                              targetType: 'post',
-                              targetId: post.id,
-                              preview: post.text || '[Media Post]',
-                            })
-                          }
-                        >
-                          <Flag size={16} />
-                        </button>
-                        {(post.authorUid === currentUser.uid || adminAccess) && (
                           <button
                             type="button"
                             className="kc-icon-btn"
-                            title={t.delete}
-                            onClick={() => void handleDeletePost(post)}
+                            title={t.report}
+                            onClick={() =>
+                              setReportDraft({
+                                targetType: 'post',
+                                targetId: post.id,
+                                preview: post.text || '[Media Post]',
+                              })
+                            }
                           >
-                            <Trash2 size={16} />
+                            <Flag size={16} />
                           </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {post.text &&
-                      (post.bgTheme && post.bgTheme !== 'none' && !post.mediaUrl ? (
-                        <div className={`kc-post-colored kc-post-bg-${post.bgTheme}`}>
-                          {renderFormattedText(post.text)}
+                          {(post.authorUid === currentUser.uid || adminAccess) && (
+                            <button
+                              type="button"
+                              className="kc-icon-btn"
+                              title={t.delete}
+                              onClick={() => void handleDeletePost(post)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                         </div>
-                      ) : (
-                        <div className="kc-post-body">{renderFormattedText(post.text)}</div>
-                      ))}
-
-                    {post.repostOf && (
-                      <div className="kc-repost-card">
-                        <span className="kc-meta-line">
-                          <Repeat2 size={13} style={{ verticalAlign: 'middle' }} />{' '}
-                          <strong>{post.repostOf.authorName}</strong> (@{post.repostOf.authorUsername})
-                        </span>
-                        <div>{post.repostOf.text}</div>
                       </div>
-                    )}
 
-                    {post.poll && (
-                      <div className="kc-poll-box">
-                        <strong>{post.poll.question}</strong>
-                        {post.poll.options.map((opt) => {
-                          const count = opt.voterUids?.length || 0;
-                          const pct = pollTotal > 0 ? Math.round((count / pollTotal) * 100) : 0;
-                          const voted = opt.voterUids?.includes(currentUser.uid);
+                      {post.text &&
+                        (post.bgTheme && post.bgTheme !== 'none' && !post.mediaUrl ? (
+                          <div className={`kc-post-colored kc-post-bg-${post.bgTheme}`}>
+                            {renderFormattedText(post.text)}
+                          </div>
+                        ) : (
+                          <div className="kc-post-body">{renderFormattedText(post.text)}</div>
+                        ))}
+
+                      {post.repostOf && (
+                        <div className="kc-repost-card">
+                          <span className="kc-meta-line">
+                            <Repeat2 size={13} style={{ verticalAlign: 'middle' }} />{' '}
+                            <strong>{post.repostOf.authorName}</strong> (@{post.repostOf.authorUsername})
+                          </span>
+                          <div>{post.repostOf.text}</div>
+                        </div>
+                      )}
+
+                      {post.poll && (
+                        <div className="kc-poll-box">
+                          <strong>{post.poll.question}</strong>
+                          {post.poll.options.map((opt) => {
+                            const count = opt.voterUids?.length || 0;
+                            const pct = pollTotal > 0 ? Math.round((count / pollTotal) * 100) : 0;
+                            const voted = opt.voterUids?.includes(currentUser.uid);
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                className={`kc-poll-opt ${voted ? 'voted' : ''}`}
+                                onClick={() => void handleVotePoll(post, opt.id)}
+                              >
+                                <span className="kc-poll-bar" style={{ width: `${pct}%` }} />
+                                <span style={{ position: 'relative', zIndex: 1 }}>{opt.text}</span>
+                                <span className="mono" style={{ position: 'relative', zIndex: 1 }}>
+                                  {pct}% ({count})
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {post.mediaUrl && post.mediaKind === 'image' && (
+                        <div className="kc-media-box">
+                          <img src={post.mediaUrl} alt="Post attachment" loading="lazy" />
+                        </div>
+                      )}
+                      {post.mediaUrl && post.mediaKind === 'video' && (
+                        <div className="kc-media-box">
+                          <video
+                            src={post.mediaUrl}
+                            controls
+                            playsInline
+                            onPlay={() => handleRecordView(post.id)}
+                          />
+                        </div>
+                      )}
+
+                      {/* Single reaction per user */}
+                      <div className="kc-reaction-bar">
+                        {reactionChoices.map((emoji) => {
+                          const list = post.reactions?.[emoji] || [];
+                          const mine = list.includes(currentUser.uid);
                           return (
                             <button
-                              key={opt.id}
+                              key={emoji}
                               type="button"
-                              className={`kc-poll-opt ${voted ? 'voted' : ''}`}
-                              onClick={() => void handleVotePoll(post, opt.id)}
+                              className={`kc-reaction-chip ${mine ? 'active' : ''}`}
+                              onClick={() => void handleTogglePostReaction(post, emoji)}
                             >
-                              <span className="kc-poll-bar" style={{ width: `${pct}%` }} />
-                              <span style={{ position: 'relative', zIndex: 1 }}>{opt.text}</span>
-                              <span className="mono" style={{ position: 'relative', zIndex: 1 }}>
-                                {pct}% ({count})
-                              </span>
+                              <span>{emoji}</span>
+                              {list.length > 0 && <span className="mono">{list.length}</span>}
                             </button>
                           );
                         })}
                       </div>
-                    )}
 
-                    {post.mediaUrl && post.mediaKind === 'image' && (
-                      <div className="kc-media-box">
-                        <img src={post.mediaUrl} alt="Post attachment" loading="lazy" />
+                      <div className="kc-post-actions">
+                        <button
+                          type="button"
+                          className={`kc-btn ${post.likedByMe ? 'primary' : ''}`}
+                          onClick={() => void handleToggleLike(post)}
+                        >
+                          <Heart size={16} />
+                          <span className="mono">{post.likesCount}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          onClick={() =>
+                            setOpenCommentsPostId((cur) => (cur === post.id ? null : post.id))
+                          }
+                        >
+                          <MessageCircle size={16} />
+                          <span className="mono">{post.commentsCount}</span>
+                        </button>
+                        {typeof post.viewsCount === 'number' && post.viewsCount > 0 && (
+                          <span className="kc-btn" style={{ cursor: 'default' }}>
+                            <Eye size={16} />
+                            <span className="mono">{post.viewsCount}</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          onClick={() => {
+                            setRepostTarget(post);
+                            setComposerExpanded(true);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                            showToast('پۆستەکە ئامادەکرا بۆ ڕیپۆستکردن');
+                          }}
+                        >
+                          <Repeat2 size={16} />
+                          <span>ڕیپۆست</span>
+                        </button>
                       </div>
-                    )}
-                    {post.mediaUrl && post.mediaKind === 'video' && (
-                      <div className="kc-media-box">
-                        <video src={post.mediaUrl} controls playsInline />
-                      </div>
-                    )}
 
-                    <div className="kc-reaction-bar">
-                      {reactionChoices.map((emoji) => {
-                        const list = post.reactions?.[emoji] || [];
-                        const mine = list.includes(currentUser.uid);
-                        return (
-                          <button
-                            key={emoji}
-                            type="button"
-                            className={`kc-reaction-chip ${mine ? 'active' : ''}`}
-                            onClick={() => void handleTogglePostReaction(post, emoji)}
-                          >
-                            <span>{emoji}</span>
-                            {list.length > 0 && <span className="mono">{list.length}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="kc-post-actions">
-                      <button
-                        type="button"
-                        className={`kc-btn ${post.likedByMe ? 'primary' : ''}`}
-                        onClick={() => void handleToggleLike(post)}
-                      >
-                        <Heart size={16} />
-                        <span className="mono">{post.likesCount}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="kc-btn"
-                        onClick={() =>
-                          setOpenCommentsPostId((cur) => (cur === post.id ? null : post.id))
-                        }
-                      >
-                        <MessageCircle size={16} />
-                        <span className="mono">{post.commentsCount}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="kc-btn"
-                        onClick={() => {
-                          setRepostTarget(post);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                          showToast('پۆستەکە ئامادەکرا بۆ ڕیپۆستکردن');
-                        }}
-                      >
-                        <Repeat2 size={16} />
-                        <span>ڕیپۆست</span>
-                      </button>
-                    </div>
-
-                    {openCommentsPostId === post.id && (
-                      <div className="kc-comments-box">
-                        {openComments.map((c) => (
-                          <div key={c.id} className="kc-comment-item">
-                            <strong>{c.authorName}</strong>{' '}
-                            <span className="kc-meta-line" style={{ display: 'inline' }}>
-                              @{c.authorUsername} · {formatRelativeTime(c.createdAt, lang)}
-                            </span>
-                            <div>{renderFormattedText(c.text)}</div>
+                      {openCommentsPostId === post.id && (
+                        <div className="kc-comments-box">
+                          {openComments.map((c) => (
+                            <div key={c.id} className="kc-comment-item">
+                              <strong>{c.authorName}</strong>{' '}
+                              <span className="kc-meta-line" style={{ display: 'inline' }}>
+                                @{c.authorUsername} · {formatRelativeTime(c.createdAt, lang)}
+                              </span>
+                              <div>{renderFormattedText(c.text)}</div>
+                            </div>
+                          ))}
+                          <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
+                            <input
+                              className="kc-input"
+                              placeholder={t.writeComment}
+                              value={commentInput}
+                              onChange={(e) => setCommentInput(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="kc-btn primary"
+                              onClick={() => void handleAddComment(post)}
+                            >
+                              <Send size={16} />
+                            </button>
                           </div>
-                        ))}
-                        <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
-                          <input
-                            className="kc-input"
-                            placeholder={t.writeComment}
-                            value={commentInput}
-                            onChange={(e) => setCommentInput(e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            className="kc-btn primary"
-                            onClick={() => void handleAddComment(post)}
-                          >
-                            <Send size={16} />
-                          </button>
                         </div>
-                      </div>
-                    )}
-                  </article>
+                      )}
+                    </article>
                   );
                 })
               )}
             </>
           )}
 
-          {/* TAB 2: CHATS & GROUPS */}
-          {activeTab === 'chats' && (
-            <div className="kc-chat-workspace">
-              <div className="kc-chat-list-pane">
-                <div className="kc-roster-row">
-                  <strong>{t.chatsTitle}</strong>
-                  <button
-                    type="button"
-                    className="kc-btn primary"
-                    onClick={() => setShowCreateChat((v) => !v)}
-                  >
-                    <Plus size={16} />
-                  </button>
-                </div>
+          {/* TAB 2: REELS (Vertical Videos Showcase) */}
+          {activeTab === 'reels' && (
+            <ReelsView
+              t={t}
+              lang={lang}
+              reels={reelsPosts}
+              userMap={userMap}
+              currentUser={currentUser}
+              mediaLocked={mediaLocked}
+              onUploadReelFile={handleUploadReelFile}
+              onToggleLike={handleToggleLike}
+              onToggleFollow={handleToggleFollow}
+              onOpenProfile={(uid) => setSelectedProfileUid(uid)}
+              onRecordView={handleRecordView}
+              onAddComment={handleAddCommentText}
+              onToast={showToast}
+            />
+          )}
 
-                {/* Join / Find by @handle */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void handleJoinOrOpenByHandle(joinHandleInput);
-                  }}
-                  className="kc-btn-row"
-                  style={{ flexWrap: 'nowrap' }}
-                >
-                  <input
-                    className="kc-input"
-                    placeholder={t.joinByHandlePlaceholder}
-                    value={joinHandleInput}
-                    onChange={(e) => setJoinHandleInput(e.target.value)}
-                  />
-                  <button type="submit" className="kc-btn" title={t.joinAction}>
-                    <Search size={16} />
-                  </button>
-                </form>
+          {/* TAB 3: PEOPLE DIRECTORY & STORIES */}
+          {activeTab === 'people' && (
+            <PeopleDirectoryView
+              lang={lang}
+              currentUser={currentUser}
+              users={users}
+              stories={stories}
+              friendRequests={friendRequests}
+              onOpenStory={(idx) => void handleOpenStory(idx)}
+              onCreateStoryClick={() => {
+                setActiveTab('home');
+                setShowStoryComposer(true);
+              }}
+              onOpenProfile={(uid) => setSelectedProfileUid(uid)}
+              onStartDm={(username) => void handleStartDmByUsername(username)}
+              onToggleFollow={handleToggleFollow}
+              onSendFriendRequest={handleSendFriendRequest}
+              onRespondFriendRequest={handleRespondFriendRequest}
+            />
+          )}
 
-                {showCreateChat && (
-                  <form onSubmit={(e) => void handleCreateChat(e)} className="kc-subsection">
-                    <select
-                      className="kc-select"
-                      value={newChatKind}
-                      onChange={(e) => setNewChatKind(e.target.value as 'group' | 'channel' | 'dm')}
-                    >
-                      <option value="group">{t.groupKind}</option>
-                      <option value="channel">{t.channelKind}</option>
-                      <option value="dm">{t.dmKind}</option>
-                    </select>
-                    <input
-                      className="kc-input"
-                      placeholder={t.groupTitleLabel}
-                      value={newChatTitle}
-                      onChange={(e) => setNewChatTitle(e.target.value)}
-                    />
-                    <input
-                      className="kc-input mono"
-                      placeholder={t.handleLabel}
-                      value={newChatHandle}
-                      onChange={(e) => setNewChatHandle(e.target.value)}
-                    />
-                    <button type="submit" className="kc-btn primary">
-                      {t.createAction}
-                    </button>
-                  </form>
-                )}
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {chats.map((ch) => (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      className={`kc-chat-item ${activeChatId === ch.id ? 'active' : ''}`}
-                      onClick={() => setActiveChatId(ch.id)}
-                    >
-                      <strong>{ch.title}</strong>
-                      <span className="kc-meta-line">
-                        @{ch.handle} · {ch.lastMessagePreview || ch.kind}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+          {/* TAB 4: NOTIFICATIONS & FRIEND REQUESTS (Screenshot 3 Style) */}
+          {activeTab === 'alerts' && (
+            <>
+              <div className="kc-section-header">
+                <h2 className="kc-page-title">{navLabels.alerts}</h2>
               </div>
 
-              {/* Active Chat Thread */}
-              <div className="kc-chat-thread-pane">
-                {!activeChat ? (
-                  <div style={{ padding: 24, margin: 'auto', textAlign: 'center' }}>
-                    <MessageSquare size={32} className="kc-accent-icon" />
-                    <p className="kc-meta-line">{t.noChatSelected}</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="kc-chat-thread-header">
-                      <div style={{ cursor: 'pointer' }} onClick={() => setChatInfoOpen(true)}>
-                        <strong>{activeChat.title}</strong>
-                        <span className="kc-meta-line">
-                          @{activeChat.handle} · {activeChat.memberUids.length} ئەندام
-                          {activeChat.inviteCode ? ` · ${activeChat.inviteCode}` : ''}
-                        </span>
+              {/* Incoming Friend Requests */}
+              {friendRequests.length > 0 && (
+                <div className="kc-card">
+                  <h3 className="kc-card-title">
+                    <span>داواکارییەکانی هاوڕێیەتی ({friendRequests.length})</span>
+                  </h3>
+                  {friendRequests.map((req) => (
+                    <div key={req.id} className="kc-people-row">
+                      <div
+                        className="kc-author-row"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setSelectedProfileUid(req.fromUid)}
+                      >
+                        <AvatarImg name={req.fromName} src={req.fromAvatar} size={50} />
+                        <div>
+                          <strong>{req.fromName}</strong>
+                          <span className="kc-meta-line">
+                            @{req.fromUsername} · {formatRelativeTime(req.createdAt, lang)}
+                          </span>
+                        </div>
                       </div>
-
                       <div className="kc-btn-row">
                         <button
                           type="button"
-                          className="kc-icon-btn"
-                          title="گەڕان لە نامەکاندا"
-                          onClick={() => setShowChatSearch((v) => !v)}
+                          className="kc-btn primary"
+                          style={{ minHeight: 38, padding: '4px 12px' }}
+                          onClick={() => void handleRespondFriendRequest(req, 'accepted')}
                         >
-                          <Search size={17} />
+                          <Check size={15} /> پەسەندکردن
                         </button>
                         <button
                           type="button"
                           className="kc-icon-btn"
-                          title={mutedChats.includes(activeChat.id) ? 'لابردنی میوت' : 'میوتکردن'}
-                          onClick={() => handleToggleMuteChat(activeChat.id)}
+                          style={{ minHeight: 38, minWidth: 38 }}
+                          onClick={() => void handleRespondFriendRequest(req, 'rejected')}
+                          aria-label="Decline"
                         >
-                          {mutedChats.includes(activeChat.id) ? <BellOff size={17} /> : <Bell size={17} />}
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.callOnlineAudio}
-                          onClick={() => launchCall('online', 'audio')}
-                        >
-                          <Phone size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.callOnlineVideo}
-                          onClick={() => launchCall('online', 'video')}
-                        >
-                          <Video size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.callOfflineDirect}
-                          onClick={() => launchCall('offline_direct', 'audio')}
-                        >
-                          <WifiOff size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.callOfflineGroup}
-                          onClick={() => launchCall('offline_group', 'audio')}
-                        >
-                          <Users size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title={t.share}
-                          onClick={() => {
-                            const url = buildShareLink({ joinHandle: activeChat.handle });
-                            void navigator.clipboard?.writeText(url);
-                            showToast(t.copiedToast);
-                          }}
-                        >
-                          <Share2 size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-icon-btn"
-                          title="ڕێکخستنی گروپ و ئەندامان"
-                          onClick={() => setChatInfoOpen(true)}
-                        >
-                          <Settings size={17} />
+                          <X size={16} />
                         </button>
                       </div>
                     </div>
+                  ))}
+                </div>
+              )}
 
-                    {showChatSearch && (
-                      <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--kc-border)' }}>
-                        <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
-                          <input
-                            className="kc-input"
-                            style={{ minHeight: 36 }}
-                            placeholder="گەڕان لە ناو ئەم چاتەدا..."
-                            value={chatSearchQuery}
-                            onChange={(e) => setChatSearchQuery(e.target.value)}
-                          />
-                          {chatSearchQuery && (
-                            <button type="button" className="kc-icon-btn" onClick={() => setChatSearchQuery('')}>
-                              <X size={15} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {activeChat.pinnedMessageId &&
-                      (() => {
-                        const pinnedMsg = activeMessages.find((x) => x.id === activeChat.pinnedMessageId);
-                        if (!pinnedMsg) return null;
-                        return (
-                          <div className="kc-pinned-banner">
-                            <span>
-                              <Pin size={13} style={{ verticalAlign: 'middle' }} /> <strong>{pinnedMsg.senderName}:</strong>{' '}
-                              {pinnedMsg.text.slice(0, 70)}
-                            </span>
-                            {(adminAccess ||
-                              activeChat.createdBy === currentUser.uid ||
-                              (activeChat.adminUids || []).includes(currentUser.uid) ||
-                              hasPlusAccess) && (
-                              <button
-                                type="button"
-                                className="kc-msg-tool-btn"
-                                onClick={() => void handlePinChatMessage(activeChat, pinnedMsg.id)}
-                              >
-                                <X size={14} />
-                              </button>
-                            )}
+              {/* People You May Know Suggestions */}
+              {users.filter((u) => u.uid !== currentUser.uid && !sqliteStore.isFollowing(currentUser.uid, u.uid)).length > 0 && (
+                <div className="kc-card">
+                  <h3 className="kc-card-title">کەسانی نزیک · People you may know</h3>
+                  {users
+                    .filter((u) => u.uid !== currentUser.uid && !sqliteStore.isFollowing(currentUser.uid, u.uid))
+                    .slice(0, 4)
+                    .map((u) => (
+                      <div key={u.uid} className="kc-people-row">
+                        <div
+                          className="kc-author-row"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setSelectedProfileUid(u.uid)}
+                        >
+                          <AvatarImg user={u} size={46} online={isUserOnline(u)} />
+                          <div>
+                            <strong>{u.displayName}</strong>
+                            <span className="kc-meta-line">@{u.username}</span>
                           </div>
-                        );
-                      })()}
+                        </div>
+                        <button
+                          type="button"
+                          className="kc-btn primary"
+                          style={{ minHeight: 36, padding: '4px 12px', fontSize: '0.82rem' }}
+                          onClick={() => void handleSendFriendRequest(u)}
+                        >
+                          <UserPlus size={15} /> زیادکردن
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
 
+              {/* Activity Notifications */}
+              <div className="kc-card">
+                <h3 className="kc-card-title">{t.navAlerts}</h3>
+                {notifications.length === 0 ? (
+                  <span className="kc-meta-line">{t.noResults}</span>
+                ) : (
+                  notifications.map((n) => (
                     <div
-                      className={`kc-messages-scroll ${
-                        currentUser.chatWallpaper && currentUser.chatWallpaper !== 'default'
-                          ? `kc-wallpaper-${currentUser.chatWallpaper}`
-                          : ''
-                      }`}
+                      key={n.id}
+                      className="kc-comment-item kc-roster-row"
+                      style={{ cursor: n.refChatId || n.refPostId ? 'pointer' : undefined }}
+                      onClick={() => {
+                        if (n.refChatId) {
+                          setActiveChatId(n.refChatId);
+                          setActiveTab('chats');
+                        } else if (n.refPostId) {
+                          setOpenCommentsPostId(n.refPostId);
+                          setActiveTab('home');
+                        }
+                      }}
                     >
-                      {filteredMessages.map((m) => {
-                        const mine = m.senderUid === currentUser.uid;
-                        const senderProfile = userMap.get(m.senderUid);
-                        const msgReactChoices = hasPlusAccess ? ['👍', '❤️', '😂', '🔥', '💎'] : ['👍', '❤️', '😂'];
-                        return (
-                          <div key={m.id} className={`kc-msg-bubble ${mine ? 'mine' : ''}`}>
-                            <span
-                              className="kc-meta-line"
-                              style={{ cursor: 'pointer' }}
-                              onClick={() => setSelectedProfileUid(m.senderUid)}
-                            >
-                              <strong>
-                                {m.senderName} {renderUserBadge(senderProfile)}
-                              </strong>{' '}
-                              (@{m.senderUsername}) · {formatRelativeTime(m.createdAt, lang)}
-                              {m.editedAt ? ` · ${t.editedTag}` : ''}
-                              {m.expiresAt ? ' · ⏳ سناپ' : ''}
-                              {m.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
-                            </span>
-
-                            {m.replyToId && !m.deleted && (
-                              <div className="kc-reply-quote">
-                                {t.replyingTo} {m.replyToSender}: {m.replyToPreview}
-                              </div>
-                            )}
-
-                            {m.deleted ? (
-                              <em className="kc-meta-line">{t.deletedMessage}</em>
-                            ) : (
-                              <>
-                                {m.text && <div className="kc-post-body">{renderFormattedText(m.text)}</div>}
-                                {m.mediaUrl && m.mediaKind === 'image' && (
-                                  <img
-                                    src={m.mediaUrl}
-                                    alt="Attachment"
-                                    style={{ maxWidth: 260, borderRadius: 8 }}
-                                  />
-                                )}
-                                {m.mediaUrl && m.mediaKind === 'video' && (
-                                  <video src={m.mediaUrl} controls playsInline style={{ maxWidth: 260, borderRadius: 8 }} />
-                                )}
-                                {m.mediaUrl && m.mediaKind === 'audio' && (
-                                  <audio src={m.mediaUrl} controls playsInline style={{ maxWidth: 240 }} />
-                                )}
-                              </>
-                            )}
-
-                            {!m.deleted && (
-                              <>
-                                <div className="kc-reaction-bar">
-                                  {msgReactChoices.map((emoji) => {
-                                    const list = m.reactions?.[emoji] || [];
-                                    const hasMine = list.includes(currentUser.uid);
-                                    return (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        className={`kc-reaction-chip ${hasMine ? 'active' : ''}`}
-                                        style={{ minHeight: 24, fontSize: '0.74rem', padding: '1px 6px' }}
-                                        onClick={() => void handleToggleMsgReaction(m, emoji)}
-                                      >
-                                        <span>{emoji}</span>
-                                        {list.length > 0 && <span className="mono">{list.length}</span>}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                                <div className="kc-msg-tools">
-                                  <button
-                                    type="button"
-                                    className="kc-msg-tool-btn"
-                                    onClick={() => {
-                                      setEditTarget(null);
-                                      setReplyTarget(m);
-                                    }}
-                                  >
-                                    <Reply size={13} /> {t.reply}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="kc-msg-tool-btn"
-                                    onClick={() => setForwardTarget(m)}
-                                  >
-                                    <Forward size={13} /> ناردن
-                                  </button>
-                                  {(adminAccess ||
-                                    hasPlusAccess ||
-                                    activeChat.createdBy === currentUser.uid ||
-                                    (activeChat.adminUids || []).includes(currentUser.uid)) && (
-                                    <button
-                                      type="button"
-                                      className="kc-msg-tool-btn"
-                                      onClick={() => void handlePinChatMessage(activeChat, m.id)}
-                                    >
-                                      <Pin size={13} /> پین
-                                    </button>
-                                  )}
-                                  {(mine || adminAccess) && (
-                                    <button
-                                      type="button"
-                                      className="kc-msg-tool-btn"
-                                      onClick={() => {
-                                        setReplyTarget(null);
-                                        setEditTarget(m);
-                                        setMsgInput(m.text);
-                                      }}
-                                    >
-                                      <Edit3 size={13} /> {t.edit}
-                                    </button>
-                                  )}
-                                  {(mine || adminAccess) && (
-                                    <button
-                                      type="button"
-                                      className="kc-msg-tool-btn"
-                                      onClick={() => void handleDeleteMessage(m)}
-                                    >
-                                      <Trash2 size={13} /> {t.delete}
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="kc-msg-tool-btn"
-                                    onClick={() =>
-                                      setReportDraft({
-                                        targetType: 'message',
-                                        targetId: m.id,
-                                        chatId: activeChat.id,
-                                        preview: m.text || `[${m.mediaKind}]`,
-                                      })
-                                    }
-                                  >
-                                    <Flag size={13} /> {t.report}
-                                  </button>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {activeChat.kind === 'channel' &&
-                    !adminAccess &&
-                    activeChat.createdBy !== currentUser.uid &&
-                    !(activeChat.adminUids || []).includes(currentUser.uid) ? (
-                      <div className="kc-chat-composer" style={{ textAlign: 'center' }}>
-                        <span className="kc-meta-line">تەنها خاوەن و ئەدمینی کەناڵ دەتوانن پۆست بکەن</span>
+                      <div>
+                        <strong>{n.title}</strong>
+                        <div className="kc-meta-line">{n.body}</div>
                       </div>
-                    ) : (
-                      <form className="kc-chat-composer" onSubmit={(e) => void handleSendMessage(e)}>
-                        {replyTarget && (
-                          <div className="kc-reply-quote kc-roster-row">
-                            <span>
-                              {t.replyingTo} {replyTarget.senderName}: {replyTarget.text.slice(0, 60)}
-                            </span>
-                            <button type="button" className="kc-msg-tool-btn" onClick={() => setReplyTarget(null)}>
-                              <X size={14} />
-                            </button>
-                          </div>
-                        )}
-                        {editTarget && (
-                          <div className="kc-reply-quote kc-roster-row">
-                            <span>{t.edit}: {editTarget.text.slice(0, 60)}</span>
-                            <button
-                              type="button"
-                              className="kc-msg-tool-btn"
-                              onClick={() => {
-                                setEditTarget(null);
-                                setMsgInput('');
-                              }}
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        )}
-                        {msgFile && (
-                          <div className="kc-roster-row">
-                            <span className="kc-meta-line">{msgFile.name} · {formatBytes(msgFile.size)}</span>
-                            <button type="button" className="kc-msg-tool-btn" onClick={() => setMsgFile(null)}>
-                              <X size={14} />
-                            </button>
-                          </div>
-                        )}
-
-                        <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
-                          <label
-                            className="kc-icon-btn"
-                            title={mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}
-                            style={{ opacity: mediaLocked ? 0.45 : 1 }}
-                          >
-                            <ImagePlus size={18} />
-                            <input
-                              type="file"
-                              accept="image/*,video/*,audio/*"
-                              hidden
-                              disabled={mediaLocked}
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, f.size)) {
-                                  showToast(STORAGE_LOCKED_MESSAGE_KU);
-                                  return;
-                                }
-                                setMsgFile(f || null);
-                              }}
-                            />
-                          </label>
-
-                          <button
-                            type="button"
-                            className={`kc-icon-btn ${recordingVoice ? 'danger' : ''}`}
-                            disabled={mediaLocked && !recordingVoice}
-                            title={mediaLocked ? t.quotaLockedMessage : t.recordVoice}
-                            onClick={() => void handleToggleChatVoiceRecord()}
-                          >
-                            {recordingVoice ? <Square size={16} /> : <Mic size={18} />}
-                          </button>
-
-                          {hasPlusAccess && (
-                            <select
-                              aria-label="Snap Disappearing Timer"
-                              title="نامەی خۆسڕینەوەی سناپچات"
-                              className="kc-select"
-                              style={{ width: 'auto', minHeight: 44, padding: '4px 8px', fontSize: '0.8rem' }}
-                              value={msgExpireSec}
-                              onChange={(e) => setMsgExpireSec(Number(e.target.value))}
-                            >
-                              <option value={0}>⏳</option>
-                              <option value={30}>30s</option>
-                              <option value={300}>5m</option>
-                              <option value={86400}>24h</option>
-                            </select>
-                          )}
-
-                          <input
-                            className="kc-input"
-                            placeholder={
-                              recordingVoice
-                                ? `${t.recordVoice} (${formatCallDuration(voiceSec)})`
-                                : t.typeMessagePlaceholder
-                            }
-                            value={msgInput}
-                            onChange={(e) => setMsgInput(e.target.value)}
-                          />
-
-                          <button type="submit" className="kc-btn primary">
-                            <Send size={16} />
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </>
+                      {!n.read && <span className="kc-online-dot" style={{ background: 'var(--kc-accent)' }} />}
+                    </div>
+                  ))
                 )}
               </div>
-            </div>
-          )}
 
-          {/* TAB 3: ALERTS & OUTBOX */}
-          {activeTab === 'alerts' && (
-            <>
+              {/* Sync Outbox Queue */}
               <div className="kc-card">
                 <div className="kc-card-title">
                   <span>{t.outboxQueueTitle} ({outboxItems.length})</span>
@@ -3107,24 +3091,592 @@ export const SocialApp: React.FC = () => {
                   ))
                 )}
               </div>
-
-              <div className="kc-card">
-                <h3 className="kc-card-title">{t.navAlerts}</h3>
-                {notifications.length === 0 ? (
-                  <span className="kc-meta-line">{t.noResults}</span>
-                ) : (
-                  notifications.map((n) => (
-                    <div key={n.id} className="kc-comment-item">
-                      <strong>{n.title}</strong>
-                      <div className="kc-meta-line">{n.body}</div>
-                    </div>
-                  ))
-                )}
-              </div>
             </>
           )}
 
-          {/* TAB 4: CALLING HUB */}
+          {/* TAB 5: MENU & SETTINGS (Screenshots 5 & 6 + Admin tafteshok@gmail.com) */}
+          {activeTab === 'menu' && (
+            <MenuAndSettingsView
+              t={t}
+              lang={lang}
+              theme={theme}
+              currentUser={currentUser}
+              adminAccess={adminAccess}
+              hasPlusAccess={hasPlusAccess}
+              systemSettings={systemSettings}
+              quota={quota}
+              chats={chats}
+              users={users}
+              reports={reports}
+              friendRequestsCount={friendRequests.length}
+              savedCount={savedPostIds.length}
+              onChangeLang={setLang}
+              onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              onOpenAccount={() => setAccountOpen(true)}
+              onOpenPlus={() => setPlusHubOpen(true)}
+              onOpenStatusNote={() => setStatusNoteOpen(true)}
+              onOpenChats={() => setActiveTab('chats')}
+              onOpenCreateGroup={() => {
+                setShowCreateChat(true);
+                setActiveTab('chats');
+              }}
+              onOpenPeopleRequests={() => setActiveTab('people')}
+              onOpenSavedPosts={() => {
+                setFeedFilter('saved');
+                setActiveTab('home');
+              }}
+              onOpenCalls={() => setActiveTab('calls')}
+              onUploadAvatar={handleUploadAvatar}
+              onToggleInlineDbMedia={handleToggleSystemInlineMedia}
+              onAdminBroadcast={handleAdminBroadcast}
+              onAdminDeleteChat={handleAdminDeleteChat}
+              onOpenChat={(chatId) => {
+                setActiveChatId(chatId);
+                setActiveTab('chats');
+              }}
+              onResolveReport={handleResolveReport}
+              onAdminUserPatch={handleAdminUserPatch}
+              onUpdateQuota={setQuota}
+              onToast={showToast}
+            />
+          )}
+
+          {/* MESSENGER CHATS & GROUPS VIEW (Screenshot 1 Style Strip + Thread) */}
+          {activeTab === 'chats' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {/* Active People & Status Notes Strip (Screenshot 1 Style) */}
+              <div className="kc-card" style={{ padding: '10px 12px' }}>
+                <div className="kc-active-notes-strip">
+                  <button
+                    type="button"
+                    className="kc-note-chip-card"
+                    onClick={() => setStatusNoteOpen(true)}
+                  >
+                    {currentUser.statusNote && (
+                      <span className="kc-note-mini-bubble">{currentUser.statusNote}</span>
+                    )}
+                    <AvatarImg user={currentUser} size={54} online />
+                    <span className="kc-meta-line" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
+                      + دۆخی تۆ
+                    </span>
+                  </button>
+
+                  {activeStripUsers.map((u) => (
+                    <button
+                      key={u.uid}
+                      type="button"
+                      className="kc-note-chip-card"
+                      onClick={() => void handleStartDmByUsername(u.username)}
+                    >
+                      {u.statusNote && (
+                        <span className="kc-note-mini-bubble">{u.statusNote}</span>
+                      )}
+                      <AvatarImg user={u} size={54} online={isUserOnline(u)} />
+                      <span
+                        className="kc-meta-line"
+                        style={{
+                          fontSize: '0.72rem',
+                          maxWidth: 72,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {u.displayName.split(' ')[0]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="kc-chat-workspace">
+                <div className="kc-chat-list-pane">
+                  <div className="kc-roster-row">
+                    <strong>{t.chatsTitle}</strong>
+                    <button
+                      type="button"
+                      className="kc-btn primary"
+                      onClick={() => setShowCreateChat((v) => !v)}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleJoinOrOpenByHandle(joinHandleInput);
+                    }}
+                    className="kc-btn-row"
+                    style={{ flexWrap: 'nowrap' }}
+                  >
+                    <input
+                      className="kc-input"
+                      placeholder={t.joinByHandlePlaceholder}
+                      value={joinHandleInput}
+                      onChange={(e) => setJoinHandleInput(e.target.value)}
+                    />
+                    <button type="submit" className="kc-btn" title={t.joinAction}>
+                      <Search size={16} />
+                    </button>
+                  </form>
+
+                  {showCreateChat && (
+                    <form onSubmit={(e) => void handleCreateChat(e)} className="kc-subsection">
+                      <select
+                        className="kc-select"
+                        value={newChatKind}
+                        onChange={(e) => setNewChatKind(e.target.value as 'group' | 'channel' | 'dm')}
+                      >
+                        <option value="group">{t.groupKind}</option>
+                        <option value="channel">{t.channelKind}</option>
+                        <option value="dm">{t.dmKind}</option>
+                      </select>
+                      <input
+                        className="kc-input"
+                        placeholder={t.groupTitleLabel}
+                        value={newChatTitle}
+                        onChange={(e) => setNewChatTitle(e.target.value)}
+                      />
+                      <input
+                        className="kc-input mono"
+                        placeholder={t.handleLabel}
+                        value={newChatHandle}
+                        onChange={(e) => setNewChatHandle(e.target.value)}
+                      />
+                      <button type="submit" className="kc-btn primary">
+                        {t.createAction}
+                      </button>
+                    </form>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {chats.map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        className={`kc-chat-item ${activeChatId === ch.id ? 'active' : ''}`}
+                        onClick={() => setActiveChatId(ch.id)}
+                      >
+                        <strong>{ch.title}</strong>
+                        <span className="kc-meta-line">
+                          @{ch.handle} · {ch.lastMessagePreview || ch.kind}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Active Chat Thread */}
+                <div className="kc-chat-thread-pane">
+                  {!activeChat ? (
+                    <div style={{ padding: 24, margin: 'auto', textAlign: 'center' }}>
+                      <MessageSquare size={32} className="kc-accent-icon" />
+                      <p className="kc-meta-line">{t.noChatSelected}</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="kc-chat-thread-header">
+                        <div className="kc-btn-row" style={{ flex: 1 }}>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            onClick={() => setActiveChatId(null)}
+                            aria-label="Back to chat list"
+                          >
+                            {lang === 'en' ? <ArrowLeft size={17} /> : <ArrowRight size={17} />}
+                          </button>
+                          <div style={{ cursor: 'pointer' }} onClick={() => setChatInfoOpen(true)}>
+                            <strong>{activeChat.title}</strong>
+                            <span className="kc-meta-line">
+                              @{activeChat.handle} · {activeChat.memberUids.length} ئەندام
+                              {activeChat.inviteCode ? ` · ${activeChat.inviteCode}` : ''}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="kc-btn-row">
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title="گەڕان لە نامەکاندا"
+                            onClick={() => setShowChatSearch((v) => !v)}
+                          >
+                            <Search size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={mutedChats.includes(activeChat.id) ? 'لابردنی میوت' : 'میوتکردن'}
+                            onClick={() => handleToggleMuteChat(activeChat.id)}
+                          >
+                            {mutedChats.includes(activeChat.id) ? <BellOff size={17} /> : <Bell size={17} />}
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.callOnlineAudio}
+                            onClick={() => launchCall('online', 'audio')}
+                          >
+                            <Phone size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.callOnlineVideo}
+                            onClick={() => launchCall('online', 'video')}
+                          >
+                            <Video size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.callOfflineDirect}
+                            onClick={() => launchCall('offline_direct', 'audio')}
+                          >
+                            <WifiOff size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.callOfflineGroup}
+                            onClick={() => launchCall('offline_group', 'audio')}
+                          >
+                            <Users size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.share}
+                            onClick={() => {
+                              const url = buildShareLink({ joinHandle: activeChat.handle });
+                              void navigator.clipboard?.writeText(url);
+                              showToast(t.copiedToast);
+                            }}
+                          >
+                            <Share2 size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title="ڕێکخستنی گروپ و ئەندامان"
+                            onClick={() => setChatInfoOpen(true)}
+                          >
+                            <Settings size={17} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {showChatSearch && (
+                        <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--kc-border)' }}>
+                          <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
+                            <input
+                              className="kc-input"
+                              style={{ minHeight: 36 }}
+                              placeholder="گەڕان لە ناو ئەم چاتەدا..."
+                              value={chatSearchQuery}
+                              onChange={(e) => setChatSearchQuery(e.target.value)}
+                            />
+                            {chatSearchQuery && (
+                              <button type="button" className="kc-icon-btn" onClick={() => setChatSearchQuery('')}>
+                                <X size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeChat.pinnedMessageId &&
+                        (() => {
+                          const pinnedMsg = activeMessages.find((x) => x.id === activeChat.pinnedMessageId);
+                          if (!pinnedMsg) return null;
+                          return (
+                            <div className="kc-pinned-banner">
+                              <span>
+                                <Pin size={13} style={{ verticalAlign: 'middle' }} /> <strong>{pinnedMsg.senderName}:</strong>{' '}
+                                {pinnedMsg.text.slice(0, 70)}
+                              </span>
+                              {(adminAccess ||
+                                activeChat.createdBy === currentUser.uid ||
+                                (activeChat.adminUids || []).includes(currentUser.uid) ||
+                                hasPlusAccess) && (
+                                <button
+                                  type="button"
+                                  className="kc-msg-tool-btn"
+                                  onClick={() => void handlePinChatMessage(activeChat, pinnedMsg.id)}
+                                >
+                                  <X size={14} />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                      <div
+                        className={`kc-messages-scroll ${
+                          currentUser.chatWallpaper && currentUser.chatWallpaper !== 'default'
+                            ? `kc-wallpaper-${currentUser.chatWallpaper}`
+                            : ''
+                        }`}
+                      >
+                        {filteredMessages.map((m) => {
+                          const mine = m.senderUid === currentUser.uid;
+                          const senderProfile = userMap.get(m.senderUid);
+                          const msgReactChoices = hasPlusAccess ? ['👍', '❤️', '😂', '🔥', '💎'] : ['👍', '❤️', '😂'];
+                          return (
+                            <div key={m.id} className={`kc-msg-bubble ${mine ? 'mine' : ''}`}>
+                              <span
+                                className="kc-meta-line"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => setSelectedProfileUid(m.senderUid)}
+                              >
+                                <strong>
+                                  {m.senderName} {renderUserBadge(senderProfile)}
+                                </strong>{' '}
+                                (@{m.senderUsername}) · {formatRelativeTime(m.createdAt, lang)}
+                                {m.editedAt ? ` · ${t.editedTag}` : ''}
+                                {m.expiresAt ? ' · ⏳ سناپ' : ''}
+                                {m.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
+                              </span>
+
+                              {m.replyToId && !m.deleted && (
+                                <div className="kc-reply-quote">
+                                  {t.replyingTo} {m.replyToSender}: {m.replyToPreview}
+                                </div>
+                              )}
+
+                              {m.deleted ? (
+                                <em className="kc-meta-line">{t.deletedMessage}</em>
+                              ) : (
+                                <>
+                                  {m.text && <div className="kc-post-body">{renderFormattedText(m.text)}</div>}
+                                  {m.mediaUrl && m.mediaKind === 'image' && (
+                                    <img
+                                      src={m.mediaUrl}
+                                      alt="Attachment"
+                                      style={{ maxWidth: 260, borderRadius: 8 }}
+                                    />
+                                  )}
+                                  {m.mediaUrl && m.mediaKind === 'video' && (
+                                    <video src={m.mediaUrl} controls playsInline style={{ maxWidth: 260, borderRadius: 8 }} />
+                                  )}
+                                  {m.mediaUrl && m.mediaKind === 'audio' && (
+                                    <audio src={m.mediaUrl} controls playsInline style={{ maxWidth: 240 }} />
+                                  )}
+                                </>
+                              )}
+
+                              {!m.deleted && (
+                                <>
+                                  <div className="kc-reaction-bar">
+                                    {msgReactChoices.map((emoji) => {
+                                      const list = m.reactions?.[emoji] || [];
+                                      const hasMine = list.includes(currentUser.uid);
+                                      return (
+                                        <button
+                                          key={emoji}
+                                          type="button"
+                                          className={`kc-reaction-chip ${hasMine ? 'active' : ''}`}
+                                          style={{ minHeight: 24, fontSize: '0.74rem', padding: '1px 6px' }}
+                                          onClick={() => void handleToggleMsgReaction(m, emoji)}
+                                        >
+                                          <span>{emoji}</span>
+                                          {list.length > 0 && <span className="mono">{list.length}</span>}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                  <div className="kc-msg-tools">
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() => {
+                                        setEditTarget(null);
+                                        setReplyTarget(m);
+                                      }}
+                                    >
+                                      <Reply size={13} /> {t.reply}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() => setForwardTarget(m)}
+                                    >
+                                      <Forward size={13} /> ناردن
+                                    </button>
+                                    {(adminAccess ||
+                                      hasPlusAccess ||
+                                      activeChat.createdBy === currentUser.uid ||
+                                      (activeChat.adminUids || []).includes(currentUser.uid)) && (
+                                      <button
+                                        type="button"
+                                        className="kc-msg-tool-btn"
+                                        onClick={() => void handlePinChatMessage(activeChat, m.id)}
+                                      >
+                                        <Pin size={13} /> پین
+                                      </button>
+                                    )}
+                                    {(mine || adminAccess) && (
+                                      <button
+                                        type="button"
+                                        className="kc-msg-tool-btn"
+                                        onClick={() => {
+                                          setReplyTarget(null);
+                                          setEditTarget(m);
+                                          setMsgInput(m.text);
+                                        }}
+                                      >
+                                        <Edit3 size={13} /> {t.edit}
+                                      </button>
+                                    )}
+                                    {(mine || adminAccess) && (
+                                      <button
+                                        type="button"
+                                        className="kc-msg-tool-btn"
+                                        onClick={() => void handleDeleteMessage(m)}
+                                      >
+                                        <Trash2 size={13} /> {t.delete}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="kc-msg-tool-btn"
+                                      onClick={() =>
+                                        setReportDraft({
+                                          targetType: 'message',
+                                          targetId: m.id,
+                                          chatId: activeChat.id,
+                                          preview: m.text || `[${m.mediaKind}]`,
+                                        })
+                                      }
+                                    >
+                                      <Flag size={13} /> {t.report}
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {activeChat.kind === 'channel' &&
+                      !adminAccess &&
+                      activeChat.createdBy !== currentUser.uid &&
+                      !(activeChat.adminUids || []).includes(currentUser.uid) ? (
+                        <div className="kc-chat-composer" style={{ textAlign: 'center' }}>
+                          <span className="kc-meta-line">تەنها خاوەن و ئەدمینی کەناڵ دەتوانن پۆست بکەن</span>
+                        </div>
+                      ) : (
+                        <form className="kc-chat-composer" onSubmit={(e) => void handleSendMessage(e)}>
+                          {replyTarget && (
+                            <div className="kc-reply-quote kc-roster-row">
+                              <span>
+                                {t.replyingTo} {replyTarget.senderName}: {replyTarget.text.slice(0, 60)}
+                              </span>
+                              <button type="button" className="kc-msg-tool-btn" onClick={() => setReplyTarget(null)}>
+                                <X size={14} />
+                              </button>
+                            </div>
+                          )}
+                          {editTarget && (
+                            <div className="kc-reply-quote kc-roster-row">
+                              <span>{t.edit}: {editTarget.text.slice(0, 60)}</span>
+                              <button
+                                type="button"
+                                className="kc-msg-tool-btn"
+                                onClick={() => {
+                                  setEditTarget(null);
+                                  setMsgInput('');
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          )}
+                          {msgFile && (
+                            <div className="kc-roster-row">
+                              <span className="kc-meta-line">{msgFile.name} · {formatBytes(msgFile.size)}</span>
+                              <button type="button" className="kc-msg-tool-btn" onClick={() => setMsgFile(null)}>
+                                <X size={14} />
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
+                            <label
+                              className="kc-icon-btn"
+                              title={mediaLocked ? t.quotaLockedMessage : t.addPhotoVideo}
+                              style={{ opacity: mediaLocked ? 0.45 : 1 }}
+                            >
+                              <ImagePlus size={18} />
+                              <input
+                                type="file"
+                                accept="image/*,video/*,audio/*"
+                                hidden
+                                disabled={mediaLocked}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, f.size)) {
+                                    showToast(STORAGE_LOCKED_MESSAGE_KU);
+                                    return;
+                                  }
+                                  setMsgFile(f || null);
+                                }}
+                              />
+                            </label>
+
+                            <button
+                              type="button"
+                              className={`kc-icon-btn ${recordingVoice ? 'danger' : ''}`}
+                              disabled={mediaLocked && !recordingVoice}
+                              title={mediaLocked ? t.quotaLockedMessage : t.recordVoice}
+                              onClick={() => void handleToggleChatVoiceRecord()}
+                            >
+                              {recordingVoice ? <Square size={16} /> : <Mic size={18} />}
+                            </button>
+
+                            {hasPlusAccess && (
+                              <select
+                                aria-label="Snap Disappearing Timer"
+                                title="نامەی خۆسڕینەوەی سناپچات"
+                                className="kc-select"
+                                style={{ width: 'auto', minHeight: 44, padding: '4px 8px', fontSize: '0.8rem' }}
+                                value={msgExpireSec}
+                                onChange={(e) => setMsgExpireSec(Number(e.target.value))}
+                              >
+                                <option value={0}>⏳</option>
+                                <option value={30}>30s</option>
+                                <option value={300}>5m</option>
+                                <option value={86400}>24h</option>
+                              </select>
+                            )}
+
+                            <input
+                              className="kc-input"
+                              placeholder={
+                                recordingVoice
+                                  ? `${t.recordVoice} (${formatCallDuration(voiceSec)})`
+                                  : t.typeMessagePlaceholder
+                              }
+                              value={msgInput}
+                              onChange={(e) => setMsgInput(e.target.value)}
+                            />
+
+                            <button type="submit" className="kc-btn primary">
+                              <Send size={16} />
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CALLING HUB VIEW */}
           {activeTab === 'calls' && (
             <div className="kc-card">
               <h3 className="kc-card-title">{t.navCalls}</h3>
@@ -3147,284 +3699,9 @@ export const SocialApp: React.FC = () => {
               </div>
             </div>
           )}
-
-          {/* TAB 5: ADMIN, LIVE SETTINGS, QUOTA & MODERATION (tafteshok@gmail.com ONLY) */}
-          {activeTab === 'admin' && adminAccess && (
-            <>
-              {/* LIVE SYSTEM DATABASE MEDIA ENCODING SWITCH */}
-              <div className="kc-card">
-                <div className="kc-card-title">
-                  <span>
-                    <Database size={18} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} /> سیتینگی سیستەم و ستۆرەیج (ڕاستەوخۆ بۆ هەمووان)
-                  </span>
-                  <span className="kc-count-mark">tafteshok@gmail.com</span>
-                </div>
-
-                <label className="kc-switch-row">
-                  <div>
-                    <strong>پاشەکەوتکردنی وێنە و ڤیدیۆ وەک کۆد لە ناو داتابەیسدا</strong>
-                    <span className="kc-meta-line">
-                      {systemSettings.inlineDbMediaMode
-                        ? 'چالاکە ✓ · هەموو وێنە و ڤیدیۆ و دەنگەکان بچووک دەکرێنەوە و دەکرێنە کۆد لە ناو داتابەیسدا (بەبێ ستۆرەیجی R2) — بۆ هەموو بەکارهێنەران ڕاستەوخۆ چالاکە'
-                        : 'ناچالاکە · میدیاکان لە ڕێگەی Cloudflare R2 هەڵدەگیرێن'}
-                    </span>
-                  </div>
-                  <span className="kc-switch">
-                    <input
-                      type="checkbox"
-                      checked={systemSettings.inlineDbMediaMode}
-                      onChange={(e) => void handleToggleSystemInlineMedia(e.target.checked)}
-                    />
-                    <span className="kc-switch-slider" />
-                  </span>
-                </label>
-              </div>
-
-              {/* GLOBAL NOTIFICATION BROADCAST */}
-              <form className="kc-card" onSubmit={(e) => void handleAdminBroadcast(e)}>
-                <h3 className="kc-card-title">
-                  <span>
-                    <Megaphone size={17} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} /> ناردنی ئاگادارکردنەوەی گشتی بۆ هەموو ئەندامان
-                  </span>
-                </h3>
-                <input
-                  className="kc-input"
-                  placeholder="سەردێڕی ئاگادارکردنەوە..."
-                  value={broadcastTitle}
-                  onChange={(e) => setBroadcastTitle(e.target.value)}
-                />
-                <input
-                  className="kc-input"
-                  placeholder="ناوەڕۆکی پەیامەکە..."
-                  value={broadcastBody}
-                  onChange={(e) => setBroadcastBody(e.target.value)}
-                />
-                <button type="submit" className="kc-btn primary" disabled={broadcastSending || !broadcastTitle.trim()}>
-                  <Send size={16} /> ناردن بۆ {users.length} ئەندام
-                </button>
-              </form>
-
-              <div className="kc-card">
-                <div className="kc-card-title">
-                  <span>{t.adminQuotaControl}</span>
-                  <span className="mono">{formatBytes(quota.usedBytes)} / 9.90 GB</span>
-                </div>
-                <div className="kc-quota-bar-track">
-                  <div
-                    className={`kc-quota-bar-fill ${r2QuotaLocked ? 'locked' : ''}`}
-                    style={{ width: `${quotaPct.toFixed(1)}%` }}
-                  />
-                </div>
-                <span className="kc-meta-line mono">
-                  {t.storageRemaining}: {formatBytes(Math.max(0, QUOTA_LOCK_BYTES - quota.usedBytes))} · Objects:{' '}
-                  {quota.objectCount}
-                </span>
-
-                <div className="kc-btn-row">
-                  <button
-                    type="button"
-                    className="kc-btn danger"
-                    onClick={() =>
-                      void updateFirebaseQuotaOverride({ usedBytes: 9_910_000_000 }).then((q) => {
-                        setQuota(q);
-                        showToast(STORAGE_LOCKED_MESSAGE_KU);
-                      })
-                    }
-                  >
-                    <Lock size={16} /> {t.simulateNearFull}
-                  </button>
-                  <button
-                    type="button"
-                    className="kc-btn"
-                    onClick={() =>
-                      void updateFirebaseQuotaOverride({ usedBytes: 0, manualLock: false }).then((q) => {
-                        setQuota(q);
-                        showToast('کۆگای تاقیکردنەوە کرایەوە');
-                      })
-                    }
-                  >
-                    <Unlock size={16} /> {t.resetQuotaTest}
-                  </button>
-                  <button
-                    type="button"
-                    className="kc-btn"
-                    onClick={() =>
-                      void updateFirebaseQuotaOverride({ manualLock: !quota.manualLock }).then((q) => setQuota(q))
-                    }
-                  >
-                    {t.toggleManualLock}: {quota.manualLock ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="kc-card">
-                <h3 className="kc-card-title">بەڕێوەبردنی گروپ و کەناڵەکان ({chats.length})</h3>
-                {chats.length === 0 ? (
-                  <span className="kc-meta-line">{t.noResults}</span>
-                ) : (
-                  chats.slice(0, 30).map((ch) => (
-                    <div key={ch.id} className="kc-comment-item kc-roster-row">
-                      <div>
-                        <strong>{ch.title}</strong>
-                        <span className="kc-meta-line">
-                          @{ch.handle} · {ch.kind} · {ch.memberUids.length} ئەندام
-                        </span>
-                      </div>
-                      <div className="kc-btn-row">
-                        <button
-                          type="button"
-                          className="kc-btn"
-                          style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
-                          onClick={() => {
-                            setActiveChatId(ch.id);
-                            setActiveTab('chats');
-                          }}
-                        >
-                          کردنەوە
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-btn danger"
-                          style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
-                          onClick={() => void handleAdminDeleteChat(ch)}
-                        >
-                          <Trash2 size={14} /> سڕینەوە
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="kc-card">
-                <h3 className="kc-card-title">{t.openReports}</h3>
-                {reports.length === 0 ? (
-                  <span className="kc-meta-line">{t.noResults}</span>
-                ) : (
-                  reports.map((rep) => (
-                    <div key={rep.id} className="kc-comment-item kc-roster-row">
-                      <div>
-                        <strong>
-                          [{rep.targetType}] {rep.reason}
-                        </strong>
-                        <span className="kc-meta-line">
-                          @{rep.reporterUsername} · {rep.targetPreview} · {rep.status}
-                        </span>
-                      </div>
-                      {rep.status === 'open' && (
-                        <button
-                          type="button"
-                          className="kc-btn primary"
-                          onClick={() => void handleResolveReport(rep)}
-                        >
-                          {t.resolveReport}
-                        </button>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-              <div className="kc-card">
-                <h3 className="kc-card-title">بەڕێوەبردنی ئەندامان ({users.length})</h3>
-                {users.length === 0 ? (
-                  <span className="kc-meta-line">{t.noResults}</span>
-                ) : (
-                  users.slice(0, 40).map((u) => (
-                    <div key={u.uid} className="kc-comment-item kc-roster-row">
-                      <div>
-                        <strong>
-                          {u.displayName}{' '}
-                          {u.verified && <BadgeCheck size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />}
-                          {u.isPlus && <Star size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} />}
-                        </strong>
-                        <span className="kc-meta-line">
-                          @{u.username} · {u.followersCount || 0} فۆڵۆوەر {u.blocked ? '· 🚫 بلۆککراو' : ''}
-                        </span>
-                      </div>
-                      <div className="kc-btn-row">
-                        <button
-                          type="button"
-                          className="kc-btn"
-                          style={{ minHeight: 36, padding: '4px 10px' }}
-                          onClick={() => void handleAdminUserPatch(u, { verified: !u.verified })}
-                        >
-                          {u.verified ? 'لابردنی سەح' : 'سەحی شین ✓'}
-                        </button>
-                        <button
-                          type="button"
-                          className="kc-btn"
-                          style={{ minHeight: 36, padding: '4px 10px' }}
-                          onClick={() => void handleAdminUserPatch(u, { isPlus: !u.isPlus, verified: !u.isPlus || u.verified })}
-                        >
-                          {u.isPlus ? 'لابردنی Plus' : 'Plus ⭐'}
-                        </button>
-                        {u.uid !== currentUser.uid && (
-                          <button
-                            type="button"
-                            className={`kc-btn ${u.blocked ? '' : 'danger'}`}
-                            style={{ minHeight: 36, padding: '4px 10px' }}
-                            onClick={() => void handleAdminUserPatch(u, { blocked: !u.blocked })}
-                          >
-                            {u.blocked ? 'لابردنی بلۆک' : 'بلۆک'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="kc-card">
-                <details>
-                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-                    ڕێکخستنی تەکنیکی کۆگای R2 (تەنها بۆ ئەدمین)
-                  </summary>
-                  <div className="kc-subsection" style={{ marginTop: 12 }}>
-                    <label className="kc-meta-line">Cloudflare R2 Presign Worker URL</label>
-                    <div className="kc-code-copy-box">
-                      <input
-                        className="kc-input mono"
-                        value={workerEndpointInput}
-                        onChange={(e) => setWorkerEndpointInput(e.target.value)}
-                        placeholder="https://offnet-r2-presign.kooora-taqana.workers.dev"
-                      />
-                      <button
-                        type="button"
-                        className="kc-btn primary"
-                        onClick={() => {
-                          setWorkerBaseUrlOverride(workerEndpointInput);
-                          setWorkerEndpointInput(getWorkerBaseUrl());
-                          showToast('ڕێکخستنی R2 Worker پاشەکەوتکرا');
-                        }}
-                      >
-                        {t.save}
-                      </button>
-                    </div>
-                    <div className="kc-btn-row">
-                      <button
-                        type="button"
-                        className="kc-btn"
-                        onClick={async () => {
-                          setWorkerBaseUrlOverride(workerEndpointInput);
-                          const res = await checkWorkerHealth();
-                          showToast(
-                            res.ok
-                              ? `Worker کارایە ✓ (${res.bucket || 'offnet'})`
-                              : `کێشە لە پەیوەندیی Worker: ${res.error || 'Failed'}`
-                          );
-                        }}
-                      >
-                        تاقیکردنەوەی پەیوەندیی Worker (/health)
-                      </button>
-                    </div>
-                  </div>
-                </details>
-              </div>
-            </>
-          )}
         </section>
 
-        {/* RIGHT RAIL */}
+        {/* DESKTOP RIGHT CONTACTS & STORAGE RAIL */}
         <aside className="kc-right-rail">
           <div className="kc-card">
             <div className="kc-card-title">
@@ -3468,12 +3745,18 @@ export const SocialApp: React.FC = () => {
               const following = sqliteStore.isFollowing(currentUser.uid, u.uid);
               return (
                 <div key={u.uid} className="kc-roster-row">
-                  <div style={{ cursor: 'pointer' }} onClick={() => setSelectedProfileUid(u.uid)}>
-                    <strong style={{ fontSize: '0.88rem' }}>
-                      {u.displayName} {renderUserBadge(u)}
-                      {isUserOnline(u) && <span className="kc-online-dot" title="سەرهێڵ" />}
-                    </strong>
-                    <span className="kc-meta-line">@{u.username}</span>
+                  <div
+                    className="kc-author-row"
+                    style={{ cursor: 'pointer', flex: 1 }}
+                    onClick={() => setSelectedProfileUid(u.uid)}
+                  >
+                    <AvatarImg user={u} size={34} online={isUserOnline(u)} />
+                    <div>
+                      <strong style={{ fontSize: '0.86rem' }}>
+                        {u.displayName} {renderUserBadge(u)}
+                      </strong>
+                      <span className="kc-meta-line">@{u.username}</span>
+                    </div>
                   </div>
                   {u.uid !== currentUser.uid && (
                     <div className="kc-btn-row">
@@ -3502,35 +3785,32 @@ export const SocialApp: React.FC = () => {
         </aside>
       </main>
 
-      {/* MOBILE BOTTOM THUMB BAR */}
-      <nav
-        className="kc-mobile-nav"
-        aria-label="Mobile Navigation"
-        style={{ gridTemplateColumns: adminAccess ? undefined : 'repeat(4, minmax(0, 1fr))' }}
-      >
+      {/* MOBILE BOTTOM 5-TAB NAVIGATION BAR (Home | Reels | People | Alerts | Menu) */}
+      <nav className="kc-mobile-nav" aria-label="Mobile Navigation">
         <button
           type="button"
-          className={`kc-mobile-tab ${activeTab === 'feed' ? 'active' : ''}`}
-          onClick={() => setActiveTab('feed')}
+          className={`kc-mobile-tab ${activeTab === 'home' ? 'active' : ''}`}
+          onClick={() => setActiveTab('home')}
         >
-          <Globe size={18} />
-          <span>{t.navFeed}</span>
+          <Home size={20} />
+          <span>{navLabels.home}</span>
         </button>
         <button
           type="button"
-          className={`kc-mobile-tab ${activeTab === 'chats' ? 'active' : ''}`}
-          onClick={() => setActiveTab('chats')}
+          className={`kc-mobile-tab ${activeTab === 'reels' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reels')}
         >
-          <MessageSquare size={18} />
-          <span>{t.navChats}</span>
+          <Film size={20} />
+          <span>{navLabels.reels}</span>
         </button>
         <button
           type="button"
-          className={`kc-mobile-tab ${activeTab === 'calls' ? 'active' : ''}`}
-          onClick={() => setActiveTab('calls')}
+          className={`kc-mobile-tab ${activeTab === 'people' ? 'active' : ''}`}
+          onClick={() => setActiveTab('people')}
         >
-          <Phone size={18} />
-          <span>{t.navCalls}</span>
+          <Users size={20} />
+          {friendRequests.length > 0 && <span className="kc-badge-dot">{friendRequests.length}</span>}
+          <span>{navLabels.people}</span>
         </button>
         <button
           type="button"
@@ -3540,22 +3820,29 @@ export const SocialApp: React.FC = () => {
             sqliteStore.markAllNotificationsRead(currentUser.uid);
           }}
         >
-          <Bell size={18} />
-          <span>{t.navAlerts}</span>
+          <Bell size={20} />
+          {alertsBadgeCount > 0 && <span className="kc-badge-dot">{alertsBadgeCount}</span>}
+          <span>{navLabels.alerts}</span>
         </button>
-        {adminAccess && (
-          <button
-            type="button"
-            className={`kc-mobile-tab ${activeTab === 'admin' ? 'active' : ''}`}
-            onClick={() => setActiveTab('admin')}
-          >
-            <Shield size={18} />
-            <span>{t.navAdmin}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className={`kc-mobile-tab ${activeTab === 'menu' ? 'active' : ''}`}
+          onClick={() => setActiveTab('menu')}
+        >
+          <Menu size={20} />
+          <span>{navLabels.menu}</span>
+        </button>
       </nav>
 
-      {/* CALL MODAL */}
+      {/* MODALS */}
+      <StatusNoteModal
+        lang={lang}
+        isOpen={statusNoteOpen}
+        currentUser={currentUser}
+        onClose={() => setStatusNoteOpen(false)}
+        onSaveNote={handleSaveStatusNote}
+      />
+
       <CallModal
         t={t}
         isOpen={callOpen}
@@ -3572,7 +3859,6 @@ export const SocialApp: React.FC = () => {
         onToast={showToast}
       />
 
-      {/* ACCOUNT MODAL */}
       <AccountModal
         t={t}
         lang={lang}
@@ -3582,11 +3868,11 @@ export const SocialApp: React.FC = () => {
         firebaseEmail={fbUser?.email}
         onClose={() => setAccountOpen(false)}
         onSaveProfile={handleSaveProfile}
+        onUploadAvatar={handleUploadAvatar}
         onRegisteredProfile={(profile) => setCurrentUser(profile)}
         onToast={showToast}
       />
 
-      {/* KUCHAT PLUS HUB MODAL */}
       <PlusHubModal
         lang={lang}
         isOpen={plusHubOpen}
@@ -3597,7 +3883,6 @@ export const SocialApp: React.FC = () => {
         onRequestPlus={handleRequestPlus}
       />
 
-      {/* INTERACTIVE STORY VIEWER MODAL */}
       {viewerStoryIdx !== null && (
         <StoryViewerModal
           lang={lang}
@@ -3610,7 +3895,6 @@ export const SocialApp: React.FC = () => {
         />
       )}
 
-      {/* REPORT REASON MODAL */}
       {reportDraft && (
         <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t.report}>
           <form className="kc-modal-card" onSubmit={(e) => void handleSubmitReport(e)}>
@@ -3640,7 +3924,6 @@ export const SocialApp: React.FC = () => {
         </div>
       )}
 
-      {/* GROUP / CHANNEL INFO & MEMBER ADMIN MODAL */}
       {chatInfoOpen && activeChat && (
         <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={activeChat.title}>
           <div className="kc-modal-card">
@@ -3768,7 +4051,6 @@ export const SocialApp: React.FC = () => {
         </div>
       )}
 
-      {/* EDIT POST MODAL */}
       {editingPost && (
         <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t.edit}>
           <form className="kc-modal-card" onSubmit={(e) => void handleSaveEditedPost(e)}>
@@ -3796,7 +4078,6 @@ export const SocialApp: React.FC = () => {
         </div>
       )}
 
-      {/* FORWARD MESSAGE MODAL */}
       {forwardTarget && (
         <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label="Forward Message">
           <div className="kc-modal-card">
@@ -3829,30 +4110,24 @@ export const SocialApp: React.FC = () => {
         </div>
       )}
 
-      {/* USER PROFILE VIEWER MODAL */}
       {selectedProfileUid &&
         (() => {
           const prof = userMap.get(selectedProfileUid);
           if (!prof) return null;
           const isMe = prof.uid === currentUser.uid;
           const following = sqliteStore.isFollowing(currentUser.uid, prof.uid);
-          const profFrame =
-            prof.frameStyle && prof.frameStyle !== 'none' ? `kc-frame-${prof.frameStyle}` : '';
           return (
             <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={prof.displayName}>
               <div className="kc-modal-card">
                 <div className="kc-modal-header">
                   <div className="kc-author-row">
-                    <div className={`kc-avatar-circle ${profFrame}`}>
-                      {prof.displayName.slice(0, 1).toUpperCase()}
-                    </div>
+                    <AvatarImg user={prof} size={50} online={isUserOnline(prof)} />
                     <div>
                       <strong>
                         {prof.displayName} {renderUserBadge(prof)}
-                        {isUserOnline(prof) && <span className="kc-online-dot" title="سەرهێڵ" />}
                       </strong>
                       <span className="kc-meta-line">
-                        @{prof.username} {prof.moodStatus ? `· ${prof.moodStatus}` : ''}
+                        @{prof.username} {prof.statusNote || prof.moodStatus ? `· ${prof.statusNote || prof.moodStatus}` : ''}
                       </span>
                     </div>
                   </div>
@@ -3876,6 +4151,13 @@ export const SocialApp: React.FC = () => {
                       onClick={() => void handleToggleFollow(prof)}
                     >
                       <UserPlus size={16} /> {following ? 'لابردنی فۆڵۆ' : 'فۆڵۆکردن'}
+                    </button>
+                    <button
+                      type="button"
+                      className="kc-btn"
+                      onClick={() => void handleSendFriendRequest(prof)}
+                    >
+                      <UserPlus size={16} /> هاوڕێ زیادبکە
                     </button>
                     <button
                       type="button"

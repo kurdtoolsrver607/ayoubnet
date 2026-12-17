@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BadgeCheck,
+  Camera,
   Eye,
   EyeOff,
   LogIn,
@@ -10,6 +11,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { AvatarImg } from './AvatarImg';
 import { type LangCode, type SocialUser, normalizeUsername } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
 import {
@@ -30,6 +32,7 @@ interface AccountModalProps {
   firebaseEmail?: string | null;
   onClose: () => void;
   onSaveProfile: (patch: { username: string; displayName: string; phone: string; bio: string }) => Promise<void>;
+  onUploadAvatar?: (file: File) => Promise<void>;
   onRegisteredProfile?: (profile: SocialUser) => void;
   onToast: (msg: string) => void;
 }
@@ -43,6 +46,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   firebaseEmail,
   onClose,
   onSaveProfile,
+  onUploadAvatar,
   onRegisteredProfile,
   onToast,
 }) => {
@@ -251,21 +255,52 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
         {isFirebaseAuthed ? (
           <>
-            <div className="kc-comment-item kc-roster-row">
-              <div>
-                <strong>
-                  <ShieldCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-success)' }} />{' '}
-                  {currentUser.displayName}{' '}
-                  {currentUser.verified && (
-                    <BadgeCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />
-                  )}
-                </strong>
-                <span className="kc-meta-line">
-                  @{currentUser.username}
-                  {displayContact ? ` · ${displayContact}` : ''}
-                  {adminBadge ? ' · Admin' : ''}
-                </span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+              <div style={{ position: 'relative', display: 'inline-block' }}>
+                <AvatarImg user={currentUser} size={86} />
+                {onUploadAvatar && (
+                  <label
+                    className="kc-avatar-cam-btn"
+                    title="گۆڕینی وێنەی پڕۆفایل"
+                    style={{ cursor: busy ? 'not-allowed' : 'pointer' }}
+                  >
+                    <Camera size={16} />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      disabled={busy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setBusy(true);
+                        setErrMsg('');
+                        try {
+                          await onUploadAvatar(file);
+                          onToast('وێنەی پڕۆفایل نوێکرایەوە ✓');
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : String(err));
+                        } finally {
+                          setBusy(false);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                )}
               </div>
+              <strong>
+                <ShieldCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-success)' }} />{' '}
+                {currentUser.displayName}{' '}
+                {currentUser.verified && (
+                  <BadgeCheck size={15} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />
+                )}
+              </strong>
+              <span className="kc-meta-line">
+                @{currentUser.username}
+                {displayContact ? ` · ${displayContact}` : ''}
+                {adminBadge ? ' · Admin' : ''}
+              </span>
               <button
                 type="button"
                 className="kc-btn danger"

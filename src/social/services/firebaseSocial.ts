@@ -11,6 +11,7 @@ import { get, onValue, ref, runTransaction, set, update } from 'firebase/databas
 import { ADMIN_EMAIL, auth, db } from '../../firebase';
 import {
   type CallSession,
+  type FriendRequest,
   type LangCode,
   type SocialChat,
   type SocialComment,
@@ -288,6 +289,8 @@ export async function pushUserRemote(user: SocialUser): Promise<void> {
     snapStreak: Number(user.snapStreak) || 0,
     followersCount: Number(user.followersCount) || 0,
     followingCount: Number(user.followingCount) || 0,
+    statusNote: user.statusNote || '',
+    statusNoteUpdatedAt: Number(user.statusNoteUpdatedAt) || 0,
     lastSeenAt: user.lastSeenAt || Date.now(),
     updatedAt: user.updatedAt || Date.now(),
     version: user.version || 1,
@@ -336,6 +339,7 @@ export async function pushPostRemote(post: SocialPost): Promise<void> {
       mediaSizeBytes: post.mediaSizeBytes || 0,
       likesCount: existing?.likesCount ?? post.likesCount ?? 0,
       commentsCount: existing?.commentsCount ?? post.commentsCount ?? 0,
+      viewsCount: existing?.viewsCount ?? post.viewsCount ?? 0,
       bgTheme: post.bgTheme || 'none',
       pinned: Boolean(post.pinned),
       feeling: post.feeling || '',
@@ -374,6 +378,107 @@ export async function pushCommentRemote(comment: SocialComment): Promise<void> {
 export async function togglePostLikeRemote(postId: string, delta: number): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
   await runTransaction(ref(db, `kuchat/posts/${postId}/likesCount`), (c) => Math.max(0, (Number(c) || 0) + delta));
+}
+
+export async function incrementPostViewRemote(postId: string): Promise<void> {
+  if (!db || !postId) return;
+  try {
+    await runTransaction(ref(db, `kuchat/posts/${postId}/viewsCount`), (c) => (Number(c) || 0) + 1);
+  } catch {
+    // ignore offline errors
+  }
+}
+
+export async function fetchRemotePostById(postId: string): Promise<SocialPost | null> {
+  if (!db || !postId) return null;
+  try {
+    const snap = await get(ref(db, `kuchat/posts/${postId}`));
+    if (!snap.exists()) return null;
+    const raw = snap.val() as Partial<SocialPost>;
+    if (!raw || raw.deleted) return null;
+    return {
+      ...(raw as SocialPost),
+      id: postId,
+      clientId: raw.clientId || postId,
+      mentions: Array.isArray(raw.mentions) ? raw.mentions : [],
+      syncStatus: 'synced',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function sendFriendRequestRemote(from: SocialUser, toUid: string): Promise<void> {
+  if (!db || !toUid || from.uid === toUid) return;
+  const now = Date.now();
+  const reqObj: FriendRequest = {
+    id: `${from.uid}_${toUid}`,
+    fromUid: from.uid,
+    fromUsername: from.username,
+    fromName: from.displayName,
+    fromAvatar: from.avatarUrl || '',
+    toUid,
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+  };
+  await set(ref(db, `kuchat/friend_requests/${toUid}/${from.uid}`), reqObj);
+  await pushNotificationRemote({
+    id: `frq_${now}_${from.uid.slice(0, 6)}`,
+    recipientUid: toUid,
+    kind: 'system',
+    title: `${from.displayName} داواکاری هاوڕێیەتی بۆ ناردیت`,
+    body: `@${from.username}`,
+    read: false,
+    createdAt: now,
+  });
+}
+
+export async function respondFriendRequestRemote(
+  toUid: string,
+  fromUid: string,
+  action: 'accepted' | 'rejected'
+): Promise<void> {
+  if (!db || !toUid || !fromUid) return;
+  if (action === 'rejected') {
+    await set(ref(db, `kuchat/friend_requests/${toUid}/${fromUid}`), null);
+    return;
+  }
+  await update(ref(db, `kuchat/friend_requests/${toUid}/${fromUid}`), {
+    status: 'accepted',
+    updatedAt: Date.now(),
+  });
+  await toggleFollowRemote(toUid, fromUid, true);
+  await toggleFollowRemote(fromUid, toUid, true);
+}
+
+export function subscribeFriendRequests(
+  currentUid: string,
+  cb: (requests: FriendRequest[]) => void
+): () => void {
+  if (!db || !currentUid) {
+    cb([]);
+    return () => {};
+  }
+  try {
+    return onValue(
+      ref(db, `kuchat/friend_requests/${currentUid}`),
+      (snap) => {
+        const val = snap.val() as Record<string, FriendRequest> | null;
+        if (!val) {
+          cb([]);
+          return;
+        }
+        const list = Object.values(val)
+          .filter((r) => r && r.status === 'pending')
+          .sort((a, b) => b.createdAt - a.createdAt);
+        cb(list);
+      },
+      () => cb([])
+    );
+  } catch {
+    return () => {};
+  }
 }
 
 export async function pushStoryRemote(story: SocialStory): Promise<void> {
@@ -852,17 +957,37 @@ export function subscribePostCommentsRealtime(postId: string): () => void {
   }
 }
 
+function readInlineModeFallback(): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const v = window.localStorage.getItem('kuchat_inline_db_media');
+      if (v === '1') return true;
+      if (v === '0') return false;
+    }
+  } catch {}
+  return sqliteStore.getMeta('inline_db_media_mode') === '1';
+}
+
+function persistInlineModeFallback(enabled: boolean): void {
+  const flag = enabled ? '1' : '0';
+  sqliteStore.setMeta('inline_db_media_mode', flag);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem('kuchat_inline_db_media', flag);
+    }
+  } catch {}
+}
+
 export function getCachedSystemSettings(): SystemSettings {
-  const inlineRaw = sqliteStore.getMeta('inline_db_media_mode');
   return {
-    inlineDbMediaMode: inlineRaw === '1',
+    inlineDbMediaMode: readInlineModeFallback(),
     updatedAt: Number(sqliteStore.getMeta('system_settings_updated_at')) || 0,
     updatedBy: sqliteStore.getMeta('system_settings_updated_by') || undefined,
   };
 }
 
 export async function pushSystemSettingsRemote(settings: SystemSettings): Promise<void> {
-  sqliteStore.setMeta('inline_db_media_mode', settings.inlineDbMediaMode ? '1' : '0');
+  persistInlineModeFallback(settings.inlineDbMediaMode);
   sqliteStore.setMeta('system_settings_updated_at', String(settings.updatedAt));
   if (settings.updatedBy) {
     sqliteStore.setMeta('system_settings_updated_by', settings.updatedBy);
@@ -889,7 +1014,7 @@ export function subscribeSystemSettings(cb: (settings: SystemSettings) => void):
           updatedAt: Number(val.updatedAt) || Date.now(),
           updatedBy: val.updatedBy || undefined,
         };
-        sqliteStore.setMeta('inline_db_media_mode', next.inlineDbMediaMode ? '1' : '0');
+        persistInlineModeFallback(next.inlineDbMediaMode);
         sqliteStore.setMeta('system_settings_updated_at', String(next.updatedAt));
         if (next.updatedBy) sqliteStore.setMeta('system_settings_updated_by', next.updatedBy);
         cb(next);

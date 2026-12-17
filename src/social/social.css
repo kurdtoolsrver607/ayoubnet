@@ -1,32 +1,32 @@
 :root {
-  --kc-bg: #080b14;
-  --kc-surface: #0f172a;
-  --kc-surface-2: #162038;
-  --kc-border: rgba(148, 163, 184, 0.16);
-  --kc-border-strong: rgba(56, 189, 248, 0.35);
-  --kc-text: #f1f5f9;
-  --kc-muted: #94a3b8;
-  --kc-accent: #38bdf8;
-  --kc-accent-strong: #0284c7;
-  --kc-accent-fg: #04131f;
-  --kc-success: #22c55e;
+  --kc-bg: #000000;
+  --kc-surface: #121316;
+  --kc-surface-2: #1e2026;
+  --kc-border: rgba(255, 255, 255, 0.1);
+  --kc-border-strong: rgba(0, 132, 255, 0.45);
+  --kc-text: #f5f6f8;
+  --kc-muted: #9aa0a6;
+  --kc-accent: #0084ff;
+  --kc-accent-strong: #006be6;
+  --kc-accent-fg: #ffffff;
+  --kc-success: #31a24c;
   --kc-warn: #f59e0b;
   --kc-danger: #ef4444;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --kc-bg: #f1f5f9;
+  --kc-bg: #f0f2f5;
   --kc-surface: #ffffff;
-  --kc-surface-2: #e2e8f0;
-  --kc-border: rgba(15, 23, 42, 0.12);
-  --kc-border-strong: rgba(2, 132, 199, 0.35);
-  --kc-text: #0f172a;
-  --kc-muted: #475569;
-  --kc-accent: #0284c7;
-  --kc-accent-strong: #0369a1;
+  --kc-surface-2: #e4e6eb;
+  --kc-border: rgba(15, 23, 42, 0.1);
+  --kc-border-strong: rgba(24, 119, 242, 0.35);
+  --kc-text: #050505;
+  --kc-muted: #65676b;
+  --kc-accent: #0866ff;
+  --kc-accent-strong: #0552d4;
   --kc-accent-fg: #ffffff;
-  --kc-success: #16a34a;
+  --kc-success: #31a24c;
   --kc-warn: #d97706;
   --kc-danger: #dc2626;
   color-scheme: light;
@@ -1280,4 +1280,578 @@ body {
 .kc-wallpaper-aurora {
   background: linear-gradient(180deg, #0b132b, #142646);
 }
+
+/* ---------- Facebook + Messenger Social Redesign Classes ---------- */
+
+/* Facebook / Messenger Top Header */
+.kc-fb-header {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  background: var(--kc-surface);
+  border-bottom: 1px solid var(--kc-border);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kc-fb-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.kc-fb-brand-mark {
+  background: linear-gradient(135deg, #0084ff, #38bdf8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: 'Plus Jakarta Sans', 'K24', sans-serif;
+  font-weight: 900;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.kc-fb-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kc-circle-action-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-surface-2);
+  color: var(--kc-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.kc-circle-action-btn:hover {
+  border-color: var(--kc-border-strong);
+}
+
+.kc-circle-action-btn.active {
+  background: var(--kc-accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.kc-badge-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--kc-surface);
+}
+
+/* Facebook Composer Bar ("What's on your mind?") */
+.kc-fb-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kc-mind-pill-btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-bg);
+  color: var(--kc-muted);
+  font: inherit;
+  font-size: 0.94rem;
+  padding: 8px 16px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kc-mind-pill-btn:hover {
+  border-color: var(--kc-border-strong);
+}
+
+/* AvatarImg Component */
+.kc-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kc-avatar-status-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #31a24c;
+  border: 2px solid var(--kc-surface);
+}
+
+.kc-avatar-time-pill {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #14361d;
+  color: #4ade80;
+  font-size: 0.65rem;
+  font-weight: 800;
+  border: 1.5px solid var(--kc-surface);
+  line-height: 1.2;
+}
+
+.kc-avatar-cam-btn {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--kc-surface-2);
+  border: 2px solid var(--kc-surface);
+  color: var(--kc-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tall Vertical Stories Strip (Screenshots 2 & 4) */
+.kc-tall-stories-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 6px;
+  scrollbar-width: none;
+}
+
+.kc-tall-stories-row::-webkit-scrollbar {
+  display: none;
+}
+
+.kc-tall-story-card {
+  position: relative;
+  flex: 0 0 112px;
+  height: 184px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--kc-border);
+  background: linear-gradient(160deg, #1b2838, #0f172a);
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: start;
+}
+
+.kc-tall-story-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kc-tall-story-bg.fallback {
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+}
+
+.kc-tall-story-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 35%, rgba(0, 0, 0, 0.78) 100%);
+  pointer-events: none;
+}
+
+.kc-tall-story-card.create::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 45%, rgba(0, 0, 0, 0.84) 100%);
+}
+
+.kc-tall-story-plus {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #050505;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.kc-tall-story-ring {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 2px;
+  border-radius: 50%;
+  border: 2.5px solid #0084ff;
+  background: var(--kc-surface);
+}
+
+.kc-tall-story-name {
+  position: relative;
+  z-index: 2;
+  padding: 8px 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Active People & Status Note Bubbles Strip (Messenger Screenshot) */
+.kc-active-notes-strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+  scrollbar-width: none;
+}
+
+.kc-active-notes-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.kc-note-chip-card {
+  flex: 0 0 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: var(--kc-text);
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 2px;
+  position: relative;
+}
+
+.kc-note-mini-bubble {
+  max-width: 78px;
+  padding: 3px 7px;
+  border-radius: 12px;
+  background: var(--kc-surface-2);
+  border: 1px solid var(--kc-border);
+  font-size: 0.68rem;
+  color: var(--kc-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Status Note Composer Modal (Screenshot 1) */
+.kc-note-modal {
+  max-width: 440px;
+}
+
+.kc-note-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 8px;
+}
+
+.kc-note-bubble {
+  width: 100%;
+  max-width: 310px;
+  background: var(--kc-surface-2);
+  border: 1px solid var(--kc-border-strong);
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.kc-note-textarea {
+  width: 100%;
+  min-height: 54px;
+  background: transparent;
+  border: none;
+  color: var(--kc-text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  resize: none;
+  text-align: center;
+}
+
+.kc-note-textarea:focus {
+  outline: none;
+}
+
+.kc-note-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--kc-border);
+}
+
+/* Reels Video Showcase */
+.kc-reels-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kc-reels-snap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kc-reel-card {
+  background: var(--kc-surface);
+  border: 1px solid var(--kc-border);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kc-reel-video-wrap {
+  position: relative;
+  width: 100%;
+  background: #000000;
+  min-height: 360px;
+  max-height: 560px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kc-reel-video-wrap video {
+  width: 100%;
+  max-height: 560px;
+  object-fit: contain;
+  display: block;
+}
+
+.kc-reel-overlay-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 44px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.72));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+/* People Directory & Section Headers (Screenshot 4) */
+.kc-people-view,
+.kc-menu-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kc-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kc-page-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.kc-search-pill-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--kc-surface);
+  border: 1px solid var(--kc-border);
+}
+
+.kc-search-bare {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--kc-text);
+  font: inherit;
+  font-size: 0.94rem;
+}
+
+.kc-search-bare:focus {
+  outline: none;
+}
+
+.kc-people-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--kc-border);
+}
+
+.kc-people-row:last-child {
+  border-bottom: none;
+}
+
+/* Menu Hub & Settings (Screenshots 5 & 6) */
+.kc-menu-profile-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-surface);
+  color: var(--kc-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kc-settings-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kc-settings-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px 6px;
+  text-align: center;
+}
+
+.kc-settings-name {
+  margin: 4px 0 0;
+  font-size: 1.32rem;
+  font-weight: 800;
+}
+
+.kc-settings-group {
+  background: var(--kc-surface);
+  border: 1px solid var(--kc-border);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.kc-settings-group-label {
+  padding: 12px 14px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--kc-muted);
+}
+
+.kc-settings-row {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--kc-border);
+  color: var(--kc-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kc-settings-row:first-child {
+  border-top: none;
+}
+
+.kc-settings-row:hover {
+  background: var(--kc-surface-2);
+}
+
+.kc-settings-row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kc-settings-icon-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--kc-surface-2);
+  color: var(--kc-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kc-feed-card {
+  border-radius: 16px;
+}
+
+@media (max-width: 768px) {
+  .kc-fb-header {
+    padding: 8px 12px;
+  }
+  .kc-mobile-nav {
+    height: 64px;
+    background: var(--kc-surface);
+  }
+  .kc-mobile-tab {
+    position: relative;
+  }
+}
+
 

@@ -66,13 +66,19 @@ export function getDirectDriveImageUrl(url: string): string {
   return url;
 }
 
+function isLikelyImageFile(file: File): boolean {
+  if (file.type && file.type.startsWith('image/')) return true;
+  const lower = (file.name || '').toLowerCase();
+  return /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|svg)$/.test(lower);
+}
+
 export async function compressImage(
   file: File,
   maxWidth = 1200,
   quality = 0.82
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) {
+    if (!isLikelyImageFile(file)) {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
       reader.onerror = reject;
@@ -82,17 +88,18 @@ export async function compressImage(
 
     const reader = new FileReader();
     reader.onload = (e) => {
+      const fallbackUrl = String(e.target?.result || '');
       const img = new Image();
       img.onload = () => {
-        let width = img.width;
-        let height = img.height;
+        let width = img.naturalWidth || img.width || 800;
+        let height = img.naturalHeight || img.height || 600;
 
         if (width > maxWidth || height > maxWidth) {
-          if (width > height) {
-            height = Math.round((height * maxWidth) / width);
+          if (width >= height) {
+            height = Math.max(1, Math.round((height * maxWidth) / width));
             width = maxWidth;
           } else {
-            width = Math.round((width * maxWidth) / height);
+            width = Math.max(1, Math.round((width * maxWidth) / height));
             height = maxWidth;
           }
         }
@@ -102,16 +109,18 @@ export async function compressImage(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(e.target?.result as string);
+          resolve(fallbackUrl);
           return;
         }
 
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
         resolve(dataUrl);
       };
-      img.onerror = () => resolve(e.target?.result as string);
-      img.src = e.target?.result as string;
+      img.onerror = () => resolve(fallbackUrl);
+      img.src = fallbackUrl;
     };
     reader.onerror = reject;
     reader.readAsDataURL(file);
@@ -126,23 +135,31 @@ export async function uploadToGoogleDrive(
 
   // Images are stored inside the database itself (compressed). This always works for every
   // visitor, unlike Drive links that need public sharing and are often blocked as hotlinks.
-  if (file.type.startsWith('image/')) {
+  if (isLikelyImageFile(file)) {
     let inline: string | null = null;
-    const steps: Array<[number, number]> = [[1280, 0.8], [1100, 0.72], [900, 0.65], [720, 0.55], [560, 0.5]];
+    const steps: Array<[number, number]> = [
+      [1280, 0.78],
+      [1024, 0.68],
+      [820, 0.58],
+      [640, 0.48],
+      [480, 0.4],
+      [340, 0.34],
+      [240, 0.28],
+    ];
     for (const [w, q] of steps) {
       try {
         inline = await compressImage(file, w, q);
       } catch (err) {
         console.debug('Compression notice:', err);
       }
-      if (inline && inline.length <= 640000) break;
+      if (inline && inline.length <= 420_000) break;
     }
-    if (inline && inline.startsWith('data:image/jpeg') && inline.length <= 900000) {
+    if (inline && inline.startsWith('data:image/') && inline.length <= 1_100_000) {
       if (onProgress) onProgress(100);
       return { url: inline };
     }
     if (onProgress) onProgress(100);
-    throw new Error('وێنەکەت زۆر گەورەیە یان جۆرەکەی پشتگیری ناکرێت، تکایە وێنەیەکی تر (JPG یان PNG) هەڵبژێرە');
+    throw new Error('نەتوانرا وێنەکە پاشەکەوت بکرێت، تکایە دووبارە هەوڵبدەرەوە');
   }
 
   // Other files (video): Google Drive Apps Script
