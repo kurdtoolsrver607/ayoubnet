@@ -3,12 +3,14 @@ import {
   BadgeCheck,
   Bell,
   BellOff,
+  Bookmark,
   CheckCheck,
   Crown,
   Database,
   Edit3,
   Eye,
   Flag,
+  Forward,
   Gem,
   Globe,
   HardDrive,
@@ -17,6 +19,8 @@ import {
   KeyRound,
   ListChecks,
   Lock,
+  MapPin,
+  Megaphone,
   MessageCircle,
   MessageSquare,
   Mic,
@@ -27,6 +31,7 @@ import {
   Pin,
   Plus,
   RefreshCw,
+  Repeat2,
   Reply,
   Search,
   Send,
@@ -34,6 +39,7 @@ import {
   Share2,
   Shield,
   ShieldAlert,
+  Smile,
   Sparkles,
   Square,
   Star,
@@ -67,6 +73,7 @@ import {
   type SocialStory,
   type SocialUser,
   type StorageQuotaState,
+  type SystemSettings,
   type ThemeMode,
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
@@ -83,15 +90,20 @@ import { getSocialStrings } from './i18n';
 import { sqliteStore } from './db/sqliteStore';
 import { outboxSync } from './sync/outboxSync';
 import {
+  broadcastGlobalNotificationRemote,
+  deleteChatRemote,
   fetchRemoteUserByUid,
   findRemoteChatByHandle,
   findRemoteChatByInviteCode,
   findRemoteUserByUsername,
+  getCachedSystemSettings,
   isSocialAdmin,
+  pushSystemSettingsRemote,
   subscribeChatMessagesRealtime,
   subscribeFirebaseAuth,
   subscribeKuchatRealtime,
   subscribePostCommentsRealtime,
+  subscribeSystemSettings,
   syncAuthLookupRemote,
 } from './services/firebaseSocial';
 import {
@@ -101,7 +113,7 @@ import {
   getWorkerBaseUrl,
   setWorkerBaseUrlOverride,
   updateFirebaseQuotaOverride,
-  uploadMediaToR2,
+  uploadMediaSmart,
 } from './services/r2UploadService';
 import {
   pickSupportedAudioMime,
@@ -118,6 +130,7 @@ import { StoryViewerModal } from './components/StoryViewerModal';
 import type { User } from 'firebase/auth';
 
 type MainTab = 'feed' | 'chats' | 'alerts' | 'calls' | 'admin';
+type FeedFilter = 'all' | 'following' | 'media' | 'polls' | 'saved';
 
 function detectInitialLang(): LangCode {
   try {
@@ -218,10 +231,23 @@ export const SocialApp: React.FC = () => {
     source: 'cache',
   }));
 
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => ({
+    inlineDbMediaMode: false,
+    updatedAt: 0,
+  }));
+
   // Feed & Stories state
   const [postText, setPostText] = useState('');
   const [postFile, setPostFile] = useState<File | null>(null);
   const [postBgTheme, setPostBgTheme] = useState<PostBgTheme>('none');
+  const [postFeeling, setPostFeeling] = useState('');
+  const [postLocation, setPostLocation] = useState('');
+  const [repostTarget, setRepostTarget] = useState<SocialPost | null>(null);
+  const [editingPost, setEditingPost] = useState<SocialPost | null>(null);
+  const [editPostText, setEditPostText] = useState('');
+  const [feedSearch, setFeedSearch] = useState('');
+  const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
+  const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [showPollBuilder, setShowPollBuilder] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOpt1, setPollOpt1] = useState('');
@@ -249,6 +275,9 @@ export const SocialApp: React.FC = () => {
   const [msgExpireSec, setMsgExpireSec] = useState<number>(0);
   const [replyTarget, setReplyTarget] = useState<SocialMessage | null>(null);
   const [editTarget, setEditTarget] = useState<SocialMessage | null>(null);
+  const [showChatSearch, setShowChatSearch] = useState(false);
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [forwardTarget, setForwardTarget] = useState<SocialMessage | null>(null);
 
   // Voice note recording inside chat
   const [recordingVoice, setRecordingVoice] = useState(false);
@@ -262,9 +291,10 @@ export const SocialApp: React.FC = () => {
   const [callMediaType, setCallMediaType] = useState<CallMediaType>('audio');
   const [incomingCall, setIncomingCall] = useState<CallSession | null>(null);
 
-  // Account, Plus Hub, Chat/Group Admin Info & Report modal states
+  // Account, Plus Hub, Profile Viewer, Chat/Group Admin Info & Report modal states
   const [accountOpen, setAccountOpen] = useState(false);
   const [plusHubOpen, setPlusHubOpen] = useState(false);
+  const [selectedProfileUid, setSelectedProfileUid] = useState<string | null>(null);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [mutedChats, setMutedChats] = useState<string[]>(() => {
     try {
@@ -281,6 +311,9 @@ export const SocialApp: React.FC = () => {
   } | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [workerEndpointInput, setWorkerEndpointInput] = useState(() => getWorkerBaseUrl());
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastBody, setBroadcastBody] = useState('');
+  const [broadcastSending, setBroadcastSending] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   const showToast = (msg: string) => {
@@ -325,6 +358,7 @@ export const SocialApp: React.FC = () => {
       if (!mounted) return;
 
       setQuota(sqliteStore.getCachedQuota());
+      setSystemSettings(getCachedSystemSettings());
       setWorkerEndpointInput(getWorkerBaseUrl());
       unsubDb = sqliteStore.subscribeChange(() => {
         setDbTick((v) => v + 1);
@@ -372,7 +406,7 @@ export const SocialApp: React.FC = () => {
     };
   }, []);
 
-  // Realtime Firebase RTDB subscription
+  // Realtime Firebase RTDB + Live System Settings subscription
   useEffect(() => {
     if (!ready) return;
     const unsub = subscribeKuchatRealtime(
@@ -382,7 +416,13 @@ export const SocialApp: React.FC = () => {
         setIncomingCall(incoming);
       }
     );
-    return () => unsub();
+    const unsubSys = subscribeSystemSettings((settings) => {
+      setSystemSettings(settings);
+    });
+    return () => {
+      unsub();
+      unsubSys();
+    };
   }, [ready, currentUser.uid]);
 
   // Ringtone when incoming call exists
@@ -460,12 +500,28 @@ export const SocialApp: React.FC = () => {
     return list.length > 0 ? list : [currentUser];
   }, [activeChat, users, currentUser]);
 
-  const mediaLocked = isMediaUploadLocked(quota, 0);
+  const r2QuotaLocked = isMediaUploadLocked(quota, 0);
+  const mediaLocked = !systemSettings.inlineDbMediaMode && r2QuotaLocked;
   const unreadAlerts = notifications.filter((n) => !n.read).length;
   const adminAccess = isSocialAdmin(currentUser, fbUser);
   const hasPlusAccess = Boolean(currentUser.isPlus || adminAccess);
   const quotaPct = Math.min(100, (quota.usedBytes / (quota.limitBytes || QUOTA_LOCK_BYTES)) * 100);
   const workerConfigured = Boolean(getWorkerBaseUrl());
+
+  useEffect(() => {
+    if (!adminAccess && activeTab === 'admin') {
+      setActiveTab('feed');
+    }
+  }, [adminAccess, activeTab]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`kuchat_saved_posts_${currentUser.uid}`);
+      setSavedPostIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      setSavedPostIds([]);
+    }
+  }, [currentUser.uid]);
 
   const userMap = useMemo(() => {
     const map = new Map<string, SocialUser>();
@@ -473,6 +529,50 @@ export const SocialApp: React.FC = () => {
     map.set(currentUser.uid, currentUser);
     return map;
   }, [users, currentUser]);
+
+  const filteredPosts = useMemo(() => {
+    const q = feedSearch.trim().toLowerCase();
+    const list = posts.filter((p) => {
+      if (feedFilter === 'following') {
+        if (p.authorUid !== currentUser.uid && !sqliteStore.isFollowing(currentUser.uid, p.authorUid)) {
+          return false;
+        }
+      } else if (feedFilter === 'media') {
+        if (!p.mediaUrl || p.mediaKind === 'none') return false;
+      } else if (feedFilter === 'polls') {
+        if (!p.poll) return false;
+      } else if (feedFilter === 'saved') {
+        if (!savedPostIds.includes(p.id)) return false;
+      }
+      if (!q) return true;
+      return (
+        (p.text || '').toLowerCase().includes(q) ||
+        p.authorName.toLowerCase().includes(q) ||
+        p.authorUsername.toLowerCase().includes(q) ||
+        (p.location || '').toLowerCase().includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return b.createdAt - a.createdAt;
+    });
+  }, [posts, feedFilter, feedSearch, savedPostIds, currentUser.uid, dbTick]);
+
+  const filteredMessages = useMemo(() => {
+    const q = chatSearchQuery.trim().toLowerCase();
+    if (!q) return activeMessages;
+    return activeMessages.filter(
+      (m) =>
+        (m.text || '').toLowerCase().includes(q) ||
+        m.senderName.toLowerCase().includes(q) ||
+        m.senderUsername.toLowerCase().includes(q)
+    );
+  }, [activeMessages, chatSearchQuery]);
+
+  const isUserOnline = (u?: SocialUser | null) => {
+    if (!u || u.ghostMode) return false;
+    return Date.now() - (u.lastSeenAt || 0) < 5 * 60 * 1000;
+  };
 
   const renderUserBadge = (u?: SocialUser | null) => {
     if (!u) return null;
@@ -518,12 +618,136 @@ export const SocialApp: React.FC = () => {
   const handleSelectPostFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (isMediaUploadLocked(quota, f.size)) {
+    if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, f.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       e.target.value = '';
       return;
     }
     setPostFile(f);
+  };
+
+  const handleToggleSavePost = (postId: string) => {
+    setSavedPostIds((prev) => {
+      const exists = prev.includes(postId);
+      const next = exists ? prev.filter((id) => id !== postId) : [postId, ...prev];
+      try {
+        localStorage.setItem(`kuchat_saved_posts_${currentUser.uid}`, JSON.stringify(next));
+      } catch {}
+      showToast(exists ? 'لە پاشەکەوتکراوەکان لابرا' : 'پۆستەکە پاشەکەوتکرا ✓');
+      return next;
+    });
+  };
+
+  const handleSaveEditedPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPost) return;
+    const clean = editPostText.trim();
+    if (!clean && !editingPost.mediaUrl) return;
+    const updated: SocialPost = {
+      ...editingPost,
+      text: clean,
+      mentions: parseMentions(clean),
+      editedAt: Date.now(),
+      updatedAt: Date.now(),
+      version: editingPost.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertPost(updated);
+    setEditingPost(null);
+    setEditPostText('');
+    showToast('پۆستەکە نوێکرایەوە ✓');
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPDATE_POST',
+      entityId: updated.id,
+      clientId: generateClientId('editp'),
+      payload: updated,
+    });
+  };
+
+  const handleToggleSystemInlineMedia = async (nextVal: boolean) => {
+    if (!adminAccess) return;
+    const nextSettings: SystemSettings = {
+      inlineDbMediaMode: nextVal,
+      updatedAt: Date.now(),
+      updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+    };
+    setSystemSettings(nextSettings);
+    try {
+      await pushSystemSettingsRemote(nextSettings);
+      showToast(
+        nextVal
+          ? 'مۆدی داتابەیس چالاککرا ✓ هەموو میدیایەک دەکرێتە کۆد لە داتابەیسدا'
+          : 'کۆگای R2 چالاککرایەوە بۆ هەڵگرتنی وێنە و ڤیدیۆ'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAdminBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminAccess || !broadcastTitle.trim() || broadcastSending) return;
+    setBroadcastSending(true);
+    try {
+      const sentCount = await broadcastGlobalNotificationRemote(users, broadcastTitle, broadcastBody);
+      setBroadcastTitle('');
+      setBroadcastBody('');
+      showToast(`ئاگادارکردنەوە نێردرا بۆ ${sentCount} ئەندام ✓`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBroadcastSending(false);
+    }
+  };
+
+  const handleAdminDeleteChat = async (chat: SocialChat) => {
+    if (!adminAccess) return;
+    await deleteChatRemote(chat.id);
+    sqliteStore.deleteChatLocal(chat.id);
+    if (activeChatId === chat.id) setActiveChatId(null);
+    showToast(`چات/گروپی "${chat.title}" سڕایەوە ✓`);
+  };
+
+  const handleForwardMessage = async (msg: SocialMessage, targetChat: SocialChat) => {
+    const clientId = generateClientId('fwd');
+    const now = Date.now();
+    const fwdText = msg.text ? `↪️ ${msg.text}` : '';
+    const forwarded: SocialMessage = {
+      id: clientId,
+      clientId,
+      chatId: targetChat.id,
+      senderUid: currentUser.uid,
+      senderUsername: currentUser.username,
+      senderName: currentUser.displayName,
+      text: fwdText,
+      mediaKind: msg.mediaKind || 'none',
+      mediaUrl: msg.mediaUrl,
+      mediaMime: msg.mediaMime,
+      mediaSizeBytes: msg.mediaSizeBytes,
+      mentions: parseMentions(fwdText),
+      reactions: {},
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+      deleted: false,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.upsertMessage(forwarded);
+    sqliteStore.upsertChat({
+      ...targetChat,
+      lastMessagePreview: (fwdText || `[${forwarded.mediaKind}]`).slice(0, 90),
+      lastMessageAt: now,
+      updatedAt: now,
+      version: targetChat.version + 1,
+    });
+    setForwardTarget(null);
+    showToast(`پەیامەکە فۆروەرد کرا بۆ ${targetChat.title} ✓`);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'SEND_MESSAGE',
+      entityId: forwarded.id,
+      clientId,
+      payload: forwarded,
+    });
   };
 
   const handleSavePlusSettings = async (patch: Partial<SocialUser>) => {
@@ -590,9 +814,9 @@ export const SocialApp: React.FC = () => {
       };
     }
 
-    if (!cleanText && !postFile && !pollObj) return;
+    if (!cleanText && !postFile && !pollObj && !repostTarget) return;
 
-    if (postFile && isMediaUploadLocked(quota, postFile.size)) {
+    if (postFile && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, postFile.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
     }
@@ -610,15 +834,28 @@ export const SocialApp: React.FC = () => {
         : 'none';
 
       let mediaUrl = '';
+      let mediaMime = postFile?.type || '';
+      let mediaSizeBytes = postFile?.size || 0;
       let deferredBlob: Blob | null = postFile;
 
-      // Upload directly to R2 immediately if online & worker configured; otherwise keep blob for Outbox sync
-      if (postFile && isOnline && workerConfigured) {
-        const up = await uploadMediaToR2(postFile, postFile.name, mediaKind, currentUser.uid, quota);
+      // In DB inline mode: compress & encode directly into DB even offline/no-R2; in R2 mode: upload via Worker when online
+      if (postFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
+        const up = await uploadMediaSmart(
+          postFile,
+          postFile.name,
+          mediaKind,
+          currentUser.uid,
+          quota,
+          systemSettings.inlineDbMediaMode
+        );
         mediaUrl = up.publicUrl;
+        mediaMime = up.mimeType;
+        mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        setQuota(await fetchQuotaState());
-      } else if (postFile && isOnline && !workerConfigured) {
+        if (!systemSettings.inlineDbMediaMode) {
+          setQuota(await fetchQuotaState());
+        }
+      } else if (postFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
         showToast(t.r2NotConfiguredHint);
         setPostSubmitting(false);
         return;
@@ -633,13 +870,23 @@ export const SocialApp: React.FC = () => {
         text: cleanText,
         mediaKind,
         mediaUrl: mediaUrl || undefined,
-        mediaMime: postFile?.type || undefined,
-        mediaSizeBytes: postFile?.size || 0,
+        mediaMime: mediaMime || undefined,
+        mediaSizeBytes,
         likesCount: 0,
         commentsCount: 0,
         likedByMe: false,
-        bgTheme: !postFile && !pollObj && hasPlusAccess ? postBgTheme : 'none',
+        bgTheme: !postFile && !pollObj && !repostTarget ? postBgTheme : 'none',
         pinned: false,
+        feeling: postFeeling || undefined,
+        location: postLocation.trim() || undefined,
+        repostOf: repostTarget
+          ? {
+              id: repostTarget.id,
+              authorName: repostTarget.authorName,
+              authorUsername: repostTarget.authorUsername,
+              text: (repostTarget.text || `[${repostTarget.mediaKind}]`).slice(0, 180),
+            }
+          : undefined,
         reactions: {},
         poll: pollObj,
         mentions: parseMentions(cleanText),
@@ -668,6 +915,9 @@ export const SocialApp: React.FC = () => {
       setPostText('');
       setPostFile(null);
       setPostBgTheme('none');
+      setPostFeeling('');
+      setPostLocation('');
+      setRepostTarget(null);
       setShowPollBuilder(false);
       setPollQuestion('');
       setPollOpt1('');
@@ -684,14 +934,20 @@ export const SocialApp: React.FC = () => {
     }
   };
 
+  // Single-reaction per user on posts
   const handleTogglePostReaction = async (post: SocialPost, emoji: string) => {
-    const reactions: Record<string, string[]> = { ...(post.reactions || {}) };
-    const existingList = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
-    const hasReacted = existingList.includes(currentUser.uid);
-    reactions[emoji] = hasReacted
-      ? existingList.filter((u) => u !== currentUser.uid)
-      : [...existingList, currentUser.uid];
-    if (reactions[emoji].length === 0) delete reactions[emoji];
+    const prevReactions = post.reactions || {};
+    const alreadySelected = Array.isArray(prevReactions[emoji]) && prevReactions[emoji].includes(currentUser.uid);
+    const reactions: Record<string, string[]> = {};
+
+    Object.entries(prevReactions).forEach(([key, uids]) => {
+      const cleaned = Array.isArray(uids) ? uids.filter((u) => u !== currentUser.uid) : [];
+      if (cleaned.length > 0) reactions[key] = cleaned;
+    });
+
+    if (!alreadySelected) {
+      reactions[emoji] = [...(reactions[emoji] || []), currentUser.uid];
+    }
 
     const updated: SocialPost = {
       ...post,
@@ -824,13 +1080,14 @@ export const SocialApp: React.FC = () => {
   const handleCreateStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storyCaption.trim() && !storyFile) return;
-    if (storyFile && isMediaUploadLocked(quota, storyFile.size)) {
+    if (storyFile && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, storyFile.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
     }
 
     try {
       let mediaUrl = '';
+      let mediaSizeBytes = storyFile?.size || 0;
       let deferredBlob: Blob | null = storyFile;
       const mediaKind: SocialStory['mediaKind'] = storyFile
         ? storyFile.type.startsWith('video/')
@@ -838,12 +1095,22 @@ export const SocialApp: React.FC = () => {
           : 'image'
         : 'none';
 
-      if (storyFile && isOnline && workerConfigured) {
-        const up = await uploadMediaToR2(storyFile, storyFile.name, mediaKind, currentUser.uid, quota);
+      if (storyFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
+        const up = await uploadMediaSmart(
+          storyFile,
+          storyFile.name,
+          mediaKind,
+          currentUser.uid,
+          quota,
+          systemSettings.inlineDbMediaMode
+        );
         mediaUrl = up.publicUrl;
+        mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        setQuota(await fetchQuotaState());
-      } else if (storyFile && isOnline && !workerConfigured) {
+        if (!systemSettings.inlineDbMediaMode) {
+          setQuota(await fetchQuotaState());
+        }
+      } else if (storyFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
         showToast(t.r2NotConfiguredHint);
         return;
       }
@@ -859,7 +1126,7 @@ export const SocialApp: React.FC = () => {
         caption: storyCaption.trim(),
         mediaKind,
         mediaUrl: mediaUrl || undefined,
-        mediaSizeBytes: storyFile?.size || 0,
+        mediaSizeBytes,
         bgGradient: storyGradient || undefined,
         stickerText: storySticker.trim() || undefined,
         viewerUids: [currentUser.uid],
@@ -1217,13 +1484,15 @@ export const SocialApp: React.FC = () => {
 
     if (!cleanText && !msgFile) return;
 
-    if (msgFile && isMediaUploadLocked(quota, msgFile.size)) {
+    if (msgFile && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, msgFile.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
     }
 
     try {
       let mediaUrl = '';
+      let mediaMime = msgFile?.type || '';
+      let mediaSizeBytes = msgFile?.size || 0;
       let deferredBlob: Blob | null = msgFile;
       const mediaKind: MediaKind = msgFile
         ? msgFile.type.startsWith('image/')
@@ -1235,12 +1504,23 @@ export const SocialApp: React.FC = () => {
               : 'file'
         : 'none';
 
-      if (msgFile && isOnline && workerConfigured) {
-        const up = await uploadMediaToR2(msgFile, msgFile.name, mediaKind, currentUser.uid, quota);
+      if (msgFile && (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured))) {
+        const up = await uploadMediaSmart(
+          msgFile,
+          msgFile.name,
+          mediaKind,
+          currentUser.uid,
+          quota,
+          systemSettings.inlineDbMediaMode
+        );
         mediaUrl = up.publicUrl;
+        mediaMime = up.mimeType;
+        mediaSizeBytes = up.sizeBytes;
         deferredBlob = null;
-        setQuota(await fetchQuotaState());
-      } else if (msgFile && isOnline && !workerConfigured) {
+        if (!systemSettings.inlineDbMediaMode) {
+          setQuota(await fetchQuotaState());
+        }
+      } else if (msgFile && !systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
         showToast(t.r2NotConfiguredHint);
         return;
       }
@@ -1258,8 +1538,8 @@ export const SocialApp: React.FC = () => {
         text: cleanText,
         mediaKind,
         mediaUrl: mediaUrl || undefined,
-        mediaMime: msgFile?.type || undefined,
-        mediaSizeBytes: msgFile?.size || 0,
+        mediaMime: mediaMime || undefined,
+        mediaSizeBytes,
         replyToId: replyTarget?.id,
         replyToPreview: replyTarget ? (replyTarget.text || `[${replyTarget.mediaKind}]`).slice(0, 70) : undefined,
         replyToSender: replyTarget?.senderName,
@@ -1303,13 +1583,20 @@ export const SocialApp: React.FC = () => {
     }
   };
 
+  // Single-reaction per user on chat messages
   const handleToggleMsgReaction = async (msg: SocialMessage, emoji: string) => {
-    const reactions: Record<string, string[]> = { ...(msg.reactions || {}) };
-    const arr = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
-    reactions[emoji] = arr.includes(currentUser.uid)
-      ? arr.filter((u) => u !== currentUser.uid)
-      : [...arr, currentUser.uid];
-    if (reactions[emoji].length === 0) delete reactions[emoji];
+    const prevReactions = msg.reactions || {};
+    const alreadySelected = Array.isArray(prevReactions[emoji]) && prevReactions[emoji].includes(currentUser.uid);
+    const reactions: Record<string, string[]> = {};
+
+    Object.entries(prevReactions).forEach(([key, uids]) => {
+      const cleaned = Array.isArray(uids) ? uids.filter((u) => u !== currentUser.uid) : [];
+      if (cleaned.length > 0) reactions[key] = cleaned;
+    });
+
+    if (!alreadySelected) {
+      reactions[emoji] = [...(reactions[emoji] || []), currentUser.uid];
+    }
 
     const updated: SocialMessage = {
       ...msg,
@@ -1345,19 +1632,32 @@ export const SocialApp: React.FC = () => {
   };
 
   const handleSendVoiceBlob = async (chatId: string, blob: Blob, filename: string) => {
-    if (isMediaUploadLocked(quota, blob.size)) {
+    if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, blob.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
     }
 
     let mediaUrl = '';
+    let mediaMime = blob.type || 'audio/mp4';
+    let mediaSizeBytes = blob.size;
     let deferredBlob: Blob | null = blob;
-    if (isOnline && workerConfigured) {
-      const up = await uploadMediaToR2(blob, filename, 'audio', currentUser.uid, quota);
+    if (systemSettings.inlineDbMediaMode || (isOnline && workerConfigured)) {
+      const up = await uploadMediaSmart(
+        blob,
+        filename,
+        'audio',
+        currentUser.uid,
+        quota,
+        systemSettings.inlineDbMediaMode
+      );
       mediaUrl = up.publicUrl;
+      mediaMime = up.mimeType;
+      mediaSizeBytes = up.sizeBytes;
       deferredBlob = null;
-      setQuota(await fetchQuotaState());
-    } else if (isOnline && !workerConfigured) {
+      if (!systemSettings.inlineDbMediaMode) {
+        setQuota(await fetchQuotaState());
+      }
+    } else if (!systemSettings.inlineDbMediaMode && isOnline && !workerConfigured) {
       showToast(t.r2NotConfiguredHint);
       return;
     }
@@ -1375,8 +1675,8 @@ export const SocialApp: React.FC = () => {
       text: '🎙️ پەیامی دەنگی',
       mediaKind: 'audio',
       mediaUrl: mediaUrl || undefined,
-      mediaMime: blob.type || 'audio/mp4',
-      mediaSizeBytes: blob.size,
+      mediaMime,
+      mediaSizeBytes,
       mentions: [],
       createdAt: now,
       updatedAt: now,
@@ -1411,7 +1711,7 @@ export const SocialApp: React.FC = () => {
       voiceRecorderRef.current.stop();
       return;
     }
-    if (isMediaUploadLocked(quota, 40_000)) {
+    if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, 40_000)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
     }
@@ -1693,18 +1993,20 @@ export const SocialApp: React.FC = () => {
                 <Phone size={18} /> {t.navCalls}
               </span>
             </button>
-            <button
-              type="button"
-              className={`kc-nav-btn ${activeTab === 'admin' ? 'active' : ''}`}
-              onClick={() => setActiveTab('admin')}
-            >
-              <span className="kc-nav-btn-inner">
-                <Shield size={18} /> {t.navAdmin}
-              </span>
-              {reports.filter((r) => r.status === 'open').length > 0 && (
-                <span className="kc-count-mark">{reports.filter((r) => r.status === 'open').length}</span>
-              )}
-            </button>
+            {adminAccess && (
+              <button
+                type="button"
+                className={`kc-nav-btn ${activeTab === 'admin' ? 'active' : ''}`}
+                onClick={() => setActiveTab('admin')}
+              >
+                <span className="kc-nav-btn-inner">
+                  <Shield size={18} /> {t.navAdmin}
+                </span>
+                {reports.filter((r) => r.status === 'open').length > 0 && (
+                  <span className="kc-count-mark">{reports.filter((r) => r.status === 'open').length}</span>
+                )}
+              </button>
+            )}
           </nav>
         </aside>
 
@@ -1776,7 +2078,7 @@ export const SocialApp: React.FC = () => {
                           disabled={mediaLocked}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f && isMediaUploadLocked(quota, f.size)) {
+                            if (f && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, f.size)) {
                               showToast(STORAGE_LOCKED_MESSAGE_KU);
                               return;
                             }
@@ -1832,6 +2134,26 @@ export const SocialApp: React.FC = () => {
 
               {/* Post Composer */}
               <form className="kc-card" onSubmit={(e) => void handleCreatePost(e)}>
+                {systemSettings.inlineDbMediaMode && (
+                  <div className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
+                    <Database size={13} style={{ verticalAlign: 'middle' }} /> مۆدی داتابەیس چالاکە: وێنە و ڤیدیۆکان بە کۆد لە داتابەیسدا پاشەکەوت دەکرێن
+                  </div>
+                )}
+
+                {repostTarget && (
+                  <div className="kc-repost-card kc-roster-row">
+                    <div>
+                      <span className="kc-meta-line">
+                        <Repeat2 size={13} style={{ verticalAlign: 'middle' }} /> ڕیپۆستکردنی پۆستی @{repostTarget.authorUsername}
+                      </span>
+                      <strong>{repostTarget.text.slice(0, 90) || '[Media]'}</strong>
+                    </div>
+                    <button type="button" className="kc-icon-btn" onClick={() => setRepostTarget(null)}>
+                      <X size={15} />
+                    </button>
+                  </div>
+                )}
+
                 <textarea
                   className="kc-textarea"
                   placeholder={t.composePlaceholder}
@@ -1839,10 +2161,37 @@ export const SocialApp: React.FC = () => {
                   onChange={(e) => setPostText(e.target.value)}
                 />
 
-                {hasPlusAccess && !postFile && !showPollBuilder && (
+                <div className="kc-btn-row">
+                  <select
+                    aria-label="Feeling"
+                    className="kc-select"
+                    style={{ width: 'auto', minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
+                    value={postFeeling}
+                    onChange={(e) => setPostFeeling(e.target.value)}
+                  >
+                    <option value="">😊 هەست / دۆخ</option>
+                    <option value="😊 دڵخۆش">😊 دڵخۆش</option>
+                    <option value="🔥 پڕجۆش">🔥 پڕجۆش</option>
+                    <option value="💡 بیرکردنەوە">💡 بیرکردنەوە</option>
+                    <option value="🎉 ئاهەنگ">🎉 ئاهەنگ</option>
+                    <option value="☕ پشوو">☕ پشوو</option>
+                  </select>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 140 }}>
+                    <MapPin size={15} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                    <input
+                      className="kc-input"
+                      style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
+                      placeholder="شوێن (نموونە: هەولێر)"
+                      value={postLocation}
+                      onChange={(e) => setPostLocation(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {!postFile && !showPollBuilder && !repostTarget && (
                   <div className="kc-btn-row">
                     <span className="kc-meta-line" style={{ display: 'inline' }}>
-                      <Palette size={13} style={{ verticalAlign: 'middle' }} /> ڕەنگی پۆست (Plus):
+                      <Palette size={13} style={{ verticalAlign: 'middle' }} /> ڕەنگی پۆست:
                     </span>
                     {(['none', 'ocean', 'sunset', 'emerald', 'violet', 'crimson'] as PostBgTheme[]).map((bg) => (
                       <button
@@ -1925,13 +2274,51 @@ export const SocialApp: React.FC = () => {
                 </div>
               </form>
 
+              {/* Feed Search & Filter Strip */}
+              <div className="kc-card" style={{ padding: 12 }}>
+                <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
+                  <input
+                    className="kc-input"
+                    style={{ minHeight: 40 }}
+                    placeholder="گەڕان لە پۆست، @یوزەر، یان شوێن..."
+                    value={feedSearch}
+                    onChange={(e) => setFeedSearch(e.target.value)}
+                  />
+                  {feedSearch && (
+                    <button type="button" className="kc-icon-btn" onClick={() => setFeedSearch('')}>
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                <div className="kc-filter-strip">
+                  {(
+                    [
+                      ['all', 'هەموو'],
+                      ['following', 'فۆڵۆکراوەکان'],
+                      ['media', 'وێنە و ڤیدیۆ'],
+                      ['polls', 'ڕاپرسی'],
+                      ['saved', `پاشەکەوت (${savedPostIds.length})`],
+                    ] as Array<[FeedFilter, string]>
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`kc-filter-btn ${feedFilter === key ? 'active' : ''}`}
+                      onClick={() => setFeedFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Posts Feed */}
-              {posts.length === 0 ? (
+              {filteredPosts.length === 0 ? (
                 <div className="kc-card">
                   <span className="kc-meta-line">{t.noPostsYet}</span>
                 </div>
               ) : (
-                posts.map((post) => {
+                filteredPosts.map((post) => {
                   const author = userMap.get(post.authorUid);
                   const frameCls =
                     author?.frameStyle && author.frameStyle !== 'none'
@@ -1942,7 +2329,8 @@ export const SocialApp: React.FC = () => {
                     : 0;
                   const reactionChoices = hasPlusAccess
                     ? ['👍', '❤️', '😂', '🔥', '😮', '💎', '🚀']
-                    : ['👍', '❤️', '😂'];
+                    : ['👍', '❤️', '😂', '🔥', '😮'];
+                  const isSaved = savedPostIds.includes(post.id);
 
                   return (
                   <article key={post.id} className="kc-card" data-testid={`post-${post.id}`}>
@@ -1952,34 +2340,58 @@ export const SocialApp: React.FC = () => {
                       </div>
                     )}
                     <div className="kc-post-head">
-                      <div className="kc-author-row">
+                      <div
+                        className="kc-author-row"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setSelectedProfileUid(post.authorUid)}
+                      >
                         <div className={`kc-avatar-circle ${frameCls}`}>
                           {post.authorName.slice(0, 1).toUpperCase()}
                         </div>
                         <div>
                           <strong>
                             {post.authorName} {renderUserBadge(author)}
+                            {isUserOnline(author) && <span className="kc-online-dot" title="سەرهێڵ" />}
                           </strong>
                           {author?.moodStatus && (
                             <span className="kc-meta-line" style={{ display: 'inline', marginInlineStart: 6 }}>
                               · {author.moodStatus}
                             </span>
                           )}
+                          {(post.feeling || post.location) && (
+                            <span className="kc-meta-line" style={{ color: 'var(--kc-accent)' }}>
+                              {post.feeling ? `${post.feeling}` : ''}
+                              {post.feeling && post.location ? ' · ' : ''}
+                              {post.location ? `📍 ${post.location}` : ''}
+                            </span>
+                          )}
                           <span className="kc-meta-line">
                             <button
                               type="button"
                               className="kc-mention-link"
-                              onClick={() => void handleStartDmByUsername(post.authorUsername)}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                setSelectedProfileUid(post.authorUid);
+                              }}
                             >
                               @{post.authorUsername}
                             </button>{' '}
                             · {formatRelativeTime(post.createdAt, lang)}
+                            {post.editedAt ? ` · ${t.editedTag}` : ''}
                             {post.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
                           </span>
                         </div>
                       </div>
                       <div className="kc-btn-row">
-                        {(hasPlusAccess || post.authorUid === currentUser.uid) && (
+                        <button
+                          type="button"
+                          className="kc-icon-btn"
+                          title="پاشەکەوتکردن"
+                          onClick={() => handleToggleSavePost(post.id)}
+                        >
+                          <Bookmark size={16} style={{ color: isSaved ? 'var(--kc-warn)' : undefined }} />
+                        </button>
+                        {(hasPlusAccess || post.authorUid === currentUser.uid || adminAccess) && (
                           <button
                             type="button"
                             className="kc-icon-btn"
@@ -1987,6 +2399,19 @@ export const SocialApp: React.FC = () => {
                             onClick={() => void handleTogglePinPost(post)}
                           >
                             <Pin size={16} style={{ color: post.pinned ? 'var(--kc-accent)' : undefined }} />
+                          </button>
+                        )}
+                        {(post.authorUid === currentUser.uid || adminAccess) && (
+                          <button
+                            type="button"
+                            className="kc-icon-btn"
+                            title={t.edit}
+                            onClick={() => {
+                              setEditingPost(post);
+                              setEditPostText(post.text);
+                            }}
+                          >
+                            <Edit3 size={16} />
                           </button>
                         )}
                         <button
@@ -2036,6 +2461,16 @@ export const SocialApp: React.FC = () => {
                       ) : (
                         <div className="kc-post-body">{renderFormattedText(post.text)}</div>
                       ))}
+
+                    {post.repostOf && (
+                      <div className="kc-repost-card">
+                        <span className="kc-meta-line">
+                          <Repeat2 size={13} style={{ verticalAlign: 'middle' }} />{' '}
+                          <strong>{post.repostOf.authorName}</strong> (@{post.repostOf.authorUsername})
+                        </span>
+                        <div>{post.repostOf.text}</div>
+                      </div>
+                    )}
 
                     {post.poll && (
                       <div className="kc-poll-box">
@@ -2109,6 +2544,18 @@ export const SocialApp: React.FC = () => {
                       >
                         <MessageCircle size={16} />
                         <span className="mono">{post.commentsCount}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="kc-btn"
+                        onClick={() => {
+                          setRepostTarget(post);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                          showToast('پۆستەکە ئامادەکرا بۆ ڕیپۆستکردن');
+                        }}
+                      >
+                        <Repeat2 size={16} />
+                        <span>ڕیپۆست</span>
                       </button>
                     </div>
 
@@ -2250,6 +2697,14 @@ export const SocialApp: React.FC = () => {
                         <button
                           type="button"
                           className="kc-icon-btn"
+                          title="گەڕان لە نامەکاندا"
+                          onClick={() => setShowChatSearch((v) => !v)}
+                        >
+                          <Search size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="kc-icon-btn"
                           title={mutedChats.includes(activeChat.id) ? 'لابردنی میوت' : 'میوتکردن'}
                           onClick={() => handleToggleMuteChat(activeChat.id)}
                         >
@@ -2310,6 +2765,25 @@ export const SocialApp: React.FC = () => {
                       </div>
                     </div>
 
+                    {showChatSearch && (
+                      <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--kc-border)' }}>
+                        <div className="kc-btn-row" style={{ flexWrap: 'nowrap' }}>
+                          <input
+                            className="kc-input"
+                            style={{ minHeight: 36 }}
+                            placeholder="گەڕان لە ناو ئەم چاتەدا..."
+                            value={chatSearchQuery}
+                            onChange={(e) => setChatSearchQuery(e.target.value)}
+                          />
+                          {chatSearchQuery && (
+                            <button type="button" className="kc-icon-btn" onClick={() => setChatSearchQuery('')}>
+                              <X size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     {activeChat.pinnedMessageId &&
                       (() => {
                         const pinnedMsg = activeMessages.find((x) => x.id === activeChat.pinnedMessageId);
@@ -2320,7 +2794,8 @@ export const SocialApp: React.FC = () => {
                               <Pin size={13} style={{ verticalAlign: 'middle' }} /> <strong>{pinnedMsg.senderName}:</strong>{' '}
                               {pinnedMsg.text.slice(0, 70)}
                             </span>
-                            {(activeChat.createdBy === currentUser.uid ||
+                            {(adminAccess ||
+                              activeChat.createdBy === currentUser.uid ||
                               (activeChat.adminUids || []).includes(currentUser.uid) ||
                               hasPlusAccess) && (
                               <button
@@ -2342,13 +2817,17 @@ export const SocialApp: React.FC = () => {
                           : ''
                       }`}
                     >
-                      {activeMessages.map((m) => {
+                      {filteredMessages.map((m) => {
                         const mine = m.senderUid === currentUser.uid;
                         const senderProfile = userMap.get(m.senderUid);
-                        const msgReactChoices = hasPlusAccess ? ['👍', '❤️', '😂', '🔥', '💎'] : ['👍', '❤️'];
+                        const msgReactChoices = hasPlusAccess ? ['👍', '❤️', '😂', '🔥', '💎'] : ['👍', '❤️', '😂'];
                         return (
                           <div key={m.id} className={`kc-msg-bubble ${mine ? 'mine' : ''}`}>
-                            <span className="kc-meta-line">
+                            <span
+                              className="kc-meta-line"
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => setSelectedProfileUid(m.senderUid)}
+                            >
                               <strong>
                                 {m.senderName} {renderUserBadge(senderProfile)}
                               </strong>{' '}
@@ -2416,7 +2895,15 @@ export const SocialApp: React.FC = () => {
                                   >
                                     <Reply size={13} /> {t.reply}
                                   </button>
-                                  {(hasPlusAccess ||
+                                  <button
+                                    type="button"
+                                    className="kc-msg-tool-btn"
+                                    onClick={() => setForwardTarget(m)}
+                                  >
+                                    <Forward size={13} /> ناردن
+                                  </button>
+                                  {(adminAccess ||
+                                    hasPlusAccess ||
                                     activeChat.createdBy === currentUser.uid ||
                                     (activeChat.adminUids || []).includes(currentUser.uid)) && (
                                     <button
@@ -2427,7 +2914,7 @@ export const SocialApp: React.FC = () => {
                                       <Pin size={13} /> پین
                                     </button>
                                   )}
-                                  {mine && (
+                                  {(mine || adminAccess) && (
                                     <button
                                       type="button"
                                       className="kc-msg-tool-btn"
@@ -2472,6 +2959,7 @@ export const SocialApp: React.FC = () => {
                     </div>
 
                     {activeChat.kind === 'channel' &&
+                    !adminAccess &&
                     activeChat.createdBy !== currentUser.uid &&
                     !(activeChat.adminUids || []).includes(currentUser.uid) ? (
                       <div className="kc-chat-composer" style={{ textAlign: 'center' }}>
@@ -2527,7 +3015,7 @@ export const SocialApp: React.FC = () => {
                               disabled={mediaLocked}
                               onChange={(e) => {
                                 const f = e.target.files?.[0];
-                                if (f && isMediaUploadLocked(quota, f.size)) {
+                                if (f && !systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, f.size)) {
                                   showToast(STORAGE_LOCKED_MESSAGE_KU);
                                   return;
                                 }
@@ -2660,9 +3148,62 @@ export const SocialApp: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 5: ADMIN, QUOTA & MODERATION */}
-          {activeTab === 'admin' && (
+          {/* TAB 5: ADMIN, LIVE SETTINGS, QUOTA & MODERATION (tafteshok@gmail.com ONLY) */}
+          {activeTab === 'admin' && adminAccess && (
             <>
+              {/* LIVE SYSTEM DATABASE MEDIA ENCODING SWITCH */}
+              <div className="kc-card">
+                <div className="kc-card-title">
+                  <span>
+                    <Database size={18} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} /> سیتینگی سیستەم و ستۆرەیج (ڕاستەوخۆ بۆ هەمووان)
+                  </span>
+                  <span className="kc-count-mark">tafteshok@gmail.com</span>
+                </div>
+
+                <label className="kc-switch-row">
+                  <div>
+                    <strong>پاشەکەوتکردنی وێنە و ڤیدیۆ وەک کۆد لە ناو داتابەیسدا</strong>
+                    <span className="kc-meta-line">
+                      {systemSettings.inlineDbMediaMode
+                        ? 'چالاکە ✓ · هەموو وێنە و ڤیدیۆ و دەنگەکان بچووک دەکرێنەوە و دەکرێنە کۆد لە ناو داتابەیسدا (بەبێ ستۆرەیجی R2) — بۆ هەموو بەکارهێنەران ڕاستەوخۆ چالاکە'
+                        : 'ناچالاکە · میدیاکان لە ڕێگەی Cloudflare R2 هەڵدەگیرێن'}
+                    </span>
+                  </div>
+                  <span className="kc-switch">
+                    <input
+                      type="checkbox"
+                      checked={systemSettings.inlineDbMediaMode}
+                      onChange={(e) => void handleToggleSystemInlineMedia(e.target.checked)}
+                    />
+                    <span className="kc-switch-slider" />
+                  </span>
+                </label>
+              </div>
+
+              {/* GLOBAL NOTIFICATION BROADCAST */}
+              <form className="kc-card" onSubmit={(e) => void handleAdminBroadcast(e)}>
+                <h3 className="kc-card-title">
+                  <span>
+                    <Megaphone size={17} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} /> ناردنی ئاگادارکردنەوەی گشتی بۆ هەموو ئەندامان
+                  </span>
+                </h3>
+                <input
+                  className="kc-input"
+                  placeholder="سەردێڕی ئاگادارکردنەوە..."
+                  value={broadcastTitle}
+                  onChange={(e) => setBroadcastTitle(e.target.value)}
+                />
+                <input
+                  className="kc-input"
+                  placeholder="ناوەڕۆکی پەیامەکە..."
+                  value={broadcastBody}
+                  onChange={(e) => setBroadcastBody(e.target.value)}
+                />
+                <button type="submit" className="kc-btn primary" disabled={broadcastSending || !broadcastTitle.trim()}>
+                  <Send size={16} /> ناردن بۆ {users.length} ئەندام
+                </button>
+              </form>
+
               <div className="kc-card">
                 <div className="kc-card-title">
                   <span>{t.adminQuotaControl}</span>
@@ -2670,7 +3211,7 @@ export const SocialApp: React.FC = () => {
                 </div>
                 <div className="kc-quota-bar-track">
                   <div
-                    className={`kc-quota-bar-fill ${mediaLocked ? 'locked' : ''}`}
+                    className={`kc-quota-bar-fill ${r2QuotaLocked ? 'locked' : ''}`}
                     style={{ width: `${quotaPct.toFixed(1)}%` }}
                   />
                 </div>
@@ -2717,6 +3258,45 @@ export const SocialApp: React.FC = () => {
               </div>
 
               <div className="kc-card">
+                <h3 className="kc-card-title">بەڕێوەبردنی گروپ و کەناڵەکان ({chats.length})</h3>
+                {chats.length === 0 ? (
+                  <span className="kc-meta-line">{t.noResults}</span>
+                ) : (
+                  chats.slice(0, 30).map((ch) => (
+                    <div key={ch.id} className="kc-comment-item kc-roster-row">
+                      <div>
+                        <strong>{ch.title}</strong>
+                        <span className="kc-meta-line">
+                          @{ch.handle} · {ch.kind} · {ch.memberUids.length} ئەندام
+                        </span>
+                      </div>
+                      <div className="kc-btn-row">
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
+                          onClick={() => {
+                            setActiveChatId(ch.id);
+                            setActiveTab('chats');
+                          }}
+                        >
+                          کردنەوە
+                        </button>
+                        <button
+                          type="button"
+                          className="kc-btn danger"
+                          style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
+                          onClick={() => void handleAdminDeleteChat(ch)}
+                        >
+                          <Trash2 size={14} /> سڕینەوە
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="kc-card">
                 <h3 className="kc-card-title">{t.openReports}</h3>
                 {reports.length === 0 ? (
                   <span className="kc-meta-line">{t.noResults}</span>
@@ -2749,7 +3329,7 @@ export const SocialApp: React.FC = () => {
                 {users.length === 0 ? (
                   <span className="kc-meta-line">{t.noResults}</span>
                 ) : (
-                  users.slice(0, 30).map((u) => (
+                  users.slice(0, 40).map((u) => (
                     <div key={u.uid} className="kc-comment-item kc-roster-row">
                       <div>
                         <strong>
@@ -2794,54 +3374,52 @@ export const SocialApp: React.FC = () => {
                 )}
               </div>
 
-              {adminAccess && (
-                <div className="kc-card">
-                  <details>
-                    <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-                      ڕێکخستنی تەکنیکی کۆگای R2 (تەنها بۆ ئەدمین)
-                    </summary>
-                    <div className="kc-subsection" style={{ marginTop: 12 }}>
-                      <label className="kc-meta-line">Cloudflare R2 Presign Worker URL</label>
-                      <div className="kc-code-copy-box">
-                        <input
-                          className="kc-input mono"
-                          value={workerEndpointInput}
-                          onChange={(e) => setWorkerEndpointInput(e.target.value)}
-                          placeholder="https://offnet-r2-presign.kooora-taqana.workers.dev"
-                        />
-                        <button
-                          type="button"
-                          className="kc-btn primary"
-                          onClick={() => {
-                            setWorkerBaseUrlOverride(workerEndpointInput);
-                            setWorkerEndpointInput(getWorkerBaseUrl());
-                            showToast('ڕێکخستنی R2 Worker پاشەکەوتکرا');
-                          }}
-                        >
-                          {t.save}
-                        </button>
-                      </div>
-                      <div className="kc-btn-row">
-                        <button
-                          type="button"
-                          className="kc-btn"
-                          onClick={async () => {
-                            setWorkerBaseUrlOverride(workerEndpointInput);
-                            const res = await checkWorkerHealth();
-                            showToast(
-                              res.ok
-                                ? `Worker کارایە ✓ (${res.bucket || 'offnet'})`
-                                : `کێشە لە پەیوەندیی Worker: ${res.error || 'Failed'}`
-                            );
-                          }}
-                        >
-                          تاقیکردنەوەی پەیوەندیی Worker (/health)
-                        </button>
-                      </div>
+              <div className="kc-card">
+                <details>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    ڕێکخستنی تەکنیکی کۆگای R2 (تەنها بۆ ئەدمین)
+                  </summary>
+                  <div className="kc-subsection" style={{ marginTop: 12 }}>
+                    <label className="kc-meta-line">Cloudflare R2 Presign Worker URL</label>
+                    <div className="kc-code-copy-box">
+                      <input
+                        className="kc-input mono"
+                        value={workerEndpointInput}
+                        onChange={(e) => setWorkerEndpointInput(e.target.value)}
+                        placeholder="https://offnet-r2-presign.kooora-taqana.workers.dev"
+                      />
+                      <button
+                        type="button"
+                        className="kc-btn primary"
+                        onClick={() => {
+                          setWorkerBaseUrlOverride(workerEndpointInput);
+                          setWorkerEndpointInput(getWorkerBaseUrl());
+                          showToast('ڕێکخستنی R2 Worker پاشەکەوتکرا');
+                        }}
+                      >
+                        {t.save}
+                      </button>
                     </div>
-                  </details>
-                </div>
-              )}
+                    <div className="kc-btn-row">
+                      <button
+                        type="button"
+                        className="kc-btn"
+                        onClick={async () => {
+                          setWorkerBaseUrlOverride(workerEndpointInput);
+                          const res = await checkWorkerHealth();
+                          showToast(
+                            res.ok
+                              ? `Worker کارایە ✓ (${res.bucket || 'offnet'})`
+                              : `کێشە لە پەیوەندیی Worker: ${res.error || 'Failed'}`
+                          );
+                        }}
+                      >
+                        تاقیکردنەوەی پەیوەندیی Worker (/health)
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              </div>
             </>
           )}
         </section>
@@ -2854,15 +3432,23 @@ export const SocialApp: React.FC = () => {
                 <HardDrive size={16} style={{ verticalAlign: 'middle' }} /> {t.storageUsageTitle}
               </span>
             </div>
-            <div className="kc-quota-bar-track">
-              <div
-                className={`kc-quota-bar-fill ${mediaLocked ? 'locked' : ''}`}
-                style={{ width: `${quotaPct.toFixed(1)}%` }}
-              />
-            </div>
-            <span className="kc-meta-line mono">
-              {formatBytes(quota.usedBytes)} / 9.90 GB ({quotaPct.toFixed(1)}%)
-            </span>
+            {systemSettings.inlineDbMediaMode ? (
+              <span className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
+                کۆدی ناو داتابەیس چالاکە ✓
+              </span>
+            ) : (
+              <>
+                <div className="kc-quota-bar-track">
+                  <div
+                    className={`kc-quota-bar-fill ${r2QuotaLocked ? 'locked' : ''}`}
+                    style={{ width: `${quotaPct.toFixed(1)}%` }}
+                  />
+                </div>
+                <span className="kc-meta-line mono">
+                  {formatBytes(quota.usedBytes)} / 9.90 GB ({quotaPct.toFixed(1)}%)
+                </span>
+              </>
+            )}
           </div>
 
           <div className="kc-card">
@@ -2882,10 +3468,10 @@ export const SocialApp: React.FC = () => {
               const following = sqliteStore.isFollowing(currentUser.uid, u.uid);
               return (
                 <div key={u.uid} className="kc-roster-row">
-                  <div>
+                  <div style={{ cursor: 'pointer' }} onClick={() => setSelectedProfileUid(u.uid)}>
                     <strong style={{ fontSize: '0.88rem' }}>
-                      {u.displayName}{' '}
-                      {u.verified && <BadgeCheck size={13} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />}
+                      {u.displayName} {renderUserBadge(u)}
+                      {isUserOnline(u) && <span className="kc-online-dot" title="سەرهێڵ" />}
                     </strong>
                     <span className="kc-meta-line">@{u.username}</span>
                   </div>
@@ -2917,7 +3503,11 @@ export const SocialApp: React.FC = () => {
       </main>
 
       {/* MOBILE BOTTOM THUMB BAR */}
-      <nav className="kc-mobile-nav" aria-label="Mobile Navigation">
+      <nav
+        className="kc-mobile-nav"
+        aria-label="Mobile Navigation"
+        style={{ gridTemplateColumns: adminAccess ? undefined : 'repeat(4, minmax(0, 1fr))' }}
+      >
         <button
           type="button"
           className={`kc-mobile-tab ${activeTab === 'feed' ? 'active' : ''}`}
@@ -2953,14 +3543,16 @@ export const SocialApp: React.FC = () => {
           <Bell size={18} />
           <span>{t.navAlerts}</span>
         </button>
-        <button
-          type="button"
-          className={`kc-mobile-tab ${activeTab === 'admin' ? 'active' : ''}`}
-          onClick={() => setActiveTab('admin')}
-        >
-          <Shield size={18} />
-          <span>{t.navAdmin}</span>
-        </button>
+        {adminAccess && (
+          <button
+            type="button"
+            className={`kc-mobile-tab ${activeTab === 'admin' ? 'active' : ''}`}
+            onClick={() => setActiveTab('admin')}
+          >
+            <Shield size={18} />
+            <span>{t.navAdmin}</span>
+          </button>
+        )}
       </nav>
 
       {/* CALL MODAL */}
@@ -2974,6 +3566,7 @@ export const SocialApp: React.FC = () => {
         members={activeChatMembers}
         incomingCall={incomingCall}
         quota={quota}
+        inlineDbMediaMode={systemSettings.inlineDbMediaMode}
         onClose={() => setCallOpen(false)}
         onSendWalkieBurst={handleSendVoiceBlob}
         onToast={showToast}
@@ -3091,7 +3684,9 @@ export const SocialApp: React.FC = () => {
                 const isOwner = activeChat.createdBy === uid;
                 const isChatAdm = (activeChat.adminUids || []).includes(uid);
                 const canManage =
-                  (activeChat.createdBy === currentUser.uid || (activeChat.adminUids || []).includes(currentUser.uid)) &&
+                  (adminAccess ||
+                    activeChat.createdBy === currentUser.uid ||
+                    (activeChat.adminUids || []).includes(currentUser.uid)) &&
                   !isOwner;
 
                 return (
@@ -3129,7 +3724,9 @@ export const SocialApp: React.FC = () => {
               })}
             </div>
 
-            {(activeChat.createdBy === currentUser.uid || (activeChat.adminUids || []).includes(currentUser.uid)) && (
+            {(adminAccess ||
+              activeChat.createdBy === currentUser.uid ||
+              (activeChat.adminUids || []).includes(currentUser.uid)) && (
               <div className="kc-subsection">
                 <strong>زیادکردنی ئەندام</strong>
                 {users
@@ -3170,6 +3767,187 @@ export const SocialApp: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* EDIT POST MODAL */}
+      {editingPost && (
+        <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t.edit}>
+          <form className="kc-modal-card" onSubmit={(e) => void handleSaveEditedPost(e)}>
+            <div className="kc-modal-header">
+              <strong>دەستکاریکردنی پۆست</strong>
+              <button type="button" className="kc-icon-btn" onClick={() => setEditingPost(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <textarea
+              className="kc-textarea"
+              value={editPostText}
+              onChange={(e) => setEditPostText(e.target.value)}
+              autoFocus
+            />
+            <div className="kc-btn-row">
+              <button type="submit" className="kc-btn primary">
+                {t.save}
+              </button>
+              <button type="button" className="kc-btn" onClick={() => setEditingPost(null)}>
+                {t.cancel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* FORWARD MESSAGE MODAL */}
+      {forwardTarget && (
+        <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label="Forward Message">
+          <div className="kc-modal-card">
+            <div className="kc-modal-header">
+              <strong>فۆروەردکردنی پەیام بۆ چات یان گروپ</strong>
+              <button type="button" className="kc-icon-btn" onClick={() => setForwardTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <span className="kc-meta-line">{forwardTarget.text || `[${forwardTarget.mediaKind}]`}</span>
+            <div className="kc-subsection">
+              {chats.length === 0 ? (
+                <span className="kc-meta-line">{t.noResults}</span>
+              ) : (
+                chats.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className="kc-chat-item"
+                    style={{ border: '1px solid var(--kc-border)' }}
+                    onClick={() => void handleForwardMessage(forwardTarget, ch)}
+                  >
+                    <strong>{ch.title}</strong>
+                    <span className="kc-meta-line">@{ch.handle}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* USER PROFILE VIEWER MODAL */}
+      {selectedProfileUid &&
+        (() => {
+          const prof = userMap.get(selectedProfileUid);
+          if (!prof) return null;
+          const isMe = prof.uid === currentUser.uid;
+          const following = sqliteStore.isFollowing(currentUser.uid, prof.uid);
+          const profFrame =
+            prof.frameStyle && prof.frameStyle !== 'none' ? `kc-frame-${prof.frameStyle}` : '';
+          return (
+            <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label={prof.displayName}>
+              <div className="kc-modal-card">
+                <div className="kc-modal-header">
+                  <div className="kc-author-row">
+                    <div className={`kc-avatar-circle ${profFrame}`}>
+                      {prof.displayName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div>
+                      <strong>
+                        {prof.displayName} {renderUserBadge(prof)}
+                        {isUserOnline(prof) && <span className="kc-online-dot" title="سەرهێڵ" />}
+                      </strong>
+                      <span className="kc-meta-line">
+                        @{prof.username} {prof.moodStatus ? `· ${prof.moodStatus}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <button type="button" className="kc-icon-btn" onClick={() => setSelectedProfileUid(null)}>
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {prof.bio && <div className="kc-comment-item">{prof.bio}</div>}
+
+                <div className="kc-btn-row">
+                  <span className="kc-count-mark">{prof.followersCount || 0} فۆڵۆوەر</span>
+                  <span className="kc-count-mark">{prof.followingCount || 0} فۆڵۆکراو</span>
+                </div>
+
+                {!isMe && (
+                  <div className="kc-btn-row">
+                    <button
+                      type="button"
+                      className={`kc-btn ${following ? '' : 'primary'}`}
+                      onClick={() => void handleToggleFollow(prof)}
+                    >
+                      <UserPlus size={16} /> {following ? 'لابردنی فۆڵۆ' : 'فۆڵۆکردن'}
+                    </button>
+                    <button
+                      type="button"
+                      className="kc-btn primary"
+                      onClick={() => {
+                        setSelectedProfileUid(null);
+                        void handleStartDmByUsername(prof.username);
+                      }}
+                    >
+                      <MessageCircle size={16} /> نامە ناردن
+                    </button>
+                    <button
+                      type="button"
+                      className="kc-btn"
+                      onClick={async () => {
+                        setSelectedProfileUid(null);
+                        await handleStartDmByUsername(prof.username);
+                        launchCall('online', 'audio');
+                      }}
+                    >
+                      <Phone size={16} /> پەیوەندی
+                    </button>
+                    <button
+                      type="button"
+                      className="kc-btn"
+                      onClick={async () => {
+                        setSelectedProfileUid(null);
+                        await handleStartDmByUsername(prof.username);
+                        launchCall('online', 'video');
+                      }}
+                    >
+                      <Video size={16} /> ڤیدیۆ
+                    </button>
+                  </div>
+                )}
+
+                {adminAccess && (
+                  <div className="kc-subsection">
+                    <strong>دەسەڵاتی ئەدمین (tafteshok@gmail.com)</strong>
+                    <div className="kc-btn-row">
+                      <button
+                        type="button"
+                        className="kc-btn"
+                        onClick={() => void handleAdminUserPatch(prof, { verified: !prof.verified })}
+                      >
+                        {prof.verified ? 'لابردنی سەح ✓' : 'پێدانی سەحی شین ✓'}
+                      </button>
+                      <button
+                        type="button"
+                        className="kc-btn"
+                        onClick={() =>
+                          void handleAdminUserPatch(prof, { isPlus: !prof.isPlus, verified: !prof.isPlus || prof.verified })
+                        }
+                      >
+                        {prof.isPlus ? 'لابردنی Plus ⭐' : 'پێدانی Plus ⭐'}
+                      </button>
+                      {!isMe && (
+                        <button
+                          type="button"
+                          className={`kc-btn ${prof.blocked ? '' : 'danger'}`}
+                          onClick={() => void handleAdminUserPatch(prof, { blocked: !prof.blocked })}
+                        >
+                          {prof.blocked ? 'لابردنی بلۆک' : 'بلۆککردن'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
       {toastMsg && (
         <div className="kc-toast" role="status">

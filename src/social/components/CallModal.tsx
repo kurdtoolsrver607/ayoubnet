@@ -45,6 +45,7 @@ interface CallModalProps {
   members: SocialUser[];
   incomingCall: CallSession | null;
   quota: StorageQuotaState;
+  inlineDbMediaMode?: boolean;
   onClose: () => void;
   onSendWalkieBurst: (chatId: string, audioBlob: Blob, filename: string) => Promise<void>;
   onToast: (msg: string) => void;
@@ -60,6 +61,7 @@ export const CallModal: React.FC<CallModalProps> = ({
   members,
   incomingCall,
   quota,
+  inlineDbMediaMode = false,
   onClose,
   onSendWalkieBurst,
   onToast,
@@ -301,7 +303,7 @@ export const CallModal: React.FC<CallModalProps> = ({
       return;
     }
 
-    if (isMediaUploadLocked(quota, 50_000)) {
+    if (!inlineDbMediaMode && isMediaUploadLocked(quota, 50_000)) {
       setErrorText(STORAGE_LOCKED_MESSAGE_KU);
       onToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
@@ -341,7 +343,7 @@ export const CallModal: React.FC<CallModalProps> = ({
 
   const isHttpsSafe = typeof window === 'undefined' ? true : isSecureCallContext(window.location, window.isSecureContext);
   const contactsWithPhone = members.filter((m) => m.uid !== currentUser.uid && m.phone);
-  const quotaLocked = isMediaUploadLocked(quota, 0);
+  const quotaLocked = !inlineDbMediaMode && isMediaUploadLocked(quota, 0);
 
   return (
     <div className="kc-modal-backdrop" role="dialog" aria-modal="true" aria-label="KUCHAT Call">

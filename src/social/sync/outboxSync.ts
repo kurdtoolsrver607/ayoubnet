@@ -33,7 +33,12 @@ import {
   toggleFollowRemote,
   togglePostLikeRemote,
 } from '../services/firebaseSocial';
-import { QuotaLockedError, fetchQuotaState, uploadMediaToR2 } from '../services/r2UploadService';
+import {
+  QuotaLockedError,
+  fetchQuotaState,
+  isInlineDbMediaModeEnabled,
+  uploadMediaSmart,
+} from '../services/r2UploadService';
 
 export interface OutboxFlushSummary {
   processed: number;
@@ -93,7 +98,7 @@ class OutboxSyncManager {
     let localBlobKey = '';
     if (params.mediaBlob) {
       const q = params.quota || sqliteStore.getCachedQuota();
-      if (isMediaUploadLocked(q, params.mediaBlob.size)) {
+      if (!isInlineDbMediaModeEnabled() && isMediaUploadLocked(q, params.mediaBlob.size)) {
         throw new QuotaLockedError(STORAGE_LOCKED_MESSAGE_KU);
       }
       localBlobKey = `blob_${params.clientId}`;
@@ -195,14 +200,14 @@ class OutboxSyncManager {
   private async executeOutboxItem(item: OutboxItem, quota: StorageQuotaState): Promise<void> {
     const payload = JSON.parse(item.payloadJson) as Record<string, unknown>;
 
-    // Upload deferred offline media blob to Cloudflare R2 first (strictly gated by 9.90 GB lock)
+    // Upload deferred offline media via smart router (Inline DB code or Cloudflare R2)
     let uploadedUrl = '';
     if (item.localBlobKey) {
       const stored = await getOfflineMediaBlob(item.localBlobKey);
       if (stored) {
         const senderUid = String(payload.authorUid || payload.senderUid || payload.uid || 'anon');
         const kind = (String(payload.mediaKind || 'file') as SocialPost['mediaKind']);
-        const res = await uploadMediaToR2(stored.blob, stored.filename, kind, senderUid, quota);
+        const res = await uploadMediaSmart(stored.blob, stored.filename, kind, senderUid, quota);
         uploadedUrl = res.publicUrl;
       }
     }

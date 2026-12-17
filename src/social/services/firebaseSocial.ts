@@ -21,7 +21,9 @@ import {
   type SocialStory,
   type SocialUser,
   type StorageQuotaState,
+  type SystemSettings,
   QUOTA_LOCK_BYTES,
+  SOCIAL_ADMIN_EMAIL,
   normalizeUsername,
 } from '../core/socialCore';
 import { sqliteStore } from '../db/sqliteStore';
@@ -29,14 +31,8 @@ import { sqliteStore } from '../db/sqliteStore';
 export { auth, ADMIN_EMAIL };
 
 export function isSocialAdmin(user: SocialUser | null, fbUser: User | null): boolean {
-  if (user?.isAdmin) return true;
-  const email = (fbUser?.email || user?.email || '').toLowerCase();
-  if (!email) return false;
-  return (
-    email === ADMIN_EMAIL.toLowerCase() ||
-    email === 'tafteshok@gmail.com' ||
-    email === 'kooora.taqana@gmail.com'
-  );
+  const email = (fbUser?.email || user?.email || '').trim().toLowerCase();
+  return email === SOCIAL_ADMIN_EMAIL;
 }
 
 export function normalizePhoneDigits(raw: string): string {
@@ -342,6 +338,10 @@ export async function pushPostRemote(post: SocialPost): Promise<void> {
       commentsCount: existing?.commentsCount ?? post.commentsCount ?? 0,
       bgTheme: post.bgTheme || 'none',
       pinned: Boolean(post.pinned),
+      feeling: post.feeling || '',
+      location: post.location || '',
+      editedAt: post.editedAt || 0,
+      repostOf: post.repostOf || null,
       reactions: post.reactions || {},
       poll: post.poll || null,
       mentions: post.mentions || [],
@@ -850,4 +850,87 @@ export function subscribePostCommentsRealtime(postId: string): () => void {
   } catch {
     return () => {};
   }
+}
+
+export function getCachedSystemSettings(): SystemSettings {
+  const inlineRaw = sqliteStore.getMeta('inline_db_media_mode');
+  return {
+    inlineDbMediaMode: inlineRaw === '1',
+    updatedAt: Number(sqliteStore.getMeta('system_settings_updated_at')) || 0,
+    updatedBy: sqliteStore.getMeta('system_settings_updated_by') || undefined,
+  };
+}
+
+export async function pushSystemSettingsRemote(settings: SystemSettings): Promise<void> {
+  sqliteStore.setMeta('inline_db_media_mode', settings.inlineDbMediaMode ? '1' : '0');
+  sqliteStore.setMeta('system_settings_updated_at', String(settings.updatedAt));
+  if (settings.updatedBy) {
+    sqliteStore.setMeta('system_settings_updated_by', settings.updatedBy);
+  }
+  if (!db) throw new Error('Firebase RTDB offline');
+  await set(ref(db, 'kuchat/system_settings'), {
+    inlineDbMediaMode: Boolean(settings.inlineDbMediaMode),
+    updatedAt: settings.updatedAt || Date.now(),
+    updatedBy: settings.updatedBy || SOCIAL_ADMIN_EMAIL,
+  });
+}
+
+export function subscribeSystemSettings(cb: (settings: SystemSettings) => void): () => void {
+  cb(getCachedSystemSettings());
+  if (!db) return () => {};
+  try {
+    return onValue(
+      ref(db, 'kuchat/system_settings'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const val = snap.val() as Partial<SystemSettings>;
+        const next: SystemSettings = {
+          inlineDbMediaMode: Boolean(val.inlineDbMediaMode),
+          updatedAt: Number(val.updatedAt) || Date.now(),
+          updatedBy: val.updatedBy || undefined,
+        };
+        sqliteStore.setMeta('inline_db_media_mode', next.inlineDbMediaMode ? '1' : '0');
+        sqliteStore.setMeta('system_settings_updated_at', String(next.updatedAt));
+        if (next.updatedBy) sqliteStore.setMeta('system_settings_updated_by', next.updatedBy);
+        cb(next);
+      },
+      () => {}
+    );
+  } catch {
+    return () => {};
+  }
+}
+
+export async function deleteChatRemote(chatId: string): Promise<void> {
+  if (!db || !chatId) return;
+  try {
+    await set(ref(db, `kuchat/chats/${chatId}`), null);
+    await set(ref(db, `kuchat/messages/${chatId}`), null);
+  } catch {
+    // ignore
+  }
+}
+
+export async function broadcastGlobalNotificationRemote(
+  users: SocialUser[],
+  title: string,
+  body: string
+): Promise<number> {
+  if (!db || !title.trim()) return 0;
+  let count = 0;
+  const now = Date.now();
+  for (const u of users) {
+    if (!u.uid) continue;
+    await pushNotificationRemote({
+      id: `glb_${now}_${u.uid.slice(0, 6)}`,
+      recipientUid: u.uid,
+      kind: 'system',
+      title: title.trim(),
+      body: body.trim(),
+      read: false,
+      createdAt: now,
+    });
+    count++;
+  }
+  return count;
 }

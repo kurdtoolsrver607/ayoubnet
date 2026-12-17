@@ -2,16 +2,11 @@ import React, { useState } from 'react';
 import {
   Eye,
   EyeOff,
-  Lock,
   LogIn,
-  MessageSquare,
+  MessageCircle,
   Moon,
-  Phone,
-  ShieldCheck,
-  Sparkles,
   Sun,
   UserPlus,
-  WifiOff,
 } from 'lucide-react';
 import { type LangCode, type SocialUser, type ThemeMode } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
@@ -51,53 +46,18 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
   const [infoMsg, setInfoMsg] = useState('');
 
   const L = {
-    heroTitle:
-      lang === 'en'
-        ? 'Connect Online & Offline in One Place'
-        : lang === 'ar'
-          ? 'تواصل أونلاين وأوفلاين في مكان واحد'
-          : 'پەیوەندیی ئۆنڵاین و ئۆفڵاین لە یەک شوێن',
-    heroSubtitle:
-      lang === 'en'
-        ? 'Sign in or create your KUCHAT account to access social feed, stories, group chats, and voice/video calling.'
-        : lang === 'ar'
-          ? 'سجّل الدخول أو أنشئ حسابك للدخول إلى المنشورات والقصص والدردشة والمكالمات.'
-          : 'بچۆ ژوورەوە یان هەژماری نوێ دروست بکە بۆ بینینی سۆشیاڵ، ستۆری، چات و پەیوەندییەکان.',
-    feat1:
-      lang === 'en' ? 'Encrypted & Secure Accounts' : lang === 'ar' ? 'حسابات محمية ومشفرة' : 'هەژماری پارێزراو',
-    feat2:
-      lang === 'en' ? 'Offline SQLite + Auto Sync' : lang === 'ar' ? 'حفظ محلي SQLite ومزامنة تلقائية' : 'چات و سۆشیاڵی ئۆفڵاین',
-    feat3:
-      lang === 'en' ? 'Voice & Video Calling' : lang === 'ar' ? 'مكالمات صوت وفيديو' : 'تەلەفۆنی دەنگی و ڤیدیۆیی',
-    tabLogin: lang === 'en' ? 'Sign In' : lang === 'ar' ? 'تسجيل الدخول' : 'چوونەژوورەوە',
-    tabRegister: lang === 'en' ? 'Create Account' : lang === 'ar' ? 'حساب جديد' : 'هەژماری نوێ',
-    idLabel:
-      lang === 'en'
-        ? 'Username, Phone, or Email'
-        : lang === 'ar'
-          ? 'اسم المستخدم أو رقم الهاتف أو البريد'
-          : 'یوزەرنەیم، ژمارەی مۆبایل، یان ئیمێڵ',
-    idPlaceholder: lang === 'en' ? 'amin_rst or 0750... or email' : 'amin_rst یان 0750... یان email',
-    passLabel: lang === 'en' ? 'Password' : lang === 'ar' ? 'كلمة المرور' : 'وشەی نهێنی',
-    passHint: lang === 'en' ? 'At least 6 characters' : lang === 'ar' ? '6 أحرف على الأقل' : 'لانیکەم ٦ پیت یان ژمارە',
-    forgotPass: lang === 'en' ? 'Forgot password?' : lang === 'ar' ? 'نسيت كلمة المرور؟' : 'وشەی نهێنیم لەبیرچووە',
-    fullNameLabel: lang === 'en' ? 'Full Name' : lang === 'ar' ? 'الاسم الكامل' : 'ناوی تەواو',
-    fullNamePlaceholder:
-      lang === 'en' ? 'Your display name' : lang === 'ar' ? 'الاسم الظاهر في الدردشة' : 'ناوەکەت لە چات و سۆشیاڵ',
-    handleLabel:
-      lang === 'en'
-        ? 'Username (English letters/numbers)'
-        : lang === 'ar'
-          ? 'اسم المستخدم (أحرف إنجليزية)'
-          : 'یوزەرنەیم بە ئینگلیزی',
-    contactLabel:
-      lang === 'en'
-        ? 'Phone Number or Email'
-        : lang === 'ar'
-          ? 'رقم الهاتف أو البريد الإلكتروني'
-          : 'ژمارەی مۆبایل یان ئیمێڵ',
-    contactPlaceholder: lang === 'en' ? '07501234567 or name@gmail.com' : '07501234567 یان name@gmail.com',
-    createBtn: lang === 'en' ? 'Create Account & Enter' : lang === 'ar' ? 'إنشاء الحساب والدخول' : 'دروستکردنی هەژمار و چوونەژوورەوە',
+    tabLogin: lang === 'en' ? 'Log In' : lang === 'ar' ? 'تسجيل الدخول' : 'چوونەژوورەوە',
+    tabRegister: lang === 'en' ? 'Create New Account' : lang === 'ar' ? 'إنشاء حساب جديد' : 'دروستکردنی هەژماری نوێ',
+    backLogin: lang === 'en' ? 'Already have an account? Log In' : lang === 'ar' ? 'لديك حساب بالفعل؟ تسجيل الدخول' : 'پێشتر هەژمارت هەیە؟ چوونەژوورەوە',
+    idPlaceholder: lang === 'en' ? 'Username, phone number, or email' : lang === 'ar' ? 'اسم المستخدم أو رقم الهاتف أو البريد' : 'یوزەرنەیم، ژمارەی مۆبایل، یان ئیمێڵ',
+    passPlaceholder: lang === 'en' ? 'Password' : lang === 'ar' ? 'كلمة المرور' : 'وشەی نهێنی',
+    passHint: lang === 'en' ? 'New password (6+ characters)' : lang === 'ar' ? 'كلمة مرور جديدة (6+ أحرف)' : 'وشەی نهێنی نوێ (٦ پیت یان زیاتر)',
+    forgotPass: lang === 'en' ? 'Forgot password?' : lang === 'ar' ? 'هل نسيت كلمة المرور؟' : 'وشەی نهێنیت لەبیرچووە؟',
+    fullNamePlaceholder: lang === 'en' ? 'Full name' : lang === 'ar' ? 'الاسم الكامل' : 'ناوی تەواو',
+    handlePlaceholder: lang === 'en' ? 'Username (e.g. amin_rst)' : lang === 'ar' ? 'اسم المستخدم (مثال: amin_rst)' : 'یوزەرنەیم بە ئینگلیزی (نموونە: amin_rst)',
+    contactPlaceholder: lang === 'en' ? 'Phone number or email' : lang === 'ar' ? 'رقم الهاتف أو البريد الإلكتروني' : 'ژمارەی مۆبایل یان ئیمێڵ',
+    createBtn: lang === 'en' ? 'Sign Up' : lang === 'ar' ? 'إنشاء الحساب' : 'دروستکردنی هەژمار',
+    orLabel: lang === 'en' ? 'or' : lang === 'ar' ? 'أو' : 'یان',
     needFields:
       lang === 'en'
         ? 'Please fill in all required fields.'
@@ -106,9 +66,9 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
           : 'تکایە هەموو خانە پێویستەکان پڕبکەرەوە.',
     resetNeedEmail:
       lang === 'en'
-        ? 'Enter your registered email address above first.'
+        ? 'Enter your email address in the field above first.'
         : lang === 'ar'
-          ? 'أدخل بريدك الإلكتروني المسجل أعلاه أولاً.'
+          ? 'أدخل بريدك الإلكتروني في الحقل أعلاه أولاً.'
           : 'سەرەتا ئیمێڵە تۆمارکراوەکەت لە خانەی سەرەوە بنووسە.',
     resetSent:
       lang === 'en'
@@ -183,114 +143,53 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
   };
 
   return (
-    <div className="kc-shell">
-      <header className="kc-topbar">
-        <div className="kc-brand-wrap">
-          <span className="kc-brand-logo">{t.appName}</span>
-          <span className="kc-meta-line">{t.tagline}</span>
-        </div>
+    <div className="kc-shell kc-auth-shell">
+      <div className="kc-auth-lang-bar">
+        <select
+          aria-label="Language"
+          className="kc-select"
+          style={{ width: 'auto', minHeight: 38, padding: '4px 10px' }}
+          value={lang}
+          onChange={(e) => onChangeLang(e.target.value as LangCode)}
+        >
+          <option value="ckb">کوردی</option>
+          <option value="ar">العربية</option>
+          <option value="en">EN</option>
+        </select>
 
-        <div className="kc-top-actions">
-          <select
-            aria-label="Language"
-            className="kc-select"
-            style={{ width: 'auto', minHeight: 40, padding: '4px 10px' }}
-            value={lang}
-            onChange={(e) => onChangeLang(e.target.value as LangCode)}
-          >
-            <option value="ckb">کوردی</option>
-            <option value="ar">العربية</option>
-            <option value="en">EN</option>
-          </select>
+        <button type="button" className="kc-icon-btn" aria-label="Toggle Theme" onClick={onToggleTheme}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+      </div>
 
-          <button type="button" className="kc-icon-btn" aria-label="Toggle Theme" onClick={onToggleTheme}>
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        </div>
-      </header>
-
-      <main className="kc-auth-stage">
-        <section className="kc-auth-hero">
-          <div className="kc-auth-badge">
-            <Sparkles size={15} /> KUCHAT + Plus
+      <main className="kc-auth-center">
+        <div className="kc-auth-brand-header">
+          <div className="kc-auth-logo-circle" aria-hidden="true">
+            <MessageCircle size={30} />
           </div>
-          <h1 className="kc-auth-heading">{L.heroTitle}</h1>
-          <p className="kc-auth-sub">{L.heroSubtitle}</p>
-
-          <div className="kc-auth-features">
-            <div className="kc-auth-feat-item">
-              <ShieldCheck size={18} className="kc-accent-icon" />
-              <span>{L.feat1}</span>
-            </div>
-            <div className="kc-auth-feat-item">
-              <WifiOff size={18} className="kc-accent-icon" />
-              <span>{L.feat2}</span>
-            </div>
-            <div className="kc-auth-feat-item">
-              <Phone size={18} className="kc-accent-icon" />
-              <span>{L.feat3}</span>
-            </div>
-            <div className="kc-auth-feat-item">
-              <MessageSquare size={18} className="kc-accent-icon" />
-              <span>{t.navChats}</span>
-            </div>
-          </div>
-        </section>
+          <h1 className="kc-auth-wordmark">{t.appName}</h1>
+        </div>
 
         <section className="kc-card kc-auth-card" aria-label={t.accountTitle}>
-          <div className="kc-modal-header">
-            <div className="kc-modal-title-group">
-              <Lock size={20} className="kc-accent-icon" />
-              <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{t.signInTitle}</h2>
-            </div>
-          </div>
-
-          <div className="kc-segment-row" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            <button
-              type="button"
-              className={`kc-seg-btn ${authTab === 'login' ? 'active' : ''}`}
-              onClick={() => {
-                setAuthTab('login');
-                setErrMsg('');
-                setInfoMsg('');
-              }}
-            >
-              <LogIn size={16} /> {L.tabLogin}
-            </button>
-            <button
-              type="button"
-              className={`kc-seg-btn ${authTab === 'register' ? 'active' : ''}`}
-              onClick={() => {
-                setAuthTab('register');
-                setErrMsg('');
-                setInfoMsg('');
-              }}
-            >
-              <UserPlus size={16} /> {L.tabRegister}
-            </button>
-          </div>
-
           {errMsg && <div className="kc-alert-banner danger">{errMsg}</div>}
           {infoMsg && <div className="kc-alert-banner warn">{infoMsg}</div>}
 
           {authTab === 'login' ? (
             <form onSubmit={(e) => void handleSignIn(e)} className="kc-subsection">
-              <label className="kc-meta-line">{L.idLabel}</label>
               <input
-                className="kc-input"
+                className="kc-input kc-auth-input"
                 autoComplete="username"
                 placeholder={L.idPlaceholder}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
               />
 
-              <label className="kc-meta-line">{L.passLabel}</label>
               <div className="kc-code-copy-box">
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  className="kc-input"
+                  className="kc-input kc-auth-input"
                   autoComplete="current-password"
-                  placeholder="••••••"
+                  placeholder={L.passPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -304,53 +203,65 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
                 </button>
               </div>
 
-              <button type="submit" className="kc-btn primary large" disabled={busy}>
-                <LogIn size={17} /> {L.tabLogin}
+              <button type="submit" className="kc-btn kc-fb-primary large" disabled={busy}>
+                <LogIn size={18} /> {L.tabLogin}
               </button>
 
               <button
                 type="button"
-                className="kc-btn"
+                className="kc-auth-forgot-link"
                 disabled={busy}
                 onClick={() => void handleForgot()}
               >
                 {L.forgotPass}
               </button>
+
+              <div className="kc-auth-divider">
+                <span>{L.orLabel}</span>
+              </div>
+
+              <button
+                type="button"
+                className="kc-btn kc-fb-green large"
+                onClick={() => {
+                  setAuthTab('register');
+                  setErrMsg('');
+                  setInfoMsg('');
+                }}
+              >
+                <UserPlus size={18} /> {L.tabRegister}
+              </button>
             </form>
           ) : (
             <form onSubmit={(e) => void handleRegister(e)} className="kc-subsection">
-              <label className="kc-meta-line">{L.fullNameLabel}</label>
               <input
-                className="kc-input"
+                className="kc-input kc-auth-input"
                 autoComplete="name"
                 placeholder={L.fullNamePlaceholder}
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
               />
 
-              <label className="kc-meta-line">{L.handleLabel}</label>
               <input
-                className="kc-input mono"
+                className="kc-input kc-auth-input mono"
                 autoComplete="username"
-                placeholder="amin_rst"
+                placeholder={L.handlePlaceholder}
                 value={regUsername}
                 onChange={(e) => setRegUsername(e.target.value.replace(/^@+/, ''))}
               />
 
-              <label className="kc-meta-line">{L.contactLabel}</label>
               <input
-                className="kc-input"
+                className="kc-input kc-auth-input"
                 autoComplete="email"
                 placeholder={L.contactPlaceholder}
                 value={regContact}
                 onChange={(e) => setRegContact(e.target.value)}
               />
 
-              <label className="kc-meta-line">{L.passLabel}</label>
               <div className="kc-code-copy-box">
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  className="kc-input"
+                  className="kc-input kc-auth-input"
                   autoComplete="new-password"
                   placeholder={L.passHint}
                   value={password}
@@ -366,8 +277,20 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
                 </button>
               </div>
 
-              <button type="submit" className="kc-btn primary large" disabled={busy}>
-                <UserPlus size={17} /> {L.createBtn}
+              <button type="submit" className="kc-btn kc-fb-green large" disabled={busy}>
+                <UserPlus size={18} /> {L.createBtn}
+              </button>
+
+              <button
+                type="button"
+                className="kc-auth-forgot-link"
+                onClick={() => {
+                  setAuthTab('login');
+                  setErrMsg('');
+                  setInfoMsg('');
+                }}
+              >
+                {L.backLogin}
               </button>
             </form>
           )}

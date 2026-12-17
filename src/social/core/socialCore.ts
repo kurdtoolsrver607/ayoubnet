@@ -6,6 +6,13 @@ export const QUOTA_LOCK_BYTES = 9_900_000_000; // 9.90 GB hard limit (stops befo
 export const R2_PRESIGN_WORKER_URL_DEFAULT = 'https://offnet-r2-presign.kooora-taqana.workers.dev';
 export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev';
 export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
+export const SOCIAL_ADMIN_EMAIL = 'tafteshok@gmail.com';
+
+export interface SystemSettings {
+  inlineDbMediaMode: boolean;
+  updatedAt: number;
+  updatedBy?: string;
+}
 
 export type PostBgTheme = 'none' | 'ocean' | 'sunset' | 'emerald' | 'violet' | 'crimson';
 export type ChatWallpaperTheme = 'default' | 'midnight' | 'emerald' | 'sunset' | 'aurora';
@@ -64,6 +71,15 @@ export interface SocialPost {
   likedByMe?: boolean;
   bgTheme?: PostBgTheme;
   pinned?: boolean;
+  feeling?: string;
+  location?: string;
+  editedAt?: number;
+  repostOf?: {
+    id: string;
+    authorName: string;
+    authorUsername: string;
+    text: string;
+  };
   reactions?: Record<string, string[]>;
   poll?: PostPoll;
   mentions: string[];

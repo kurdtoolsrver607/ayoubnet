@@ -828,74 +828,126 @@ body {
   }
 }
 
-/* Full-Page Auth Gate */
-.kc-auth-stage {
-  width: 100%;
-  max-width: 1080px;
-  margin: auto;
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 440px);
-  gap: 28px;
-  align-items: center;
-  padding: 28px 18px 48px;
-}
-
-.kc-auth-hero {
+/* Clean Facebook + Telegram Login Page */
+.kc-auth-shell {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: space-between;
+  padding: 16px;
 }
 
-.kc-auth-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid var(--kc-border-strong);
-  color: var(--kc-accent);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.kc-auth-heading {
-  margin: 0;
-  font-size: clamp(1.55rem, 3vw, 2.3rem);
-  line-height: 1.25;
-}
-
-.kc-auth-sub {
-  margin: 0;
-  color: var(--kc-muted);
-  font-size: 0.98rem;
-  max-width: 48ch;
-}
-
-.kc-auth-features {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.kc-auth-feat-item {
+.kc-auth-lang-bar {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--kc-surface);
-  border: 1px solid var(--kc-border);
-  font-size: 0.88rem;
-  font-weight: 600;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.kc-auth-center {
+  margin: auto;
+  width: 100%;
+  max-width: 416px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 0 36px;
+}
+
+.kc-auth-brand-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.kc-auth-logo-circle {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #1877f2, #229ed9);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 26px rgba(24, 119, 242, 0.34);
+}
+
+.kc-auth-wordmark {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', 'K24', sans-serif;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--kc-text);
 }
 
 .kc-auth-card {
+  width: 100%;
   border-color: var(--kc-border-strong);
+  border-radius: 16px;
   padding: 20px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.25);
+}
+
+.kc-auth-input {
+  min-height: 48px;
+  border-radius: 11px;
+  font-size: 0.96rem;
+}
+
+.kc-btn.kc-fb-primary {
+  background: #1877f2;
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.kc-btn.kc-fb-primary:hover:not(:disabled) {
+  background: #166fe5;
+}
+
+.kc-btn.kc-fb-green {
+  background: #229ed9;
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.kc-btn.kc-fb-green:hover:not(:disabled) {
+  background: #1b8ec6;
+}
+
+.kc-auth-forgot-link {
+  background: transparent;
+  border: none;
+  color: var(--kc-accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px;
+  text-align: center;
+}
+
+.kc-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--kc-muted);
+  font-size: 0.8rem;
+}
+
+.kc-auth-divider::before,
+.kc-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--kc-border);
 }
 
 .kc-boot-gate {
@@ -909,11 +961,110 @@ body {
   color: var(--kc-text);
 }
 
-@media (max-width: 860px) {
-  .kc-auth-stage {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 18px 14px 36px;
-  }
+/* Toggle Switch Control (Settings / Admin) */
+.kc-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--kc-bg);
+  border: 1px solid var(--kc-border);
+  cursor: pointer;
+}
+
+.kc-switch {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.kc-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.kc-switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--kc-surface-2);
+  border: 1px solid var(--kc-border-strong);
+  transition: background 0.2s ease;
+}
+
+.kc-switch-slider::before {
+  content: '';
+  position: absolute;
+  height: 22px;
+  width: 22px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+}
+
+.kc-switch input:checked + .kc-switch-slider {
+  background: #22c55e;
+  border-color: #16a34a;
+}
+
+.kc-switch input:checked + .kc-switch-slider::before {
+  transform: translateX(22px);
+}
+
+/* Facebook + Telegram Filter Chips & Repost Box */
+.kc-filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.kc-filter-btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--kc-border);
+  background: var(--kc-surface);
+  color: var(--kc-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kc-filter-btn.active {
+  background: #1877f2;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.kc-repost-card {
+  border: 1px solid var(--kc-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--kc-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.kc-online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  margin-inline-start: 4px;
 }
 
 /* Plus Avatar Frames */

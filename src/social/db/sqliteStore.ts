@@ -643,6 +643,10 @@ export class KuchatSqliteStore {
     const postExtra = JSON.stringify({
       bgTheme: post.bgTheme || 'none',
       pinned: Boolean(post.pinned),
+      feeling: post.feeling || '',
+      location: post.location || '',
+      editedAt: post.editedAt || 0,
+      repostOf: post.repostOf || null,
       reactions: post.reactions || {},
       poll: post.poll || null,
     });
@@ -711,6 +715,10 @@ export class KuchatSqliteStore {
           likedByMe: Number(r.liked_by_me) === 1,
           bgTheme: extra.bgTheme || 'none',
           pinned: Boolean(extra.pinned),
+          feeling: extra.feeling || undefined,
+          location: extra.location || undefined,
+          editedAt: extra.editedAt || undefined,
+          repostOf: extra.repostOf || undefined,
           reactions: extra.reactions || {},
           poll: extra.poll || undefined,
           mentions: safeParseJson<string[]>(r.mentions_json, []),
@@ -938,6 +946,20 @@ export class KuchatSqliteStore {
     }
     const rows = this.queryAll<Record<string, SqlValue>>('SELECT * FROM chats WHERE handle = ? LIMIT 1', [clean]);
     return rows[0] ? this.mapChatRow(rows[0]) : null;
+  }
+
+  public deleteChatLocal(chatId: string): void {
+    if (!this.db) {
+      this.memChats.delete(chatId);
+      for (const [k, m] of this.memMessages.entries()) {
+        if (m.chatId === chatId) this.memMessages.delete(k);
+      }
+      this.emitChange();
+      return;
+    }
+    this.runSql('DELETE FROM messages WHERE chat_id = ?', [chatId]);
+    this.runSql('DELETE FROM chats WHERE id = ?', [chatId]);
+    this.schedulePersist();
   }
 
   private mapChatRow(r: Record<string, SqlValue>): SocialChat {
