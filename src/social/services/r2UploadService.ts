@@ -394,25 +394,13 @@ async function decodeImageSource(blob: Blob): Promise<ImageBitmap | HTMLImageEle
       // fall back to HTMLImageElement
     }
   }
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('objectUrl decode failed'));
-      img.src = objectUrl;
-    });
-  } catch {
-    const dataUrl = await readBlobAsDataUrl(blob);
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('image decode failed'));
-      img.src = dataUrl;
-    });
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const dataUrl = await readBlobAsDataUrl(blob);
+  return await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image decode failed'));
+    img.src = dataUrl;
+  });
 }
 
 async function compressImageToCompactDataUrl(
@@ -422,22 +410,18 @@ async function compressImageToCompactDataUrl(
   try {
     const src = await decodeImageSource(blob);
     const rawW: number =
-      'naturalWidth' in src
-        ? src.naturalWidth || src.width || 800
-        : src.width || 800;
+      'naturalWidth' in src ? src.naturalWidth || src.width || 800 : src.width || 800;
     const rawH: number =
-      'naturalHeight' in src
-        ? src.naturalHeight || src.height || 600
-        : src.height || 600;
+      'naturalHeight' in src ? src.naturalHeight || src.height || 600 : src.height || 600;
 
     const steps: Array<[number, number]> = [
-      [1080, 0.76],
-      [840, 0.64],
-      [640, 0.52],
-      [480, 0.42],
-      [340, 0.35],
-      [240, 0.3],
-      [160, 0.26],
+      [1280, 0.78],
+      [1024, 0.68],
+      [820, 0.58],
+      [640, 0.48],
+      [480, 0.4],
+      [340, 0.34],
+      [240, 0.28],
     ];
 
     let bestUrl = '';
@@ -466,19 +450,11 @@ async function compressImageToCompactDataUrl(
       ctx.drawImage(src, 0, 0, w, h);
 
       const jpegUrl = canvas.toDataURL('image/jpeg', quality);
-      const webpUrl = canvas.toDataURL('image/webp', quality);
-      let chosen = jpegUrl;
-      let chosenMime = 'image/jpeg';
-      if (webpUrl.startsWith('data:image/webp') && webpUrl.length < jpegUrl.length) {
-        chosen = webpUrl;
-        chosenMime = 'image/webp';
+      if (!bestUrl || jpegUrl.length < bestUrl.length) {
+        bestUrl = jpegUrl;
+        bestMime = 'image/jpeg';
       }
-
-      if (!bestUrl || chosen.length < bestUrl.length) {
-        bestUrl = chosen;
-        bestMime = chosenMime;
-      }
-      if (chosen.length <= 185_000) break;
+      if (jpegUrl.length <= 360_000) break;
     }
 
     if ('close' in src && typeof src.close === 'function') {
@@ -487,7 +463,7 @@ async function compressImageToCompactDataUrl(
       } catch {}
     }
 
-    if (bestUrl) {
+    if (bestUrl && bestUrl.startsWith('data:image/')) {
       return {
         dataUrl: bestUrl,
         mimeType: bestMime,
@@ -498,16 +474,113 @@ async function compressImageToCompactDataUrl(
     // fallback below
   }
 
-  // Raw DataURL fallback for small GIF/SVG or formats canvas couldn't decode
+  // Raw DataURL fallback for GIF/SVG/HEIC or formats canvas couldn't decode
   const rawDataUrl = await readBlobAsDataUrl(blob);
-  if (rawDataUrl.length <= 1_400_000) {
+  if (rawDataUrl.length <= 3_200_000) {
     return {
       dataUrl: rawDataUrl,
       mimeType: inferMimeType(blob.type, filename, 'image'),
       sizeBytes: blob.size,
     };
   }
-  throw new Error('نەتوانرا وێنەکە بچووک بکرێتەوە بۆ ناو داتابەیس.');
+  throw new Error('وێنەکە زۆر گەورەیە، تکایە وێنەیەکی بچووکتر هەڵبژێرە.');
+}
+
+async function compressVideoIfNeeded(blob: Blob): Promise<Blob> {
+  // Fast path: videos under 5.8 MB fit directly inside Firebase RTDB (< ~8 MB base64)
+  if (blob.size <= 5_800_000) return blob;
+  if (
+    typeof document === 'undefined' ||
+    typeof MediaRecorder === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    return blob;
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const video = document.createElement('video');
+    video.src = objectUrl;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('video timeout')), 8000);
+      video.onloadedmetadata = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        window.clearTimeout(timer);
+        reject(new Error('video load failed'));
+      };
+    });
+
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    if (duration <= 0 || duration > 75) {
+      return blob;
+    }
+
+    const rawW = video.videoWidth || 480;
+    const rawH = video.videoHeight || 640;
+    const scale = Math.min(1, 480 / Math.max(rawW, rawH));
+    const w = Math.max(160, Math.round(rawW * scale));
+    const h = Math.max(160, Math.round(rawH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof canvas.captureStream !== 'function') return blob;
+
+    const canvasStream = canvas.captureStream(24);
+    const mimeCandidates = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const supportedMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    const recorder = supportedMime
+      ? new MediaRecorder(canvasStream, { mimeType: supportedMime, videoBitsPerSecond: 650_000 })
+      : new MediaRecorder(canvasStream, { videoBitsPerSecond: 650_000 });
+
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise<Blob>((resolve) => {
+      recorder.onstop = () => {
+        const out = new Blob(chunks, { type: supportedMime || 'video/webm' });
+        resolve(out.size > 0 && out.size < blob.size ? out : blob);
+      };
+    });
+
+    recorder.start(250);
+    let rafId = 0;
+    const drawFrame = () => {
+      if (video.ended || video.paused) return;
+      ctx.drawImage(video, 0, 0, w, h);
+      rafId = window.requestAnimationFrame(drawFrame);
+    };
+
+    await video.play();
+    drawFrame();
+
+    await new Promise<void>((resolve) => {
+      const capTimer = window.setTimeout(() => resolve(), Math.min(60_000, Math.ceil(duration * 1000) + 1200));
+      video.onended = () => {
+        window.clearTimeout(capTimer);
+        resolve();
+      };
+    });
+
+    window.cancelAnimationFrame(rafId);
+    if (recorder.state !== 'inactive') recorder.stop();
+    canvasStream.getTracks().forEach((t) => t.stop());
+    return await donePromise;
+  } catch {
+    return blob;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export async function encodeMediaForDatabase(
@@ -521,7 +594,7 @@ export async function encodeMediaForDatabase(
   const resolvedKind = detectMediaKind(blob, filename);
   if (kind === 'image' || resolvedKind === 'image') {
     const compressed = await compressImageToCompactDataUrl(blob, filename);
-    if (compressed.dataUrl.length > 1_400_000) {
+    if (compressed.dataUrl.length > 3_500_000) {
       throw new Error('وێنەکە زۆر گەورەیە بۆ پاشەکەوتکردن لە داتابەیسدا.');
     }
     if (onProgress) onProgress(100);
@@ -534,20 +607,26 @@ export async function encodeMediaForDatabase(
     };
   }
 
-  // Audio / Voice notes / Short Videos encoded directly into compact database payload
-  const maxRawBytes = 4_500_000;
-  if (blob.size > maxRawBytes) {
+  let processedBlob = blob;
+  if ((kind === 'video' || resolvedKind === 'video') && blob.size > 5_800_000) {
+    if (onProgress) onProgress(45);
+    processedBlob = await compressVideoIfNeeded(blob);
+  }
+
+  // Firebase RTDB supports up to 10 MB per string value (~7.2 MB binary)
+  const maxRawBytes = 7_000_000;
+  if (processedBlob.size > maxRawBytes) {
     throw new Error(
-      'لە مۆدی داتابەیسدا (بەبێ ستۆرەیج) ڤیدیۆ یان فایل دەبێت کەمتر بێت لە 4.5 MB؛ تکایە کلیپێکی کورتتر هەڵبژێرە یان لە سیتینگ ستۆرەیجی R2 هەڵبکە.'
+      'قەبارەی ئەم ڤیدیۆ یان فایلە لە 7 MB زیاترە؛ تکایە کلیپێکی کورتتر یان کەمقەبارەتر هەڵبژێرە بۆ پاشەکەوتکردن لە داتابەیسدا.'
     );
   }
-  const dataUrl = await readBlobAsDataUrl(blob);
+  const dataUrl = await readBlobAsDataUrl(processedBlob);
   if (onProgress) onProgress(100);
   return {
     publicUrl: dataUrl,
     objectKey: `db_inline_${Date.now()}_${sanitizeKeySegment(filename, 'media')}`,
-    sizeBytes: blob.size,
-    mimeType: inferMimeType(blob.type, filename, kind),
+    sizeBytes: processedBlob.size,
+    mimeType: inferMimeType(processedBlob.type, filename, kind),
     inline: true,
   };
 }
@@ -560,7 +639,10 @@ export function isInlineDbMediaModeEnabled(): boolean {
       if (ls === '0') return false;
     }
   } catch {}
-  return sqliteStore.getMeta('inline_db_media_mode') === '1';
+  const meta = sqliteStore.getMeta('inline_db_media_mode');
+  if (meta === '0') return false;
+  // Default ON so image & video posting always works via Database even when R2 is stopped
+  return true;
 }
 
 export async function uploadMediaSmart(
@@ -580,10 +662,11 @@ export async function uploadMediaSmart(
   try {
     return await uploadMediaToR2(blob, filename, kind, uid, quotaState, onProgress);
   } catch (err) {
-    // If R2 presign/upload fails due to network or worker CORS and it's a compact image, gracefully encode inline so user never loses their post
-    const resolvedKind = detectMediaKind(blob, filename);
-    if (!(err instanceof QuotaLockedError) && (kind === 'image' || resolvedKind === 'image')) {
-      return encodeMediaForDatabase(blob, filename, 'image', onProgress);
+    // Since R2 may be stopped/unreachable, fall back cleanly to database encoding for ALL media types
+    if (!(err instanceof QuotaLockedError)) {
+      const resolvedKind = detectMediaKind(blob, filename);
+      const targetKind = kind === 'none' ? resolvedKind : kind;
+      return encodeMediaForDatabase(blob, filename, targetKind, onProgress);
     }
     throw err;
   }

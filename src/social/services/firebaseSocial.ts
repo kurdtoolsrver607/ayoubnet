@@ -313,47 +313,52 @@ export async function toggleFollowRemote(followerUid: string, targetUid: string,
 export async function pushPostRemote(post: SocialPost): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
   const postRef = ref(db, `kuchat/posts/${post.id}`);
-  await runTransaction(postRef, (curr) => {
-    const existing = curr as Partial<SocialPost> | null;
-    if (existing && (Number(existing.version) || 0) > post.version) {
-      return curr;
+
+  let existing: Partial<SocialPost> | null = null;
+  try {
+    const snap = await get(postRef);
+    if (snap.exists()) {
+      existing = snap.val() as Partial<SocialPost>;
+      if ((Number(existing.version) || 0) > post.version) return;
+      if (
+        (Number(existing.version) || 0) === post.version &&
+        (Number(existing.updatedAt) || 0) > post.updatedAt
+      ) {
+        return;
+      }
     }
-    if (
-      existing &&
-      (Number(existing.version) || 0) === post.version &&
-      (Number(existing.updatedAt) || 0) > post.updatedAt
-    ) {
-      return curr;
-    }
-    return {
-      id: post.id,
-      clientId: post.clientId,
-      authorUid: post.authorUid,
-      authorUsername: post.authorUsername,
-      authorName: post.authorName,
-      authorAvatar: post.authorAvatar || '',
-      text: post.text || '',
-      mediaKind: post.mediaKind || 'none',
-      mediaUrl: post.mediaUrl || '',
-      mediaMime: post.mediaMime || '',
-      mediaSizeBytes: post.mediaSizeBytes || 0,
-      likesCount: existing?.likesCount ?? post.likesCount ?? 0,
-      commentsCount: existing?.commentsCount ?? post.commentsCount ?? 0,
-      viewsCount: existing?.viewsCount ?? post.viewsCount ?? 0,
-      bgTheme: post.bgTheme || 'none',
-      pinned: Boolean(post.pinned),
-      feeling: post.feeling || '',
-      location: post.location || '',
-      editedAt: post.editedAt || 0,
-      repostOf: post.repostOf || null,
-      reactions: post.reactions || {},
-      poll: post.poll || null,
-      mentions: post.mentions || [],
-      createdAt: post.createdAt,
-      updatedAt: post.updatedAt,
-      version: post.version,
-      deleted: Boolean(post.deleted),
-    };
+  } catch {
+    // proceed with write
+  }
+
+  await set(postRef, {
+    id: post.id,
+    clientId: post.clientId,
+    authorUid: post.authorUid,
+    authorUsername: post.authorUsername,
+    authorName: post.authorName,
+    authorAvatar: post.authorAvatar || '',
+    text: post.text || '',
+    mediaKind: post.mediaKind || 'none',
+    mediaUrl: post.mediaUrl || '',
+    mediaMime: post.mediaMime || '',
+    mediaSizeBytes: post.mediaSizeBytes || 0,
+    likesCount: existing?.likesCount ?? post.likesCount ?? 0,
+    commentsCount: existing?.commentsCount ?? post.commentsCount ?? 0,
+    viewsCount: existing?.viewsCount ?? post.viewsCount ?? 0,
+    bgTheme: post.bgTheme || 'none',
+    pinned: Boolean(post.pinned),
+    feeling: post.feeling || '',
+    location: post.location || '',
+    editedAt: post.editedAt || 0,
+    repostOf: post.repostOf || null,
+    reactions: post.reactions || {},
+    poll: post.poll || null,
+    mentions: post.mentions || [],
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    version: post.version,
+    deleted: Boolean(post.deleted),
   });
 }
 
@@ -549,40 +554,46 @@ export async function joinChatRemote(chatId: string, uid: string): Promise<void>
 export async function pushMessageRemote(msg: SocialMessage): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
   const msgRef = ref(db, `kuchat/messages/${msg.chatId}/${msg.id}`);
-  await runTransaction(msgRef, (curr) => {
-    const existing = curr as Partial<SocialMessage> | null;
-    if (existing && (Number(existing.version) || 0) > msg.version) return curr;
-    if (
-      existing &&
-      (Number(existing.version) || 0) === msg.version &&
-      (Number(existing.updatedAt) || 0) > msg.updatedAt
-    ) {
-      return curr;
+
+  try {
+    const snap = await get(msgRef);
+    if (snap.exists()) {
+      const existing = snap.val() as Partial<SocialMessage>;
+      if ((Number(existing.version) || 0) > msg.version) return;
+      if (
+        (Number(existing.version) || 0) === msg.version &&
+        (Number(existing.updatedAt) || 0) > msg.updatedAt
+      ) {
+        return;
+      }
     }
-    return {
-      id: msg.id,
-      clientId: msg.clientId,
-      chatId: msg.chatId,
-      senderUid: msg.senderUid,
-      senderUsername: msg.senderUsername,
-      senderName: msg.senderName,
-      text: msg.text || '',
-      mediaKind: msg.mediaKind || 'none',
-      mediaUrl: msg.mediaUrl || '',
-      mediaMime: msg.mediaMime || '',
-      mediaSizeBytes: msg.mediaSizeBytes || 0,
-      replyToId: msg.replyToId || '',
-      replyToPreview: msg.replyToPreview || '',
-      replyToSender: msg.replyToSender || '',
-      mentions: msg.mentions || [],
-      reactions: msg.reactions || {},
-      expiresAt: msg.expiresAt || 0,
-      editedAt: msg.editedAt || 0,
-      deleted: Boolean(msg.deleted),
-      createdAt: msg.createdAt,
-      updatedAt: msg.updatedAt,
-      version: msg.version,
-    };
+  } catch {
+    // proceed with write
+  }
+
+  await set(msgRef, {
+    id: msg.id,
+    clientId: msg.clientId,
+    chatId: msg.chatId,
+    senderUid: msg.senderUid,
+    senderUsername: msg.senderUsername,
+    senderName: msg.senderName,
+    text: msg.text || '',
+    mediaKind: msg.mediaKind || 'none',
+    mediaUrl: msg.mediaUrl || '',
+    mediaMime: msg.mediaMime || '',
+    mediaSizeBytes: msg.mediaSizeBytes || 0,
+    replyToId: msg.replyToId || '',
+    replyToPreview: msg.replyToPreview || '',
+    replyToSender: msg.replyToSender || '',
+    mentions: msg.mentions || [],
+    reactions: msg.reactions || {},
+    expiresAt: msg.expiresAt || 0,
+    editedAt: msg.editedAt || 0,
+    deleted: Boolean(msg.deleted),
+    createdAt: msg.createdAt,
+    updatedAt: msg.updatedAt,
+    version: msg.version,
   });
 
   await update(ref(db, `kuchat/chats/${msg.chatId}`), {
@@ -965,7 +976,9 @@ function readInlineModeFallback(): boolean {
       if (v === '0') return false;
     }
   } catch {}
-  return sqliteStore.getMeta('inline_db_media_mode') === '1';
+  const meta = sqliteStore.getMeta('inline_db_media_mode');
+  if (meta === '0') return false;
+  return true;
 }
 
 function persistInlineModeFallback(enabled: boolean): void {
