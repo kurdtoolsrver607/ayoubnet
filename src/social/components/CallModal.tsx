@@ -46,6 +46,7 @@ interface CallModalProps {
   incomingCall: CallSession | null;
   quota: StorageQuotaState;
   inlineDbMediaMode?: boolean;
+  adminAccess?: boolean;
   onClose: () => void;
   onSendWalkieBurst: (chatId: string, audioBlob: Blob, filename: string) => Promise<void>;
   onToast: (msg: string) => void;
@@ -62,6 +63,7 @@ export const CallModal: React.FC<CallModalProps> = ({
   incomingCall,
   quota,
   inlineDbMediaMode = false,
+  adminAccess = false,
   onClose,
   onSendWalkieBurst,
   onToast,
@@ -368,33 +370,35 @@ export const CallModal: React.FC<CallModalProps> = ({
           </button>
         </div>
 
-        {/* Mode Selector Tabs */}
-        <div className="kc-segment-row">
-          <button
-            type="button"
-            className={`kc-seg-btn ${selectedMode === 'online' ? 'active' : ''}`}
-            onClick={() => setSelectedMode('online')}
-          >
-            <Phone size={16} />
-            <span>{mediaType === 'video' ? t.callOnlineVideo : t.callOnlineAudio}</span>
-          </button>
-          <button
-            type="button"
-            className={`kc-seg-btn ${selectedMode === 'offline_direct' ? 'active' : ''}`}
-            onClick={() => setSelectedMode('offline_direct')}
-          >
-            <WifiOff size={16} />
-            <span>{t.callOfflineDirect}</span>
-          </button>
-          <button
-            type="button"
-            className={`kc-seg-btn ${selectedMode === 'offline_group' ? 'active' : ''}`}
-            onClick={() => setSelectedMode('offline_group')}
-          >
-            <Users size={16} />
-            <span>{t.callOfflineGroup}</span>
-          </button>
-        </div>
+        {/* Mode Selector Tabs (Offline tabs visible to Admin only) */}
+        {adminAccess && (
+          <div className="kc-segment-row">
+            <button
+              type="button"
+              className={`kc-seg-btn ${selectedMode === 'online' ? 'active' : ''}`}
+              onClick={() => setSelectedMode('online')}
+            >
+              <Phone size={16} />
+              <span>{mediaType === 'video' ? t.callOnlineVideo : t.callOnlineAudio}</span>
+            </button>
+            <button
+              type="button"
+              className={`kc-seg-btn ${selectedMode === 'offline_direct' ? 'active' : ''}`}
+              onClick={() => setSelectedMode('offline_direct')}
+            >
+              <WifiOff size={16} />
+              <span>{t.callOfflineDirect}</span>
+            </button>
+            <button
+              type="button"
+              className={`kc-seg-btn ${selectedMode === 'offline_group' ? 'active' : ''}`}
+              onClick={() => setSelectedMode('offline_group')}
+            >
+              <Users size={16} />
+              <span>{t.callOfflineGroup}</span>
+            </button>
+          </div>
+        )}
 
         {/* HTTPS Warning for iPhone Safari */}
         {!isHttpsSafe && (

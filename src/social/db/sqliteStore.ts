@@ -488,6 +488,8 @@ export class KuchatSqliteStore {
 
     const extraJson = JSON.stringify({
       blocked: Boolean(normalized.blocked),
+      bannedUntil: Number(normalized.bannedUntil) || 0,
+      banReason: normalized.banReason || '',
       verified: Boolean(normalized.verified),
       isPlus: Boolean(normalized.isPlus),
       frameStyle: normalized.frameStyle || 'none',
@@ -592,6 +594,39 @@ export class KuchatSqliteStore {
     );
   }
 
+  public deleteUserLocal(uid: string): void {
+    if (!uid) return;
+    if (!this.db) {
+      this.memUsers.delete(uid);
+      this.emitChange();
+      return;
+    }
+    this.runSql('DELETE FROM users WHERE uid = ?', [uid]);
+    this.runSql('DELETE FROM follows WHERE follower_uid = ? OR following_uid = ?', [uid, uid]);
+    this.schedulePersist();
+  }
+
+  public purgeOldChatMessagesLocal(cutoffMs: number): number {
+    if (!this.db) {
+      let deleted = 0;
+      for (const [id, m] of this.memMessages.entries()) {
+        if ((m.createdAt || 0) < cutoffMs) {
+          this.memMessages.delete(id);
+          deleted++;
+        }
+      }
+      if (deleted > 0) this.emitChange();
+      return deleted;
+    }
+    const rows = this.queryAll<{ c: number }>('SELECT COUNT(*) as c FROM messages WHERE created_at < ?', [cutoffMs]);
+    const count = Number(rows[0]?.c || 0);
+    if (count > 0) {
+      this.runSql('DELETE FROM messages WHERE created_at < ?', [cutoffMs]);
+      this.schedulePersist();
+    }
+    return count;
+  }
+
   private mapUserRow(r: Record<string, SqlValue>): SocialUser {
     const extra = safeParseJson<Partial<SocialUser>>(r.extra_json, {});
     return {
@@ -604,6 +639,8 @@ export class KuchatSqliteStore {
       avatarUrl: String(r.avatar_url || '') || undefined,
       isAdmin: Number(r.is_admin) === 1,
       blocked: Boolean(extra.blocked),
+      bannedUntil: Number(extra.bannedUntil) || 0,
+      banReason: extra.banReason || '',
       verified: Boolean(extra.verified),
       isPlus: Boolean(extra.isPlus),
       frameStyle: extra.frameStyle || 'none',

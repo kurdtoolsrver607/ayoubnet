@@ -279,6 +279,8 @@ export async function pushUserRemote(user: SocialUser): Promise<void> {
     avatarUrl: user.avatarUrl || '',
     isAdmin: Boolean(user.isAdmin),
     blocked: Boolean(user.blocked),
+    bannedUntil: Number(user.bannedUntil) || 0,
+    banReason: user.banReason || '',
     verified: Boolean(user.verified),
     isPlus: Boolean(user.isPlus),
     frameStyle: user.frameStyle || 'none',
@@ -299,6 +301,24 @@ export async function pushUserRemote(user: SocialUser): Promise<void> {
   if (cleanHandle) {
     await set(ref(db, `kuchat/usernames/${cleanHandle}`), user.uid);
   }
+}
+
+export async function deleteUserAccountRemote(user: SocialUser): Promise<void> {
+  if (!user.uid) return;
+  sqliteStore.deleteUserLocal(user.uid);
+  if (!db) return;
+  const cleanHandle = normalizeUsername(user.username || user.displayName || user.uid);
+  const phoneDigits = user.phone ? normalizePhoneDigits(user.phone) : '';
+  await set(ref(db, `kuchat/users/${user.uid}`), null);
+  if (cleanHandle) {
+    await set(ref(db, `kuchat/usernames/${cleanHandle}`), null);
+    await set(ref(db, `kuchat/auth_lookup/user_${cleanHandle}`), null);
+  }
+  if (phoneDigits.length >= 8) {
+    await set(ref(db, `kuchat/auth_lookup/phone_${phoneDigits}`), null);
+  }
+  await set(ref(db, `kuchat/notifications/${user.uid}`), null);
+  await set(ref(db, `kuchat/friend_requests/${user.uid}`), null);
 }
 
 export async function toggleFollowRemote(followerUid: string, targetUid: string, following: boolean): Promise<void> {
@@ -992,8 +1012,12 @@ function persistInlineModeFallback(enabled: boolean): void {
 }
 
 export function getCachedSystemSettings(): SystemSettings {
+  const autoCleanRaw = sqliteStore.getMeta('auto_clean_chats_enabled');
   return {
     inlineDbMediaMode: readInlineModeFallback(),
+    autoCleanChatsEnabled: autoCleanRaw === '0' ? false : true,
+    autoCleanDays: Number(sqliteStore.getMeta('auto_clean_days')) || 7,
+    lastChatCleanupAt: Number(sqliteStore.getMeta('last_chat_cleanup_at')) || 0,
     updatedAt: Number(sqliteStore.getMeta('system_settings_updated_at')) || 0,
     updatedBy: sqliteStore.getMeta('system_settings_updated_by') || undefined,
   };
@@ -1001,6 +1025,13 @@ export function getCachedSystemSettings(): SystemSettings {
 
 export async function pushSystemSettingsRemote(settings: SystemSettings): Promise<void> {
   persistInlineModeFallback(settings.inlineDbMediaMode);
+  const autoClean = settings.autoCleanChatsEnabled !== false;
+  const cleanDays = Math.max(1, Number(settings.autoCleanDays) || 7);
+  const lastCleanup = Number(settings.lastChatCleanupAt) || 0;
+
+  sqliteStore.setMeta('auto_clean_chats_enabled', autoClean ? '1' : '0');
+  sqliteStore.setMeta('auto_clean_days', String(cleanDays));
+  sqliteStore.setMeta('last_chat_cleanup_at', String(lastCleanup));
   sqliteStore.setMeta('system_settings_updated_at', String(settings.updatedAt));
   if (settings.updatedBy) {
     sqliteStore.setMeta('system_settings_updated_by', settings.updatedBy);
@@ -1008,6 +1039,9 @@ export async function pushSystemSettingsRemote(settings: SystemSettings): Promis
   if (!db) throw new Error('Firebase RTDB offline');
   await set(ref(db, 'kuchat/system_settings'), {
     inlineDbMediaMode: Boolean(settings.inlineDbMediaMode),
+    autoCleanChatsEnabled: autoClean,
+    autoCleanDays: cleanDays,
+    lastChatCleanupAt: lastCleanup,
     updatedAt: settings.updatedAt || Date.now(),
     updatedBy: settings.updatedBy || SOCIAL_ADMIN_EMAIL,
   });
@@ -1023,11 +1057,17 @@ export function subscribeSystemSettings(cb: (settings: SystemSettings) => void):
         if (!snap.exists()) return;
         const val = snap.val() as Partial<SystemSettings>;
         const next: SystemSettings = {
-          inlineDbMediaMode: Boolean(val.inlineDbMediaMode),
+          inlineDbMediaMode: val.inlineDbMediaMode !== false,
+          autoCleanChatsEnabled: val.autoCleanChatsEnabled !== false,
+          autoCleanDays: Math.max(1, Number(val.autoCleanDays) || 7),
+          lastChatCleanupAt: Number(val.lastChatCleanupAt) || 0,
           updatedAt: Number(val.updatedAt) || Date.now(),
           updatedBy: val.updatedBy || undefined,
         };
         persistInlineModeFallback(next.inlineDbMediaMode);
+        sqliteStore.setMeta('auto_clean_chats_enabled', next.autoCleanChatsEnabled ? '1' : '0');
+        sqliteStore.setMeta('auto_clean_days', String(next.autoCleanDays));
+        sqliteStore.setMeta('last_chat_cleanup_at', String(next.lastChatCleanupAt || 0));
         sqliteStore.setMeta('system_settings_updated_at', String(next.updatedAt));
         if (next.updatedBy) sqliteStore.setMeta('system_settings_updated_by', next.updatedBy);
         cb(next);
@@ -1037,6 +1077,45 @@ export function subscribeSystemSettings(cb: (settings: SystemSettings) => void):
   } catch {
     return () => {};
   }
+}
+
+export async function cleanupOldChatMessagesRemote(
+  maxAgeDays = 7
+): Promise<{ deletedCount: number; scannedChats: number }> {
+  const cutoff = Date.now() - Math.max(1, maxAgeDays) * 24 * 60 * 60 * 1000;
+  const localDeleted = sqliteStore.purgeOldChatMessagesLocal(cutoff);
+  const rtdb = db;
+  if (!rtdb) return { deletedCount: localDeleted, scannedChats: 0 };
+
+  let remoteDeleted = 0;
+  let scannedChats = 0;
+  try {
+    const snap = await get(ref(rtdb, 'kuchat/messages'));
+    if (!snap.exists()) return { deletedCount: localDeleted, scannedChats: 0 };
+    const buckets = snap.val() as Record<string, Record<string, Partial<SocialMessage>>> | null;
+    if (!buckets) return { deletedCount: localDeleted, scannedChats: 0 };
+
+    const deleteOps: Array<Promise<void>> = [];
+    Object.entries(buckets).forEach(([chatId, msgs]) => {
+      if (!msgs || typeof msgs !== 'object') return;
+      scannedChats++;
+      Object.entries(msgs).forEach(([msgId, m]) => {
+        const createdAt = Number(m?.createdAt) || 0;
+        if (createdAt > 0 && createdAt < cutoff) {
+          remoteDeleted++;
+          deleteOps.push(set(ref(rtdb, `kuchat/messages/${chatId}/${msgId}`), null));
+        }
+      });
+    });
+
+    if (deleteOps.length > 0) {
+      await Promise.all(deleteOps);
+    }
+  } catch {
+    // ignore remote cleanup failures
+  }
+
+  return { deletedCount: Math.max(localDeleted, remoteDeleted), scannedChats };
 }
 
 export async function deleteChatRemote(chatId: string): Promise<void> {

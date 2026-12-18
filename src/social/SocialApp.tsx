@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Bell,
+  BellOff,
   Check,
   CheckCheck,
   Crown,
@@ -16,6 +17,7 @@ import {
   ImagePlus,
   KeyRound,
   ListChecks,
+  LogOut,
   MapPin,
   Menu,
   MessageCircle,
@@ -30,8 +32,11 @@ import {
   Send,
   Settings,
   ShieldAlert,
+  ShieldBan,
   Smile,
+  SquarePen,
   Star,
+  Trash2,
   UserPlus,
   Users,
   Video,
@@ -62,13 +67,16 @@ import {
   type ThemeMode,
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
+  WEEK_MS,
   buildShareLink,
   detectMediaKind,
+  formatBanRemaining,
   formatBytes,
   formatCallDuration,
   formatRelativeTime,
   generateClientId,
   isMediaUploadLocked,
+  isUserBanned,
   normalizeUsername,
   parseMentions,
 } from './core/socialCore';
@@ -77,7 +85,9 @@ import { sqliteStore } from './db/sqliteStore';
 import { outboxSync } from './sync/outboxSync';
 import {
   broadcastGlobalNotificationRemote,
+  cleanupOldChatMessagesRemote,
   deleteChatRemote,
+  deleteUserAccountRemote,
   fetchRemoteUserByUid,
   findRemoteChatByHandle,
   findRemoteChatByInviteCode,
@@ -88,6 +98,7 @@ import {
   pushSystemSettingsRemote,
   respondFriendRequestRemote,
   sendFriendRequestRemote,
+  signOutFirebaseUser,
   subscribeChatMessagesRealtime,
   subscribeFirebaseAuth,
   subscribeFriendRequests,
@@ -119,6 +130,7 @@ import { MenuAndSettingsView } from './components/MenuAndSettingsView';
 import { MessengerChatThread } from './components/MessengerChatThread';
 import { PeopleDirectoryView } from './components/PeopleDirectoryView';
 import { PlusHubModal } from './components/PlusHubModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { PublicPostView } from './components/PublicPostView';
 import { ReelsView } from './components/ReelsView';
 import { StatusNoteModal } from './components/StatusNoteModal';
@@ -313,6 +325,7 @@ export const SocialApp: React.FC = () => {
   const [accountOpen, setAccountOpen] = useState(false);
   const [plusHubOpen, setPlusHubOpen] = useState(false);
   const [selectedProfileUid, setSelectedProfileUid] = useState<string | null>(null);
+  const [confirmDeleteProfileUid, setConfirmDeleteProfileUid] = useState<string | null>(null);
   const [mutedChats, setMutedChats] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('kuchat_muted_chats') || '[]') as string[];
@@ -461,6 +474,45 @@ export const SocialApp: React.FC = () => {
     return subscribePostCommentsRealtime(openCommentsPostId);
   }, [ready, openCommentsPostId]);
 
+  // Weekly 7-Day Auto-Cleanup Timer for Old Chat & Group Messages/Media (Public Feed Untouched)
+  const autoCleanRunningRef = useRef(false);
+  useEffect(() => {
+    if (!ready || !isOnline || !isSocialAdmin(currentUser, fbUser)) return;
+    if (systemSettings.autoCleanChatsEnabled === false) return;
+    const lastRun = systemSettings.lastChatCleanupAt || 0;
+    const days = Math.max(1, systemSettings.autoCleanDays || 7);
+    const intervalMs = days * 24 * 60 * 60 * 1000;
+    if (Date.now() - lastRun < intervalMs || autoCleanRunningRef.current) return;
+
+    autoCleanRunningRef.current = true;
+    void (async () => {
+      try {
+        await cleanupOldChatMessagesRemote(days);
+        const now = Date.now();
+        const nextSettings: SystemSettings = {
+          ...systemSettings,
+          autoCleanChatsEnabled: true,
+          autoCleanDays: days,
+          lastChatCleanupAt: now,
+          updatedAt: now,
+          updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+        };
+        setSystemSettings(nextSettings);
+        await pushSystemSettingsRemote(nextSettings);
+      } finally {
+        autoCleanRunningRef.current = false;
+      }
+    })();
+  }, [
+    ready,
+    isOnline,
+    currentUser,
+    fbUser,
+    systemSettings.autoCleanChatsEnabled,
+    systemSettings.autoCleanDays,
+    systemSettings.lastChatCleanupAt,
+  ]);
+
   // Deep links when signed in (?join=@handle, ?u=@username, ?post=id, ?reel=id)
   useEffect(() => {
     if (!ready || !fbUser) return;
@@ -592,14 +644,22 @@ export const SocialApp: React.FC = () => {
     );
   }, [activeMessages, chatSearchQuery]);
 
-  const activeStripUsers = useMemo(
-    () =>
-      users
-        .filter((u) => u.uid !== currentUser.uid && !u.ghostMode)
-        .sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0))
-        .slice(0, 14),
-    [users, currentUser.uid]
+  const followedUsersList = useMemo(
+    () => users.filter((u) => u.uid !== currentUser.uid && sqliteStore.isFollowing(currentUser.uid, u.uid)),
+    [users, currentUser.uid, dbTick]
   );
+
+  const activeStripUsers = useMemo(() => {
+    const others = users.filter((u) => u.uid !== currentUser.uid && !u.ghostMode);
+    return [...others]
+      .sort((a, b) => {
+        const aFol = sqliteStore.isFollowing(currentUser.uid, a.uid) ? 1 : 0;
+        const bFol = sqliteStore.isFollowing(currentUser.uid, b.uid) ? 1 : 0;
+        if (aFol !== bFol) return bFol - aFol;
+        return (b.lastSeenAt || 0) - (a.lastSeenAt || 0);
+      })
+      .slice(0, 16);
+  }, [users, currentUser.uid, dbTick]);
 
   const isUserOnline = (u?: SocialUser | null) => {
     if (!u || u.ghostMode) return false;
@@ -792,6 +852,7 @@ export const SocialApp: React.FC = () => {
   const handleToggleSystemInlineMedia = async (nextVal: boolean) => {
     if (!adminAccess) return;
     const nextSettings: SystemSettings = {
+      ...systemSettings,
       inlineDbMediaMode: nextVal,
       updatedAt: Date.now(),
       updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
@@ -807,6 +868,62 @@ export const SocialApp: React.FC = () => {
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const handleToggleAutoClean = async (enabled: boolean) => {
+    if (!adminAccess) return;
+    const nextSettings: SystemSettings = {
+      ...systemSettings,
+      autoCleanChatsEnabled: enabled,
+      autoCleanDays: systemSettings.autoCleanDays || 7,
+      updatedAt: Date.now(),
+      updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+    };
+    setSystemSettings(nextSettings);
+    try {
+      await pushSystemSettingsRemote(nextSettings);
+      showToast(
+        enabled
+          ? 'پاککردنەوەی خۆکاری هەفتانەی نامە و میدیای چات چالاککرا ✓'
+          : 'پاککردنەوەی خۆکاری چاتەکان وەستێنرا'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRunChatCleanupNow = async () => {
+    if (!adminAccess) return;
+    const days = Math.max(1, systemSettings.autoCleanDays || 7);
+    const res = await cleanupOldChatMessagesRemote(days);
+    const now = Date.now();
+    const nextSettings: SystemSettings = {
+      ...systemSettings,
+      lastChatCleanupAt: now,
+      updatedAt: now,
+      updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+    };
+    setSystemSettings(nextSettings);
+    try {
+      await pushSystemSettingsRemote(nextSettings);
+    } catch {
+      // keep local cleanup result
+    }
+    showToast(
+      res.deletedCount > 0
+        ? `${res.deletedCount} نامە و میدیای کۆن (+${days} ڕۆژ) سڕانەوە ✓`
+        : 'هیچ نامەیەکی کۆنتر لە هەفتەیەک لە چاتەکان نەدۆزرایەوە ✓'
+    );
+  };
+
+  const handleAdminDeleteUser = async (targetUser: SocialUser) => {
+    if (!adminAccess || targetUser.uid === currentUser.uid) return;
+    await deleteUserAccountRemote(targetUser);
+    if (selectedProfileUid === targetUser.uid) {
+      setSelectedProfileUid(null);
+    }
+    setConfirmDeleteProfileUid(null);
+    showToast(`ئەکاونتی @${targetUser.username} بە تەواوی سڕایەوە ✓`);
   };
 
   const handleAdminBroadcast = async (title: string, body: string) => {
@@ -2121,6 +2238,11 @@ export const SocialApp: React.FC = () => {
   if (!ready || !authChecked) {
     return (
       <div className="kc-boot-gate">
+        <img
+          src="/social/pwa-192x192.png"
+          alt="KUCHAT"
+          className="kc-app-logo-lg"
+        />
         <span className="kc-fb-brand-mark" style={{ fontSize: '2rem' }}>
           {t.appName}
         </span>
@@ -2159,6 +2281,36 @@ export const SocialApp: React.FC = () => {
     );
   }
 
+  // Timed / Permanent Admin Ban Screen
+  if (isUserBanned(currentUser) && !adminAccess) {
+    const remainingLabel = formatBanRemaining(currentUser);
+    return (
+      <div className="kc-ban-gate">
+        <div className="kc-ban-card">
+          <div className="kc-ban-icon-ring">
+            <ShieldBan size={32} />
+          </div>
+          <h2>هەژمارەکەت ڕاگیراوە</h2>
+          <p className="kc-meta-line" style={{ fontSize: '0.94rem' }}>
+            @{currentUser.username} · {remainingLabel || 'ڕاگیراوی هەمیشەیی لەلایەن ئەدمینەوە'}
+          </p>
+          {currentUser.banReason && (
+            <div className="kc-comment-item" style={{ width: '100%' }}>
+              {currentUser.banReason}
+            </div>
+          )}
+          <button
+            type="button"
+            className="kc-btn danger"
+            onClick={() => void signOutFirebaseUser()}
+          >
+            <LogOut size={16} /> دەرچوون لە هەژمار
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const navLabels = {
     home: lang === 'en' ? 'Home' : lang === 'ar' ? 'الرئيسية' : 'سەرەکی',
     reels: lang === 'en' ? 'Reels' : lang === 'ar' ? 'ريلز' : 'ڕیلز',
@@ -2173,7 +2325,7 @@ export const SocialApp: React.FC = () => {
           : `لە مێشکت چیدایە، ${currentUser.displayName.split(' ')[0]}؟`,
   };
 
-  const alertsBadgeCount = unreadAlerts + friendRequests.length + outboxItems.length;
+  const alertsBadgeCount = unreadAlerts + friendRequests.length;
 
   return (
     <div className={`kc-shell ${activeTab === 'chats' && activeChat ? 'kc-chat-fullscreen-mobile' : ''}`}>
@@ -2196,18 +2348,23 @@ export const SocialApp: React.FC = () => {
               setActiveTab('home');
             }}
           >
-            {t.appName}
+            <img src="/social/pwa-192x192.png" alt="KUCHAT" className="kc-app-logo-sm" />
+            <span>{t.appName}</span>
           </a>
-          <span
-            className={`kc-status-text ${isOnline ? 'online' : 'offline'}`}
-            style={{ fontSize: '0.72rem' }}
-          >
-            {syncing ? '⟳' : isOnline ? '●' : '○ Offline'}
-            {outboxItems.length > 0 ? ` (${outboxItems.length})` : ''}
-          </span>
+          {adminAccess && (syncing || !isOnline || outboxItems.length > 0) && (
+            <span
+              className={`kc-status-text ${isOnline ? 'online' : 'offline'}`}
+              style={{ fontSize: '0.72rem' }}
+            >
+              {syncing ? '⟳' : isOnline ? '●' : '○ Offline'}
+              {outboxItems.length > 0 ? ` (${outboxItems.length})` : ''}
+            </span>
+          )}
         </div>
 
         <div className="kc-fb-header-actions">
+          <PWAInstallButton compact lang={lang} />
+
           <button
             type="button"
             className="kc-circle-action-btn"
@@ -2771,8 +2928,9 @@ export const SocialApp: React.FC = () => {
               userMap={userMap}
               currentUser={currentUser}
               mediaLocked={mediaLocked}
+              hasPlusAccess={hasPlusAccess}
               onUploadReelFile={handleUploadReelFile}
-              onToggleLike={handleToggleLike}
+              onToggleReaction={handleTogglePostReaction}
               onToggleFollow={handleToggleFollow}
               onOpenProfile={(uid) => setSelectedProfileUid(uid)}
               onRecordView={handleRecordView}
@@ -2918,38 +3076,40 @@ export const SocialApp: React.FC = () => {
                 )}
               </div>
 
-              {/* Sync Outbox Queue */}
-              <div className="kc-card">
-                <div className="kc-card-title">
-                  <span>{t.outboxQueueTitle} ({outboxItems.length})</span>
-                  <button
-                    type="button"
-                    className="kc-btn primary"
-                    onClick={() => void outboxSync.flushQueue(true)}
-                    disabled={!isOnline || syncing}
-                  >
-                    <RefreshCw size={16} /> {t.retryNow}
-                  </button>
-                </div>
-                {outboxItems.length === 0 ? (
-                  <span className="kc-meta-line">
-                    <CheckCheck size={15} style={{ verticalAlign: 'middle' }} /> هەموو داتاکان لەگەڵ Firebase هاوکاتکراون
-                  </span>
-                ) : (
-                  outboxItems.map((ob) => (
-                    <div key={ob.id} className="kc-comment-item kc-roster-row">
-                      <div>
-                        <strong className="mono">{ob.op}</strong>
-                        <span className="kc-meta-line">
-                          {ob.clientId} · attempts: {ob.attempts}
-                          {ob.lastError ? ` · ${ob.lastError}` : ''}
-                        </span>
+              {/* Sync Outbox Queue (Admin Only) */}
+              {adminAccess && (
+                <div className="kc-card">
+                  <div className="kc-card-title">
+                    <span>{t.outboxQueueTitle} ({outboxItems.length})</span>
+                    <button
+                      type="button"
+                      className="kc-btn primary"
+                      onClick={() => void outboxSync.flushQueue(true)}
+                      disabled={!isOnline || syncing}
+                    >
+                      <RefreshCw size={16} /> {t.retryNow}
+                    </button>
+                  </div>
+                  {outboxItems.length === 0 ? (
+                    <span className="kc-meta-line">
+                      <CheckCheck size={15} style={{ verticalAlign: 'middle' }} /> هەموو داتاکان لەگەڵ Firebase هاوکاتکراون
+                    </span>
+                  ) : (
+                    outboxItems.map((ob) => (
+                      <div key={ob.id} className="kc-comment-item kc-roster-row">
+                        <div>
+                          <strong className="mono">{ob.op}</strong>
+                          <span className="kc-meta-line">
+                            {ob.clientId} · attempts: {ob.attempts}
+                            {ob.lastError ? ` · ${ob.lastError}` : ''}
+                          </span>
+                        </div>
+                        <span className="kc-count-mark">{ob.status}</span>
                       </div>
-                      <span className="kc-count-mark">{ob.status}</span>
-                    </div>
-                  ))
-                )}
-              </div>
+                    ))
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -2995,143 +3155,273 @@ export const SocialApp: React.FC = () => {
               }}
               onResolveReport={handleResolveReport}
               onAdminUserPatch={handleAdminUserPatch}
+              onAdminDeleteUser={handleAdminDeleteUser}
+              onToggleAutoClean={handleToggleAutoClean}
+              onRunChatCleanupNow={handleRunChatCleanupNow}
               onUpdateQuota={setQuota}
+              outboxCount={outboxItems.length}
+              sqliteEngine={sqliteStore.engineMode}
+              dbStats={dbStats}
+              isOnline={isOnline}
+              onFlushOutbox={async () => {
+                await outboxSync.flushQueue(true);
+              }}
               onToast={showToast}
             />
           )}
 
-          {/* MESSENGER CHATS & GROUPS VIEW */}
+          {/* MESSENGER CHATS & GROUPS VIEW (Matching Messenger Chats Screenshot) */}
           {activeTab === 'chats' && (
             <div className={`kc-msgr-workspace-wrap ${activeChat ? 'has-active' : ''}`}>
-              {/* Active People & Status Notes Strip (shown on Chat List view) */}
-              <div className="kc-card kc-msgr-notes-card" style={{ padding: '10px 12px' }}>
-                <div className="kc-active-notes-strip">
-                  <button
-                    type="button"
-                    className="kc-note-chip-card"
-                    onClick={() => setStatusNoteOpen(true)}
-                  >
-                    {currentUser.statusNote && (
-                      <span className="kc-note-mini-bubble">{currentUser.statusNote}</span>
-                    )}
-                    <AvatarImg user={currentUser} size={54} online />
-                    <span className="kc-meta-line" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
-                      + دۆخی تۆ
-                    </span>
-                  </button>
-
-                  {activeStripUsers.map((u) => (
-                    <button
-                      key={u.uid}
-                      type="button"
-                      className="kc-note-chip-card"
-                      onClick={() => void handleStartDmByUsername(u.username)}
-                    >
-                      {u.statusNote && (
-                        <span className="kc-note-mini-bubble">{u.statusNote}</span>
-                      )}
-                      <AvatarImg user={u} size={54} online={isUserOnline(u)} />
-                      <span
-                        className="kc-meta-line"
-                        style={{
-                          fontSize: '0.72rem',
-                          maxWidth: 72,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {u.displayName.split(' ')[0]}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className={`kc-chat-workspace ${activeChat ? 'has-active' : ''}`}>
-                <div className="kc-chat-list-pane">
-                  <div className="kc-roster-row">
-                    <strong>{t.chatsTitle}</strong>
-                    <button
-                      type="button"
-                      className="kc-btn primary"
-                      title="گروپ یان کەناڵی نوێ"
-                      onClick={() => setShowCreateChat(true)}
-                    >
-                      <Plus size={16} />
-                    </button>
+                <div className="kc-chat-list-pane kc-msgr-list-oled">
+                  {/* Messenger Brand Header (messenger / kuchat + compose + feed) */}
+                  <div className="kc-msgr-list-header">
+                    <h2 className="kc-msgr-brand-word">messenger</h2>
+                    <div className="kc-msgr-list-head-actions">
+                      <button
+                        type="button"
+                        className="kc-msgr-head-icon-btn"
+                        title="گروپ یان چاتی نوێ"
+                        aria-label="New group or chat"
+                        onClick={() => setShowCreateChat(true)}
+                      >
+                        <SquarePen size={21} />
+                      </button>
+                      <button
+                        type="button"
+                        className="kc-msgr-head-icon-btn"
+                        title={navLabels.home}
+                        aria-label={navLabels.home}
+                        onClick={() => setActiveTab('home')}
+                      >
+                        <Home size={20} />
+                      </button>
+                    </div>
                   </div>
 
+                  {/* Messenger Pill Search Bar (searches chats + followed users + @handle join) */}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleJoinOrOpenByHandle(joinHandleInput);
                     }}
-                    className="kc-search-pill-box"
+                    className="kc-msgr-list-search"
                   >
-                    <Search size={16} style={{ color: 'var(--kc-muted)' }} />
+                    <Search size={17} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
                     <input
                       className="kc-search-bare"
-                      placeholder={t.joinByHandlePlaceholder}
+                      placeholder={
+                        lang === 'en'
+                          ? 'Search chats, followed people, or @handle...'
+                          : lang === 'ar'
+                            ? 'ابحث في الدردشات والأصدقاء أو @اسم...'
+                            : 'گەڕان لە چات و فۆڵۆکراوەکان یان @ناو...'
+                      }
                       value={joinHandleInput}
                       onChange={(e) => setJoinHandleInput(e.target.value)}
                     />
+                    {joinHandleInput && (
+                      <button
+                        type="button"
+                        className="kc-msg-tool-btn"
+                        onClick={() => setJoinHandleInput('')}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
                   </form>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {chats.map((ch) => {
-                      const peerUid =
-                        ch.kind === 'dm'
-                          ? ch.memberUids.find((id) => id !== currentUser.uid)
+                  {/* Followed Users & Active Notes Strip (Matches Screenshot 2 Horizontal Row) */}
+                  <div className="kc-active-notes-strip kc-msgr-list-strip">
+                    <button
+                      type="button"
+                      className="kc-note-chip-card"
+                      onClick={() => setStatusNoteOpen(true)}
+                    >
+                      {currentUser.statusNote && (
+                        <span className="kc-note-mini-bubble">{currentUser.statusNote}</span>
+                      )}
+                      <div style={{ position: 'relative' }}>
+                        <AvatarImg user={currentUser} size={58} />
+                        <span className="kc-msgr-add-story-plus">
+                          <Plus size={14} />
+                        </span>
+                      </div>
+                      <span className="kc-msgr-strip-label">
+                        {lang === 'en' ? 'Add story' : 'ستۆری / دۆخ'}
+                      </span>
+                    </button>
+
+                    {activeStripUsers.map((u) => {
+                      const online = isUserOnline(u);
+                      const lastMin =
+                        !online && u.lastSeenAt
+                          ? `${Math.max(1, Math.min(59, Math.floor((Date.now() - u.lastSeenAt) / 60000)))}m`
                           : undefined;
-                      const peer = peerUid ? userMap.get(peerUid) : undefined;
-                      const title = peer ? peer.displayName : ch.title;
-                      const avatarSrc = peer ? peer.avatarUrl : ch.avatarUrl;
                       return (
                         <button
-                          key={ch.id}
+                          key={u.uid}
                           type="button"
-                          className={`kc-chat-item ${activeChatId === ch.id ? 'active' : ''}`}
-                          onClick={() => setActiveChatId(ch.id)}
+                          className="kc-note-chip-card"
+                          onClick={() => void handleStartDmByUsername(u.username)}
                         >
-                          <div className="kc-author-row" style={{ width: '100%' }}>
-                            <AvatarImg
-                              user={peer}
-                              name={title}
-                              src={avatarSrc}
-                              size={46}
-                              online={Boolean(peer && isUserOnline(peer))}
-                            />
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div className="kc-roster-row" style={{ flexWrap: 'nowrap' }}>
-                                <strong
-                                  style={{
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  {title}
-                                </strong>
-                                <span className="kc-meta-line" style={{ fontSize: '0.7rem' }}>
-                                  {formatRelativeTime(ch.lastMessageAt, lang)}
-                                </span>
-                              </div>
-                              <span
-                                className="kc-meta-line"
-                                style={{
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {ch.lastMessagePreview || `@${ch.handle}`}
-                              </span>
-                            </div>
-                          </div>
+                          {u.statusNote && (
+                            <span className="kc-note-mini-bubble">{u.statusNote}</span>
+                          )}
+                          <AvatarImg
+                            user={u}
+                            size={58}
+                            online={online}
+                            lastActiveText={lastMin}
+                          />
+                          <span className="kc-msgr-strip-label">
+                            {u.displayName.split(' ')[0]}
+                          </span>
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Messenger Chat Rows */}
+                  <div className="kc-msgr-chats-col">
+                    {(() => {
+                      const q = joinHandleInput.trim().toLowerCase().replace(/^@+/, '');
+                      const matchingChats = chats.filter((ch) => {
+                        if (!q) return true;
+                        const peerUid =
+                          ch.kind === 'dm'
+                            ? ch.memberUids.find((id) => id !== currentUser.uid)
+                            : undefined;
+                        const peer = peerUid ? userMap.get(peerUid) : undefined;
+                        return (
+                          ch.title.toLowerCase().includes(q) ||
+                          ch.handle.toLowerCase().includes(q) ||
+                          (peer?.displayName || '').toLowerCase().includes(q) ||
+                          (peer?.username || '').toLowerCase().includes(q)
+                        );
+                      });
+
+                      const matchingFollowedToStart = followedUsersList.filter((u) => {
+                        if (q) {
+                          const hit =
+                            u.displayName.toLowerCase().includes(q) ||
+                            u.username.toLowerCase().includes(q);
+                          if (!hit) return false;
+                        }
+                        // Show even if they have a chat when searching, or only unchatted if not searching
+                        if (q) return true;
+                        const hasDm = chats.some(
+                          (ch) =>
+                            ch.kind === 'dm' &&
+                            ch.memberUids.includes(u.uid) &&
+                            ch.memberUids.includes(currentUser.uid)
+                        );
+                        return !hasDm;
+                      });
+
+                      return (
+                        <>
+                          {matchingChats.map((ch) => {
+                            const peerUid =
+                              ch.kind === 'dm'
+                                ? ch.memberUids.find((id) => id !== currentUser.uid)
+                                : undefined;
+                            const peer = peerUid ? userMap.get(peerUid) : undefined;
+                            const title = peer ? peer.displayName : ch.title;
+                            const avatarSrc = peer ? peer.avatarUrl : ch.avatarUrl;
+                            const muted = mutedChats.includes(ch.id);
+                            const formattedClock = (() => {
+                              try {
+                                const d = new Date(ch.lastMessageAt);
+                                const now = new Date();
+                                const sameDay =
+                                  d.getFullYear() === now.getFullYear() &&
+                                  d.getMonth() === now.getMonth() &&
+                                  d.getDate() === now.getDate();
+                                return sameDay
+                                  ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                                  : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+                              } catch {
+                                return '';
+                              }
+                            })();
+
+                            return (
+                              <button
+                                key={ch.id}
+                                type="button"
+                                className={`kc-msgr-list-row-item ${activeChatId === ch.id ? 'active' : ''}`}
+                                onClick={() => setActiveChatId(ch.id)}
+                              >
+                                <AvatarImg
+                                  user={peer}
+                                  name={title}
+                                  src={avatarSrc}
+                                  size={56}
+                                  online={Boolean(peer && isUserOnline(peer))}
+                                />
+                                <div className="kc-msgr-list-row-body">
+                                  <div className="kc-msgr-list-row-top">
+                                    <span className="kc-msgr-list-title-wrap">
+                                      <strong>{title}</strong>
+                                      {ch.kind !== 'dm' && (
+                                        <Users size={14} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                                      )}
+                                      {muted && (
+                                        <BellOff size={13} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                                      )}
+                                    </span>
+                                    <span className="kc-msgr-list-time">{formattedClock}</span>
+                                  </div>
+                                  <div className="kc-msgr-list-preview">
+                                    <span>{ch.lastMessagePreview || `@${ch.handle}`}</span>
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+
+                          {/* Quick Start Chat with Followed Users */}
+                          {matchingFollowedToStart.length > 0 && (
+                            <div className="kc-msgr-followed-section">
+                              <span className="kc-msgr-list-divider-label">
+                                {lang === 'en'
+                                  ? 'People you follow · Tap to chat'
+                                  : 'ئەوانەی فۆڵۆت کردوون · نامەیان بۆ بنێرە'}
+                              </span>
+                              {matchingFollowedToStart.map((u) => (
+                                <button
+                                  key={u.uid}
+                                  type="button"
+                                  className="kc-msgr-list-row-item"
+                                  onClick={() => void handleStartDmByUsername(u.username)}
+                                >
+                                  <AvatarImg user={u} size={52} online={isUserOnline(u)} />
+                                  <div className="kc-msgr-list-row-body">
+                                    <div className="kc-msgr-list-row-top">
+                                      <strong>{u.displayName}</strong>
+                                      <span className="kc-msgr-list-time" style={{ color: '#0084ff' }}>
+                                        {t.startDm}
+                                      </span>
+                                    </div>
+                                    <div className="kc-msgr-list-preview">
+                                      <span>@{u.username}{u.statusNote ? ` · ${u.statusNote}` : ''}</span>
+                                    </div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {matchingChats.length === 0 && matchingFollowedToStart.length === 0 && (
+                            <div style={{ padding: 24, textAlign: 'center' }}>
+                              <span className="kc-meta-line">{t.noResults}</span>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -3224,7 +3514,7 @@ export const SocialApp: React.FC = () => {
             <div className="kc-card">
               <h3 className="kc-card-title">{t.navCalls}</h3>
               <p className="kc-meta-line">
-                پەیوەندییەکانی KUCHAT بۆ کارکردن لەسەر ئایفۆن (HTTPS / Safari iOS)، هێڵی ئۆنڵاین، و هەردوو مۆدی ئۆفڵاین (تەلەفۆنی ڕاستەوخۆ و گروپچاتی ئۆفڵاین) ئامادەکراون.
+                پەیوەندییەکانی KUCHAT بۆ پەیوەندی دەنگی و ڤیدیۆیی ڕاستەوخۆ و کوالێتی بەرز لەسەر هەموو ئامێرەکان ئامادەکراون.
               </p>
               <div className="kc-btn-row">
                 <button type="button" className="kc-btn primary" onClick={() => launchCall('online', 'audio')}>
@@ -3233,54 +3523,62 @@ export const SocialApp: React.FC = () => {
                 <button type="button" className="kc-btn primary" onClick={() => launchCall('online', 'video')}>
                   <Video size={17} /> {t.callOnlineVideo}
                 </button>
-                <button type="button" className="kc-btn" onClick={() => launchCall('offline_direct', 'audio')}>
-                  <WifiOff size={17} /> {t.callOfflineDirect}
-                </button>
-                <button type="button" className="kc-btn" onClick={() => launchCall('offline_group', 'audio')}>
-                  <Users size={17} /> {t.callOfflineGroup}
-                </button>
+                {adminAccess && (
+                  <>
+                    <button type="button" className="kc-btn" onClick={() => launchCall('offline_direct', 'audio')}>
+                      <WifiOff size={17} /> {t.callOfflineDirect}
+                    </button>
+                    <button type="button" className="kc-btn" onClick={() => launchCall('offline_group', 'audio')}>
+                      <Users size={17} /> {t.callOfflineGroup}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
         </section>
 
-        {/* DESKTOP RIGHT CONTACTS & STORAGE RAIL */}
+        {/* DESKTOP RIGHT CONTACTS & ADMIN RAIL */}
         <aside className="kc-right-rail">
-          <div className="kc-card">
-            <div className="kc-card-title">
-              <span>
-                <HardDrive size={16} style={{ verticalAlign: 'middle' }} /> {t.storageUsageTitle}
-              </span>
-            </div>
-            {systemSettings.inlineDbMediaMode ? (
-              <span className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
-                کۆدی ناو داتابەیس چالاکە ✓
-              </span>
-            ) : (
-              <>
-                <div className="kc-quota-bar-track">
-                  <div
-                    className={`kc-quota-bar-fill ${r2QuotaLocked ? 'locked' : ''}`}
-                    style={{ width: `${quotaPct.toFixed(1)}%` }}
-                  />
+          {adminAccess && (
+            <>
+              <div className="kc-card">
+                <div className="kc-card-title">
+                  <span>
+                    <HardDrive size={16} style={{ verticalAlign: 'middle' }} /> {t.storageUsageTitle}
+                  </span>
+                </div>
+                {systemSettings.inlineDbMediaMode ? (
+                  <span className="kc-meta-line" style={{ color: '#22c55e', fontWeight: 700 }}>
+                    کۆدی ناو داتابەیس چالاکە ✓
+                  </span>
+                ) : (
+                  <>
+                    <div className="kc-quota-bar-track">
+                      <div
+                        className={`kc-quota-bar-fill ${r2QuotaLocked ? 'locked' : ''}`}
+                        style={{ width: `${quotaPct.toFixed(1)}%` }}
+                      />
+                    </div>
+                    <span className="kc-meta-line mono">
+                      {formatBytes(quota.usedBytes)} / 9.90 GB ({quotaPct.toFixed(1)}%)
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="kc-card">
+                <div className="kc-card-title">
+                  <span>
+                    <Database size={16} style={{ verticalAlign: 'middle' }} /> {t.sqliteLabel}
+                  </span>
                 </div>
                 <span className="kc-meta-line mono">
-                  {formatBytes(quota.usedBytes)} / 9.90 GB ({quotaPct.toFixed(1)}%)
+                  {sqliteStore.engineMode} · Posts: {dbStats.posts} · Chats: {dbStats.chats} · Outbox: {dbStats.outboxPending}
                 </span>
-              </>
-            )}
-          </div>
-
-          <div className="kc-card">
-            <div className="kc-card-title">
-              <span>
-                <Database size={16} style={{ verticalAlign: 'middle' }} /> {t.sqliteLabel}
-              </span>
-            </div>
-            <span className="kc-meta-line mono">
-              {sqliteStore.engineMode} · Posts: {dbStats.posts} · Chats: {dbStats.chats} · Outbox: {dbStats.outboxPending}
-            </span>
-          </div>
+              </div>
+            </>
+          )}
 
           <div className="kc-card">
             <h3 className="kc-card-title">{t.contactsDirectory}</h3>
@@ -3397,6 +3695,7 @@ export const SocialApp: React.FC = () => {
         incomingCall={incomingCall}
         quota={quota}
         inlineDbMediaMode={systemSettings.inlineDbMediaMode}
+        adminAccess={adminAccess}
         onClose={() => setCallOpen(false)}
         onSendWalkieBurst={handleSendVoiceBlob}
         onToast={showToast}
@@ -3640,13 +3939,62 @@ export const SocialApp: React.FC = () => {
                         {prof.isPlus ? 'لابردنی Plus ⭐' : 'پێدانی Plus ⭐'}
                       </button>
                       {!isMe && (
-                        <button
-                          type="button"
-                          className={`kc-btn ${prof.blocked ? '' : 'danger'}`}
-                          onClick={() => void handleAdminUserPatch(prof, { blocked: !prof.blocked })}
-                        >
-                          {prof.blocked ? 'لابردنی بلۆک' : 'بلۆککردن'}
-                        </button>
+                        <>
+                          <select
+                            aria-label={`Ban duration for ${prof.username}`}
+                            className="kc-select"
+                            style={{ width: 'auto', minHeight: 38, padding: '2px 10px', fontSize: '0.82rem' }}
+                            value=""
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (!v) return;
+                              if (v === 'unban') {
+                                void handleAdminUserPatch(prof, { blocked: false, bannedUntil: 0, banReason: '' });
+                                showToast(`باندی @${prof.username} لابرا ✓`);
+                              } else if (v === 'perm') {
+                                void handleAdminUserPatch(prof, { blocked: true, bannedUntil: 0 });
+                                showToast(`@${prof.username} باندکرا بە هەمیشەیی`);
+                              } else {
+                                const days = Number(v);
+                                const until = Date.now() + days * 24 * 60 * 60 * 1000;
+                                void handleAdminUserPatch(prof, { blocked: false, bannedUntil: until });
+                                showToast(`@${prof.username} باندکرا بۆ ${days} ڕۆژ`);
+                              }
+                            }}
+                          >
+                            <option value="">
+                              {isUserBanned(prof)
+                                ? `🚫 ${formatBanRemaining(prof) || 'باندکراو'}`
+                                : '⏱️ باندکردن (هەفتە-ساڵ)...'}
+                            </option>
+                            <option value="7">باندکردن: ١ هەفتە (٧ ڕۆژ)</option>
+                            <option value="14">باندکردن: ٢ هەفتە (١٤ ڕۆژ)</option>
+                            <option value="30">باندکردن: ١ مانگ (٣٠ ڕۆژ)</option>
+                            <option value="90">باندکردن: ٣ مانگ (٩٠ ڕۆژ)</option>
+                            <option value="180">باندکردن: ٦ مانگ (١٨٠ ڕۆژ)</option>
+                            <option value="365">باندکردن: ١ ساڵ (٣٦٥ ڕۆژ)</option>
+                            <option value="perm">باندی هەمیشەیی</option>
+                            {isUserBanned(prof) && <option value="unban">✅ لابردنی باند</option>}
+                          </select>
+
+                          {confirmDeleteProfileUid === prof.uid ? (
+                            <button
+                              type="button"
+                              className="kc-btn danger"
+                              onClick={() => void handleAdminDeleteUser(prof)}
+                            >
+                              <Trash2 size={15} /> دڵنیای؟ بسڕدرێتەوە!
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="kc-btn danger"
+                              onClick={() => setConfirmDeleteProfileUid(prof.uid)}
+                            >
+                              <Trash2 size={15} /> سڕینەوەی ئەکاونت
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

@@ -103,7 +103,7 @@ export interface SocialStrings {
 
 const CKB: SocialStrings = {
   appName: 'KUCHAT',
-  tagline: 'تۆڕی کۆمەڵایەتی و پەیوەندیی ئۆنڵاین و ئۆفڵاین',
+  tagline: 'تۆڕی کۆمەڵایەتی، چات و پەیوەندیی ڕاستەوخۆ',
   navFeed: 'سۆشیاڵ',
   navChats: 'چات و گروپ',
   navAlerts: 'ئاگاداری',
@@ -205,7 +205,7 @@ const CKB: SocialStrings = {
 const AR: SocialStrings = {
   ...CKB,
   appName: 'KUCHAT',
-  tagline: 'منصة تواصل اجتماعي ودردشة متصلة وغير متصلة',
+  tagline: 'منصة تواصل اجتماعي ودردشة ومكالمات مباشرة',
   navFeed: 'المنشورات',
   navChats: 'الدردشات',
   navAlerts: 'التنبيهات',
@@ -296,7 +296,7 @@ const AR: SocialStrings = {
 const EN: SocialStrings = {
   ...CKB,
   appName: 'KUCHAT',
-  tagline: 'Online-First & Offline-Safe Social, Chat & Calling',
+  tagline: 'Fast Social Feed, Chat & Live Calling',
   navFeed: 'Feed',
   navChats: 'Chats',
   navAlerts: 'Alerts',

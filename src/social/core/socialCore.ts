@@ -7,9 +7,13 @@ export const R2_PRESIGN_WORKER_URL_DEFAULT = 'https://offnet-r2-presign.kooora-t
 export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e329d122.r2.dev';
 export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
 export const SOCIAL_ADMIN_EMAIL = 'tafteshok@gmail.com';
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface SystemSettings {
   inlineDbMediaMode: boolean;
+  autoCleanChatsEnabled?: boolean;
+  autoCleanDays?: number;
+  lastChatCleanupAt?: number;
   updatedAt: number;
   updatedBy?: string;
 }
@@ -38,6 +42,8 @@ export interface SocialUser {
   avatarUrl?: string;
   isAdmin?: boolean;
   blocked?: boolean;
+  bannedUntil?: number;
+  banReason?: string;
   verified?: boolean;
   isPlus?: boolean;
   frameStyle?: 'none' | 'gold' | 'neon' | 'royal' | 'ruby' | 'emerald';
@@ -483,3 +489,20 @@ export function formatRelativeTime(ts: number, lang: LangCode = 'ckb'): string {
     return new Date(ts).toLocaleDateString();
   }
 }
+
+export function isUserBanned(u?: SocialUser | null): boolean {
+  if (!u) return false;
+  if (u.blocked) return true;
+  if (u.bannedUntil && u.bannedUntil > Date.now()) return true;
+  return false;
+}
+
+export function formatBanRemaining(u?: SocialUser | null): string {
+  if (!u) return '';
+  if (u.blocked) return 'باندی هەمیشەیی';
+  if (!u.bannedUntil || u.bannedUntil <= Date.now()) return '';
+  const diffDays = Math.ceil((u.bannedUntil - Date.now()) / (24 * 60 * 60 * 1000));
+  const dateStr = new Date(u.bannedUntil).toLocaleDateString();
+  return `${diffDays} ڕۆژ ماوە (تا ${dateStr})`;
+}
+

@@ -20,6 +20,7 @@ import {
   Moon,
   Phone,
   Plus,
+  RefreshCw,
   Send,
   Settings,
   Shield,
@@ -42,10 +43,14 @@ import {
   type ThemeMode,
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
+  WEEK_MS,
+  formatBanRemaining,
   formatBytes,
+  isUserBanned,
 } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
 import { AvatarImg } from './AvatarImg';
+import { PWAInstallButton } from './PWAInstallButton';
 import { checkWorkerHealth, getWorkerBaseUrl, setWorkerBaseUrlOverride, updateFirebaseQuotaOverride } from '../services/r2UploadService';
 
 interface MenuAndSettingsViewProps {
@@ -79,7 +84,15 @@ interface MenuAndSettingsViewProps {
   onOpenChat: (chatId: string) => void;
   onResolveReport: (rep: SocialReport) => Promise<void>;
   onAdminUserPatch: (u: SocialUser, patch: Partial<SocialUser>) => Promise<void>;
+  onAdminDeleteUser?: (u: SocialUser) => Promise<void>;
+  onToggleAutoClean?: (enabled: boolean) => Promise<void>;
+  onRunChatCleanupNow?: () => Promise<void>;
   onUpdateQuota: (q: StorageQuotaState) => void;
+  outboxCount?: number;
+  sqliteEngine?: string;
+  dbStats?: { posts: number; chats: number; outboxPending: number };
+  isOnline?: boolean;
+  onFlushOutbox?: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
@@ -114,7 +127,15 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
   onOpenChat,
   onResolveReport,
   onAdminUserPatch,
+  onAdminDeleteUser,
+  onToggleAutoClean,
+  onRunChatCleanupNow,
   onUpdateQuota,
+  outboxCount = 0,
+  sqliteEngine = 'sql.js',
+  dbStats,
+  isOnline = true,
+  onFlushOutbox,
   onToast,
 }) => {
   const [subView, setSubView] = useState<'menu' | 'settings'>('menu');
@@ -123,6 +144,8 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
   const [bTitle, setBTitle] = useState('');
   const [bBody, setBBody] = useState('');
   const [bSending, setBSending] = useState(false);
+  const [cleanupBusy, setCleanupBusy] = useState(false);
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
 
   const isRtl = lang !== 'en';
   const ChevronDir = isRtl ? ChevronLeft : ChevronRight;
@@ -299,6 +322,65 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
               </label>
             </div>
 
+            {/* ADMIN AUTO-CLEANUP 7-DAY TIMER FOR CHAT & GROUP MESSAGES / MEDIA */}
+            <div className="kc-card" style={{ borderColor: 'var(--kc-border-strong)' }}>
+              <div className="kc-card-title">
+                <span>
+                  <Trash2 size={17} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} /> پاککردنەوەی خۆکاری نامە و میدیای چاتەکان (هەفتانە)
+                </span>
+                <span className="kc-count-mark">7 Days</span>
+              </div>
+
+              <label className="kc-switch-row">
+                <div>
+                  <strong>سڕینەوەی خۆکاری نامە و وێنە و ڤیدیۆی ناو چات و گروپ دوای ٧ ڕۆژ</strong>
+                  <span className="kc-meta-line">
+                    تەنها نامە، وێنە، ڤیدیۆ و دەنگی ناو چات و گروپەکان کە هەفتەیەکیان بەسەردا ڕۆشتبێت دەسڕدرێنەوە (پۆستە گشتییەکان ناسڕدرێنەوە) تا قورسایی نەکەوێتە سەر داتابەیس.
+                  </span>
+                </div>
+                <span className="kc-switch">
+                  <input
+                    type="checkbox"
+                    checked={systemSettings.autoCleanChatsEnabled !== false}
+                    onChange={(e) => onToggleAutoClean && void onToggleAutoClean(e.target.checked)}
+                  />
+                  <span className="kc-switch-slider" />
+                </span>
+              </label>
+
+              <div className="kc-roster-row" style={{ marginTop: 8 }}>
+                <span className="kc-meta-line mono">
+                  {(() => {
+                    const last = systemSettings.lastChatCleanupAt || 0;
+                    if (!last) return 'تایمەر: ئامادەیە بۆ یەکەم پاککردنەوە';
+                    const nextAt = last + WEEK_MS;
+                    const remMs = nextAt - Date.now();
+                    if (remMs <= 0) return 'تایمەر: کاتی پاککردنەوەی هەفتانە هاتووە ✓';
+                    const remDays = Math.floor(remMs / 86_400_000);
+                    const remHrs = Math.floor((remMs % 86_400_000) / 3_600_000);
+                    return `دوا پاککردنەوە: ${new Date(last).toLocaleDateString()} · پاککردنەوەی داهاتوو: ${remDays} ڕۆژ و ${remHrs} کاتژمێر ماوە`;
+                  })()}
+                </span>
+                {onRunChatCleanupNow && (
+                  <button
+                    type="button"
+                    className="kc-btn primary"
+                    disabled={cleanupBusy}
+                    onClick={async () => {
+                      setCleanupBusy(true);
+                      try {
+                        await onRunChatCleanupNow();
+                      } finally {
+                        setCleanupBusy(false);
+                      }
+                    }}
+                  >
+                    <Trash2 size={15} /> {cleanupBusy ? '...' : 'پاککردنەوەی ئێستا (7+ ڕۆژ)'}
+                  </button>
+                )}
+              </div>
+            </div>
+
             <form
               className="kc-card"
               onSubmit={async (e) => {
@@ -445,38 +527,163 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
 
             <div className="kc-card">
               <h3 className="kc-card-title">بەڕێوەبردنی ئەندامان ({users.length})</h3>
-              {users.slice(0, 30).map((u) => (
-                <div key={u.uid} className="kc-comment-item kc-roster-row">
-                  <div>
-                    <strong>
-                      {u.displayName}{' '}
-                      {u.verified && <BadgeCheck size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />}
-                      {u.isPlus && <Star size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} />}
-                    </strong>
-                    <span className="kc-meta-line">
-                      @{u.username} {u.blocked ? '· 🚫 بلۆککراو' : ''}
-                    </span>
+              {users.slice(0, 35).map((u) => {
+                const banned = isUserBanned(u);
+                const banTxt = formatBanRemaining(u);
+                const isSelf = u.uid === currentUser.uid;
+                const confirmingDel = confirmDeleteUid === u.uid;
+
+                return (
+                  <div
+                    key={u.uid}
+                    className="kc-comment-item"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <div className="kc-roster-row">
+                      <div>
+                        <strong>
+                          {u.displayName}{' '}
+                          {u.verified && <BadgeCheck size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} />}
+                          {u.isPlus && <Star size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} />}
+                        </strong>
+                        <span className="kc-meta-line">
+                          @{u.username} {banned ? `· 🚫 ${banTxt || 'باندکراو'}` : ''}
+                        </span>
+                      </div>
+                      <div className="kc-btn-row">
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          style={{ minHeight: 34, padding: '3px 9px' }}
+                          onClick={() => void onAdminUserPatch(u, { verified: !u.verified })}
+                        >
+                          {u.verified ? 'لابردنی سەح' : 'سەحی شین ✓'}
+                        </button>
+                        <button
+                          type="button"
+                          className="kc-btn"
+                          style={{ minHeight: 34, padding: '3px 9px' }}
+                          onClick={() =>
+                            void onAdminUserPatch(u, { isPlus: !u.isPlus, verified: !u.isPlus || u.verified })
+                          }
+                        >
+                          {u.isPlus ? 'لابردنی Plus' : 'Plus ⭐'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {!isSelf && (
+                      <div className="kc-btn-row">
+                        <select
+                          aria-label={`Ban duration for ${u.username}`}
+                          className="kc-select"
+                          style={{ width: 'auto', minHeight: 34, padding: '2px 8px', fontSize: '0.78rem' }}
+                          value=""
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (!val) return;
+                            if (val === 'unban') {
+                              void onAdminUserPatch(u, { blocked: false, bannedUntil: 0, banReason: '' });
+                              onToast(`باند لەسەر @${u.username} لابرا ✓`);
+                              return;
+                            }
+                            if (val === 'perm') {
+                              void onAdminUserPatch(u, { blocked: true, bannedUntil: 0 });
+                              onToast(`@${u.username} باندی هەمیشەیی کرا ✓`);
+                              return;
+                            }
+                            const days = Number(val);
+                            const until = Date.now() + days * 24 * 60 * 60 * 1000;
+                            void onAdminUserPatch(u, { blocked: false, bannedUntil: until });
+                            onToast(`@${u.username} بۆ ${days} ڕۆژ باند کرا ✓`);
+                          }}
+                        >
+                          <option value="">{banned ? 'گۆڕینی باند...' : '🚫 باندکردن (هەفتە تا ساڵ)...'}</option>
+                          <option value="7">١ هەفتە (7 ڕۆژ)</option>
+                          <option value="14">٢ هەفتە (14 ڕۆژ)</option>
+                          <option value="30">١ مانگ (30 ڕۆژ)</option>
+                          <option value="90">٣ مانگ (90 ڕۆژ)</option>
+                          <option value="180">٦ مانگ (180 ڕۆژ)</option>
+                          <option value="365">١ ساڵ (365 ڕۆژ)</option>
+                          <option value="perm">باندی هەمیشەیی</option>
+                          {banned && <option value="unban">✓ لابردنی باند (Unban)</option>}
+                        </select>
+
+                        {banned && (
+                          <button
+                            type="button"
+                            className="kc-btn"
+                            style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
+                            onClick={() => {
+                              void onAdminUserPatch(u, { blocked: false, bannedUntil: 0, banReason: '' });
+                              onToast(`باند لەسەر @${u.username} لابرا ✓`);
+                            }}
+                          >
+                            لابردنی باند ✓
+                          </button>
+                        )}
+
+                        {onAdminDeleteUser &&
+                          (confirmingDel ? (
+                            <>
+                              <button
+                                type="button"
+                                className="kc-btn danger"
+                                style={{ minHeight: 34, padding: '3px 10px', fontSize: '0.78rem' }}
+                                onClick={() => {
+                                  setConfirmDeleteUid(null);
+                                  void onAdminDeleteUser(u);
+                                }}
+                              >
+                                <Trash2 size={14} /> دڵنیایت؟ سڕینەوەی تەواو!
+                              </button>
+                              <button
+                                type="button"
+                                className="kc-btn"
+                                style={{ minHeight: 34, padding: '3px 8px', fontSize: '0.78rem' }}
+                                onClick={() => setConfirmDeleteUid(null)}
+                              >
+                                {t.cancel}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="kc-btn danger"
+                              style={{ minHeight: 34, padding: '3px 9px', fontSize: '0.78rem' }}
+                              onClick={() => setConfirmDeleteUid(u.uid)}
+                            >
+                              <Trash2 size={14} /> سڕینەوەی ئەکاونت
+                            </button>
+                          ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="kc-btn-row">
-                    <button
-                      type="button"
-                      className="kc-btn"
-                      style={{ minHeight: 34, padding: '3px 9px' }}
-                      onClick={() => void onAdminUserPatch(u, { verified: !u.verified })}
-                    >
-                      {u.verified ? 'لابردنی سەح' : 'سەحی شین ✓'}
-                    </button>
-                    <button
-                      type="button"
-                      className="kc-btn"
-                      style={{ minHeight: 34, padding: '3px 9px' }}
-                      onClick={() => void onAdminUserPatch(u, { isPlus: !u.isPlus, verified: !u.isPlus || u.verified })}
-                    >
-                      {u.isPlus ? 'لابردنی Plus' : 'Plus ⭐'}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
+            </div>
+
+            <div className="kc-card">
+              <div className="kc-card-title">
+                <span>
+                  <Database size={16} style={{ verticalAlign: 'middle' }} /> سیستمی ئۆفڵاین و هاوکاتکردن (تەنها بۆ ئەدمین)
+                </span>
+                <span className="kc-count-mark">{isOnline ? 'Online' : 'Offline'}</span>
+              </div>
+              <span className="kc-meta-line mono">
+                {sqliteEngine} · Posts: {dbStats?.posts ?? 0} · Chats: {dbStats?.chats ?? 0} · Outbox Pending: {outboxCount}
+              </span>
+              {onFlushOutbox && (
+                <button
+                  type="button"
+                  className="kc-btn"
+                  style={{ marginTop: 8 }}
+                  onClick={() => void onFlushOutbox()}
+                  disabled={!isOnline}
+                >
+                  <RefreshCw size={15} /> {t.retryNow}
+                </button>
+              )}
             </div>
 
             <div className="kc-card">
@@ -570,6 +777,7 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
           </div>
           <ChevronDir size={18} style={{ color: 'var(--kc-muted)' }} />
         </button>
+        <PWAInstallButton lang={lang} />
       </div>
 
       {/* Messenger & Community Actions matching Screenshot 5 */}

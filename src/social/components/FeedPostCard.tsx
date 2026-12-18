@@ -51,7 +51,7 @@ interface FeedPostCardProps {
   onChangeCommentInput: (val: string) => void;
   onSubmitComment: () => void;
   onToggleComments: () => void;
-  onToggleLike: () => void;
+  onToggleLike?: () => void;
   onToggleReaction: (emoji: string) => void;
   onToggleFollow: (author: SocialUser) => void;
   onToggleSave: () => void;
@@ -91,7 +91,6 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   onChangeCommentInput,
   onSubmitComment,
   onToggleComments,
-  onToggleLike,
   onToggleReaction,
   onToggleFollow,
   onToggleSave,
@@ -264,12 +263,14 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               )}
             </div>
             <div className="kc-fb-post-subline">
-              <span>{formatRelativeTime(post.createdAt, lang)}</span>
+              <span title={new Date(post.createdAt).toLocaleString()}>
+                {formatRelativeTime(post.createdAt, lang)}
+              </span>
               <span>·</span>
               <Globe size={12} />
               {post.feeling && <span>· {post.feeling}</span>}
               {post.location && <span>· 📍 {post.location}</span>}
-              {post.syncStatus === 'queued' && <span>· {t.queuedBadge}</span>}
+              {adminAccess && post.syncStatus === 'queued' && <span>· {t.queuedBadge}</span>}
             </div>
           </div>
         </div>
@@ -532,13 +533,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
           <button
             type="button"
             className={`kc-fb-footer-btn ${isReactedOrLiked ? 'active' : ''}`}
-            onClick={() => {
-              if (myReactionEmoji) {
-                onToggleReaction(myReactionEmoji);
-              } else {
-                onToggleLike();
-              }
-            }}
+            aria-expanded={reactionBarOpen}
+            title="هەڵبژاردنی ڕیاکشن"
+            onClick={() => setReactionBarOpen((v) => !v)}
           >
             {myReactionEmoji ? (
               <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>{myReactionEmoji}</span>
@@ -567,16 +564,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                 <Eye size={14} /> {formatCompactCount(post.viewsCount)}
               </span>
-            ) : null}
-          </button>
-
-          <button
-            type="button"
-            className={`kc-fb-footer-btn ${isSaved ? 'saved' : ''}`}
-            aria-label="Save post"
-            onClick={onToggleSave}
-          >
-            <Bookmark size={19} fill={isSaved ? 'currentColor' : 'none'} />
+            ) : (
+              <span>{t.share}</span>
+            )}
           </button>
         </div>
 

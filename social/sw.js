@@ -1,9 +1,13 @@
-const CACHE_NAME = 'kuchat-offline-v4';
+const CACHE_NAME = 'kuchat-offline-v5';
 const CORE_SHELL = [
   '/social/',
   '/social/index.html',
   '/social/sql-wasm.wasm',
-  '/social/manifest.webmanifest'
+  '/social/manifest.webmanifest',
+  '/social/pwa-192x192.png',
+  '/social/pwa-512x512.png',
+  '/social/pwa-maskable-512x512.png',
+  '/social/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', function (event) {

@@ -3,7 +3,6 @@ import {
   Eye,
   EyeOff,
   LogIn,
-  MessageCircle,
   Moon,
   Sun,
   UserPlus,
@@ -165,7 +164,11 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
       <main className="kc-auth-center">
         <div className="kc-auth-brand-header">
           <div className="kc-auth-logo-circle" aria-hidden="true">
-            <MessageCircle size={30} />
+            <img
+              src="/social/pwa-192x192.png"
+              alt="KUCHAT"
+              style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+            />
           </div>
           <h1 className="kc-auth-wordmark">{t.appName}</h1>
         </div>
