@@ -11,6 +11,7 @@ import { get, onValue, ref, runTransaction, set, update } from 'firebase/databas
 import { ADMIN_EMAIL, auth, db } from '../../firebase';
 import {
   type CallSession,
+  type FirebaseDbUsageStats,
   type FriendRequest,
   type LangCode,
   type SocialChat,
@@ -23,6 +24,8 @@ import {
   type SocialUser,
   type StorageQuotaState,
   type SystemSettings,
+  FIREBASE_AUTO_CLEAN_THRESHOLD,
+  FIREBASE_RTDB_LIMIT_BYTES,
   QUOTA_LOCK_BYTES,
   SOCIAL_ADMIN_EMAIL,
   normalizeUsername,
@@ -287,6 +290,7 @@ export async function pushUserRemote(user: SocialUser): Promise<void> {
     frameStyle: user.frameStyle || 'none',
     badgeStyle: user.badgeStyle || 'check',
     ghostMode: Boolean(user.ghostMode),
+    friendsOnlyMessages: Boolean(user.friendsOnlyMessages),
     moodStatus: user.moodStatus || '',
     chatWallpaper: user.chatWallpaper || 'default',
     snapStreak: Number(user.snapStreak) || 0,
@@ -459,9 +463,12 @@ export async function sendFriendRequestRemote(from: SocialUser, toUid: string): 
   await pushNotificationRemote({
     id: `frq_${now}_${from.uid.slice(0, 6)}`,
     recipientUid: toUid,
-    kind: 'system',
+    kind: 'friend_request',
     title: `${from.displayName} داواکاری هاوڕێیەتی بۆ ناردیت`,
     body: `@${from.username}`,
+    actorUid: from.uid,
+    actorName: from.displayName,
+    actorAvatar: from.avatarUrl || '',
     read: false,
     createdAt: now,
   });
@@ -470,19 +477,79 @@ export async function sendFriendRequestRemote(from: SocialUser, toUid: string): 
 export async function respondFriendRequestRemote(
   toUid: string,
   fromUid: string,
-  action: 'accepted' | 'rejected'
+  action: 'accepted' | 'rejected',
+  responder?: SocialUser
 ): Promise<void> {
   if (!db || !toUid || !fromUid) return;
   if (action === 'rejected') {
     await set(ref(db, `kuchat/friend_requests/${toUid}/${fromUid}`), null);
     return;
   }
+  const now = Date.now();
   await update(ref(db, `kuchat/friend_requests/${toUid}/${fromUid}`), {
     status: 'accepted',
-    updatedAt: Date.now(),
+    updatedAt: now,
   });
+  await set(ref(db, `kuchat/friends/${toUid}/${fromUid}`), true);
+  await set(ref(db, `kuchat/friends/${fromUid}/${toUid}`), true);
   await toggleFollowRemote(toUid, fromUid, true);
   await toggleFollowRemote(fromUid, toUid, true);
+  if (responder) {
+    await pushNotificationRemote({
+      id: `fra_${now}_${toUid.slice(0, 6)}`,
+      recipientUid: fromUid,
+      kind: 'friend_request',
+      title: `${responder.displayName} داواکاری هاوڕێیەتییەکەتی پەسەندکرد ✓`,
+      body: `@${responder.username} · ئێستا دەتوانن نامە بۆ یەکتر بنێرن`,
+      actorUid: responder.uid,
+      actorName: responder.displayName,
+      actorAvatar: responder.avatarUrl || '',
+      read: false,
+      createdAt: now,
+    });
+  }
+}
+
+export function subscribeFriends(currentUid: string, cb: (friendUids: string[]) => void): () => void {
+  if (!db || !currentUid) {
+    cb([]);
+    return () => {};
+  }
+  try {
+    return onValue(
+      ref(db, `kuchat/friends/${currentUid}`),
+      (snap) => {
+        const val = snap.val() as Record<string, boolean> | null;
+        if (!val) {
+          cb([]);
+          return;
+        }
+        cb(
+          Object.entries(val)
+            .filter(([, ok]) => Boolean(ok))
+            .map(([uid]) => uid)
+        );
+      },
+      () => cb([])
+    );
+  } catch {
+    return () => {};
+  }
+}
+
+export async function checkUsersAreFriendsRemote(uidA: string, uidB: string): Promise<boolean> {
+  if (!db || !uidA || !uidB || uidA === uidB) return true;
+  try {
+    const friendSnap = await get(ref(db, `kuchat/friends/${uidA}/${uidB}`));
+    if (friendSnap.exists() && Boolean(friendSnap.val())) return true;
+    const [f1, f2] = await Promise.all([
+      get(ref(db, `kuchat/follows/${uidA}/${uidB}`)),
+      get(ref(db, `kuchat/follows/${uidB}/${uidA}`)),
+    ]);
+    return Boolean(f1.exists() && f1.val() && f2.exists() && f2.val());
+  } catch {
+    return false;
+  }
 }
 
 export function subscribeFriendRequests(
@@ -665,6 +732,9 @@ export async function pushNotificationRemote(notif: SocialNotification): Promise
       kind: notif.kind,
       title: notif.title,
       body: notif.body,
+      actorUid: notif.actorUid || '',
+      actorName: notif.actorName || '',
+      actorAvatar: notif.actorAvatar || '',
       refChatId: notif.refChatId || '',
       refPostId: notif.refPostId || '',
       read: Boolean(notif.read),
@@ -1114,21 +1184,117 @@ export function subscribeSystemSettings(cb: (settings: SystemSettings) => void):
   }
 }
 
+function measureUtf8JsonBytes(val: unknown): number {
+  if (val === null || val === undefined) return 0;
+  try {
+    const str = JSON.stringify(val);
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(str).length;
+    }
+    return str.length;
+  } catch {
+    return 0;
+  }
+}
+
+export async function measureFirebaseDatabaseUsage(): Promise<FirebaseDbUsageStats> {
+  const empty: FirebaseDbUsageStats = {
+    totalBytes: 0,
+    limitBytes: FIREBASE_RTDB_LIMIT_BYTES,
+    postsBytes: 0,
+    postsCount: 0,
+    postsMediaCount: 0,
+    messagesBytes: 0,
+    messagesCount: 0,
+    messagesMediaCount: 0,
+    chatsCount: 0,
+    storiesBytes: 0,
+    storiesCount: 0,
+    usersBytes: 0,
+    usersCount: 0,
+    measuredAt: Date.now(),
+  };
+  const rtdb = db;
+  if (!rtdb) return empty;
+
+  try {
+    const [postsSnap, commentsSnap, messagesSnap, chatsSnap, storiesSnap, usersSnap, notifsSnap] = await Promise.all([
+      get(ref(rtdb, 'kuchat/posts')),
+      get(ref(rtdb, 'kuchat/post_comments')),
+      get(ref(rtdb, 'kuchat/messages')),
+      get(ref(rtdb, 'kuchat/chats')),
+      get(ref(rtdb, 'kuchat/stories')),
+      get(ref(rtdb, 'kuchat/users')),
+      get(ref(rtdb, 'kuchat/notifications')),
+    ]);
+
+    const postsVal = postsSnap.exists() ? (postsSnap.val() as Record<string, Partial<SocialPost>>) : {};
+    const commentsVal = commentsSnap.exists() ? commentsSnap.val() : null;
+    const messagesVal = messagesSnap.exists()
+      ? (messagesSnap.val() as Record<string, Record<string, Partial<SocialMessage>>>)
+      : {};
+    const chatsVal = chatsSnap.exists() ? (chatsSnap.val() as Record<string, Partial<SocialChat>>) : {};
+    const storiesVal = storiesSnap.exists() ? (storiesSnap.val() as Record<string, Partial<SocialStory>>) : {};
+    const usersVal = usersSnap.exists() ? (usersSnap.val() as Record<string, Partial<SocialUser>>) : {};
+    const notifsVal = notifsSnap.exists() ? notifsSnap.val() : null;
+
+    const postsList = Object.values(postsVal || {});
+    const postsMediaCount = postsList.filter((p) => p && !p.deleted && Boolean(p.mediaUrl)).length;
+
+    let messagesCount = 0;
+    let messagesMediaCount = 0;
+    Object.values(messagesVal || {}).forEach((bucket) => {
+      if (!bucket || typeof bucket !== 'object') return;
+      Object.values(bucket).forEach((m) => {
+        if (!m) return;
+        messagesCount++;
+        if (!m.deleted && m.mediaUrl) messagesMediaCount++;
+      });
+    });
+
+    const postsBytes = measureUtf8JsonBytes(postsVal) + measureUtf8JsonBytes(commentsVal);
+    const messagesBytes = measureUtf8JsonBytes(messagesVal) + measureUtf8JsonBytes(chatsVal);
+    const storiesBytes = measureUtf8JsonBytes(storiesVal);
+    const usersBytes = measureUtf8JsonBytes(usersVal) + measureUtf8JsonBytes(notifsVal);
+    const totalBytes = postsBytes + messagesBytes + storiesBytes + usersBytes;
+
+    return {
+      totalBytes,
+      limitBytes: FIREBASE_RTDB_LIMIT_BYTES,
+      postsBytes,
+      postsCount: postsList.length,
+      postsMediaCount,
+      messagesBytes,
+      messagesCount,
+      messagesMediaCount,
+      chatsCount: Object.keys(chatsVal || {}).length,
+      storiesBytes,
+      storiesCount: Object.keys(storiesVal || {}).length,
+      usersBytes,
+      usersCount: Object.keys(usersVal || {}).length,
+      measuredAt: Date.now(),
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export async function cleanupOldChatMessagesRemote(
   maxAgeDays = 7
-): Promise<{ deletedCount: number; scannedChats: number }> {
+): Promise<{ deletedCount: number; deletedBytes: number; scannedChats: number }> {
   const cutoff = Date.now() - Math.max(1, maxAgeDays) * 24 * 60 * 60 * 1000;
   const localDeleted = sqliteStore.purgeOldChatMessagesLocal(cutoff);
   const rtdb = db;
-  if (!rtdb) return { deletedCount: localDeleted, scannedChats: 0 };
+  if (!rtdb) return { deletedCount: localDeleted, deletedBytes: 0, scannedChats: 0 };
 
   let remoteDeleted = 0;
+  let deletedBytes = 0;
   let scannedChats = 0;
   try {
     const snap = await get(ref(rtdb, 'kuchat/messages'));
-    if (!snap.exists()) return { deletedCount: localDeleted, scannedChats: 0 };
+    if (!snap.exists()) return { deletedCount: localDeleted, deletedBytes: 0, scannedChats: 0 };
     const buckets = snap.val() as Record<string, Record<string, Partial<SocialMessage>>> | null;
-    if (!buckets) return { deletedCount: localDeleted, scannedChats: 0 };
+    if (!buckets) return { deletedCount: localDeleted, deletedBytes: 0, scannedChats: 0 };
 
     const deleteOps: Array<Promise<void>> = [];
     Object.entries(buckets).forEach(([chatId, msgs]) => {
@@ -1138,6 +1304,7 @@ export async function cleanupOldChatMessagesRemote(
         const createdAt = Number(m?.createdAt) || 0;
         if (createdAt > 0 && createdAt < cutoff) {
           remoteDeleted++;
+          deletedBytes += measureUtf8JsonBytes(m);
           deleteOps.push(set(ref(rtdb, `kuchat/messages/${chatId}/${msgId}`), null));
         }
       });
@@ -1150,7 +1317,25 @@ export async function cleanupOldChatMessagesRemote(
     // ignore remote cleanup failures
   }
 
-  return { deletedCount: Math.max(localDeleted, remoteDeleted), scannedChats };
+  return { deletedCount: Math.max(localDeleted, remoteDeleted), deletedBytes, scannedChats };
+}
+
+export async function enforceFirebaseCapAutoCleanRemote(
+  maxAgeDays = 7
+): Promise<{ triggeredByCap: boolean; deletedCount: number; deletedBytes: number; usage: FirebaseDbUsageStats }> {
+  let usage = await measureFirebaseDatabaseUsage();
+  const thresholdBytes = Math.floor((usage.limitBytes || FIREBASE_RTDB_LIMIT_BYTES) * FIREBASE_AUTO_CLEAN_THRESHOLD);
+  if (usage.totalBytes < thresholdBytes) {
+    return { triggeredByCap: false, deletedCount: 0, deletedBytes: 0, usage };
+  }
+  const cleanRes = await cleanupOldChatMessagesRemote(maxAgeDays);
+  usage = await measureFirebaseDatabaseUsage();
+  return {
+    triggeredByCap: true,
+    deletedCount: cleanRes.deletedCount,
+    deletedBytes: cleanRes.deletedBytes,
+    usage,
+  };
 }
 
 export async function deleteChatRemote(chatId: string): Promise<void> {

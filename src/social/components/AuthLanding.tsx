@@ -163,14 +163,7 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
 
       <main className="kc-auth-center">
         <div className="kc-auth-brand-header">
-          <div className="kc-auth-logo-circle" aria-hidden="true">
-            <img
-              src="/social/pwa-192x192.png"
-              alt="KUCHAT"
-              style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
-            />
-          </div>
-          <h1 className="kc-auth-wordmark">{t.appName}</h1>
+          <h1 className="kc-text-brand-logo xl">KUCHAT</h1>
         </div>
 
         <section className="kc-card kc-auth-card" aria-label={t.accountTitle}>

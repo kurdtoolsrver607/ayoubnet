@@ -8,6 +8,25 @@ export const R2_PUBLIC_BASE_URL_DEFAULT = 'https://pub-319cba0e27394192bcc60d41e
 export const STORAGE_LOCKED_MESSAGE_KU = 'سیستم وەستاوە لە چاکردندایە';
 export const SOCIAL_ADMIN_EMAIL = 'tafteshok@gmail.com';
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+export const FIREBASE_RTDB_LIMIT_BYTES = 1_000_000_000; // 1.00 GB Firebase Spark Realtime Database limit
+export const FIREBASE_AUTO_CLEAN_THRESHOLD = 0.85; // Auto-clean before account reaches 85% of 1 GB
+
+export interface FirebaseDbUsageStats {
+  totalBytes: number;
+  limitBytes: number;
+  postsBytes: number;
+  postsCount: number;
+  postsMediaCount: number;
+  messagesBytes: number;
+  messagesCount: number;
+  messagesMediaCount: number;
+  chatsCount: number;
+  storiesBytes: number;
+  storiesCount: number;
+  usersBytes: number;
+  usersCount: number;
+  measuredAt: number;
+}
 
 export interface SystemSettings {
   inlineDbMediaMode: boolean;
@@ -49,6 +68,7 @@ export interface SocialUser {
   frameStyle?: 'none' | 'gold' | 'neon' | 'royal' | 'ruby' | 'emerald';
   badgeStyle?: 'check' | 'crown' | 'star' | 'diamond' | 'bolt';
   ghostMode?: boolean;
+  friendsOnlyMessages?: boolean;
   moodStatus?: string;
   chatWallpaper?: ChatWallpaperTheme;
   snapStreak?: number;
@@ -218,9 +238,21 @@ export interface SocialReport {
 export interface SocialNotification {
   id: string;
   recipientUid: string;
-  kind: 'mention' | 'reply' | 'call' | 'system' | 'group_invite';
+  kind:
+    | 'follow'
+    | 'like'
+    | 'comment'
+    | 'friend_request'
+    | 'mention'
+    | 'reply'
+    | 'call'
+    | 'system'
+    | 'group_invite';
   title: string;
   body: string;
+  actorUid?: string;
+  actorName?: string;
+  actorAvatar?: string;
   refChatId?: string;
   refPostId?: string;
   read: boolean;

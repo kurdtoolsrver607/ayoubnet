@@ -16,6 +16,7 @@ interface PeopleDirectoryViewProps {
   users: SocialUser[];
   stories: SocialStory[];
   friendRequests: FriendRequest[];
+  friendUids?: string[];
   onOpenStory: (idx: number) => void;
   onCreateStoryClick: () => void;
   onOpenProfile: (uid: string) => void;
@@ -31,6 +32,7 @@ export const PeopleDirectoryView: React.FC<PeopleDirectoryViewProps> = ({
   users,
   stories,
   friendRequests,
+  friendUids = [],
   onOpenStory,
   onCreateStoryClick,
   onOpenProfile,
@@ -208,6 +210,7 @@ export const PeopleDirectoryView: React.FC<PeopleDirectoryViewProps> = ({
               const online = !u.ghostMode && Date.now() - (u.lastSeenAt || 0) < 5 * 60 * 1000;
               const lastMin = !online && u.lastSeenAt ? `${Math.max(1, Math.min(59, Math.floor((Date.now() - u.lastSeenAt) / 60000)))}m` : undefined;
               const following = sqliteStore.isFollowing(currentUser.uid, u.uid);
+              const isFriend = friendUids.includes(u.uid);
               const reqSent = sentIds.includes(u.uid);
 
               return (
@@ -216,7 +219,7 @@ export const PeopleDirectoryView: React.FC<PeopleDirectoryViewProps> = ({
                     <AvatarImg user={u} size={50} online={online} lastActiveText={lastMin} />
                     <div style={{ minWidth: 0 }}>
                       <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {u.displayName}
+                        {u.displayName} {isFriend ? '· هاوڕێ ✓' : ''}
                       </strong>
                       <span className="kc-meta-line" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {u.statusNote || u.bio || `@${u.username}`}
@@ -226,20 +229,21 @@ export const PeopleDirectoryView: React.FC<PeopleDirectoryViewProps> = ({
                   <div className="kc-btn-row">
                     <button
                       type="button"
-                      className={`kc-btn ${following || reqSent ? '' : 'primary'}`}
+                      className={`kc-btn ${isFriend || reqSent ? '' : 'primary'}`}
                       style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.8rem' }}
                       onClick={async () => {
-                        if (following) {
+                        if (isFriend) {
                           await onToggleFollow(u);
                         } else if (!reqSent) {
                           setSentIds((p) => [...p, u.uid]);
                           await onSendFriendRequest(u);
+                          if (!following) await onToggleFollow(u);
                         }
                       }}
                     >
-                      {following ? (
+                      {isFriend ? (
                         <>
-                          <UserCheck size={14} /> فۆڵۆکراو
+                          <UserCheck size={14} /> هاوڕێ ✓
                         </>
                       ) : reqSent ? (
                         L.sent

@@ -34,6 +34,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  type FirebaseDbUsageStats,
   type LangCode,
   type SocialChat,
   type SocialReport,
@@ -41,6 +42,7 @@ import {
   type StorageQuotaState,
   type SystemSettings,
   type ThemeMode,
+  FIREBASE_RTDB_LIMIT_BYTES,
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
   WEEK_MS,
@@ -67,6 +69,10 @@ interface MenuAndSettingsViewProps {
   reports: SocialReport[];
   friendRequestsCount: number;
   savedCount: number;
+  dbUsage?: FirebaseDbUsageStats | null;
+  dbUsageLoading?: boolean;
+  onRefreshDbUsage?: () => Promise<void>;
+  onToggleFriendsOnlyMessages: (enabled: boolean) => Promise<void>;
   onChangeLang: (lang: LangCode) => void;
   onToggleTheme: () => void;
   onOpenAccount: () => void;
@@ -110,6 +116,10 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
   reports,
   friendRequestsCount,
   savedCount,
+  dbUsage,
+  dbUsageLoading = false,
+  onRefreshDbUsage,
+  onToggleFriendsOnlyMessages,
   onChangeLang,
   onToggleTheme,
   onOpenAccount,
@@ -146,6 +156,13 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
   const [bSending, setBSending] = useState(false);
   const [cleanupBusy, setCleanupBusy] = useState(false);
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+
+  const openSettingsView = () => {
+    setSubView('settings');
+    if (adminAccess && onRefreshDbUsage && !dbUsageLoading) {
+      void onRefreshDbUsage();
+    }
+  };
 
   const isRtl = lang !== 'en';
   const ChevronDir = isRtl ? ChevronLeft : ChevronRight;
@@ -234,6 +251,30 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
             </div>
             <ChevronDir size={18} style={{ color: 'var(--kc-muted)' }} />
           </button>
+
+          <label className="kc-switch-row" style={{ padding: '12px 14px' }}>
+            <div className="kc-settings-row-left" style={{ flex: 1 }}>
+              <div className="kc-settings-icon-circle">
+                <Lock size={19} />
+              </div>
+              <div>
+                <strong>نامەگۆڕینەوە تەنها بۆ هاوڕێکانم</strong>
+                <span className="kc-meta-line">
+                  {currentUser.friendsOnlyMessages
+                    ? 'چالاکە 🔒 · ئەوەی هاوڕێت نەبێت دەبێت سەرەتا داواکاری هاوڕێیەتی بنێرێت و پەسەندی بکەیت'
+                    : 'ناچالاکە · هەموو کەسێک دەتوانێت نامەت بۆ بنێرێت'}
+                </span>
+              </div>
+            </div>
+            <span className="kc-switch">
+              <input
+                type="checkbox"
+                checked={Boolean(currentUser.friendsOnlyMessages)}
+                onChange={(e) => void onToggleFriendsOnlyMessages(e.target.checked)}
+              />
+              <span className="kc-switch-slider" />
+            </span>
+          </label>
         </div>
 
         {/* Profile & Appearance */}
@@ -320,6 +361,85 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
                   <span className="kc-switch-slider" />
                 </span>
               </label>
+            </div>
+
+            {/* ADMIN FIREBASE RTDB LIVE STORAGE USAGE MONITOR */}
+            <div className="kc-card" style={{ borderColor: 'var(--kc-border-strong)' }}>
+              <div className="kc-card-title">
+                <span>
+                  <Database size={17} style={{ verticalAlign: 'middle', color: 'var(--kc-accent)' }} /> قەبارەی داتابەیسی فایربەیس (هەموو وێنە، ڤیدیۆ و چاتەکان)
+                </span>
+                {onRefreshDbUsage && (
+                  <button
+                    type="button"
+                    className="kc-btn"
+                    style={{ minHeight: 34, padding: '3px 10px', fontSize: '0.78rem' }}
+                    disabled={dbUsageLoading}
+                    onClick={() => void onRefreshDbUsage()}
+                  >
+                    <RefreshCw size={14} className={dbUsageLoading ? 'kc-spin' : ''} /> {dbUsageLoading ? '...' : 'پشکنین'}
+                  </button>
+                )}
+              </div>
+
+              {(() => {
+                const limitBytes = dbUsage?.limitBytes || FIREBASE_RTDB_LIMIT_BYTES;
+                const usedBytes = dbUsage?.totalBytes || 0;
+                const pct = Math.min(100, (usedBytes / limitBytes) * 100);
+                const nearFull = pct >= 85;
+                return (
+                  <>
+                    <div className="kc-roster-row">
+                      <strong className="mono" style={{ fontSize: '0.96rem', color: nearFull ? '#ef4444' : 'var(--kc-text)' }}>
+                        {formatBytes(usedBytes)} / {formatBytes(limitBytes)}
+                      </strong>
+                      <span className="kc-count-mark" style={{ color: nearFull ? '#ef4444' : undefined }}>
+                        {pct.toFixed(2)}%
+                      </span>
+                    </div>
+                    <div className="kc-quota-bar-track">
+                      <div
+                        className={`kc-quota-bar-fill ${nearFull ? 'locked' : ''}`}
+                        style={{
+                          width: `${Math.max(usedBytes > 0 ? 1.5 : 0, pct).toFixed(2)}%`,
+                          background: pct >= 85 ? '#ef4444' : pct >= 65 ? '#f59e0b' : undefined,
+                        }}
+                      />
+                    </div>
+                    {dbUsage && (
+                      <div className="kc-db-breakdown-grid">
+                        <div className="kc-db-stat-tile">
+                          <span className="kc-meta-line">چات و گروپ (نامە/وێنە/ڤیدیۆ)</span>
+                          <strong className="mono">{formatBytes(dbUsage.messagesBytes)}</strong>
+                          <span className="kc-meta-line">
+                            {dbUsage.messagesCount} نامە · {dbUsage.messagesMediaCount} میدیا
+                          </span>
+                        </div>
+                        <div className="kc-db-stat-tile">
+                          <span className="kc-meta-line">پۆست و ڕیلزی گشتی</span>
+                          <strong className="mono">{formatBytes(dbUsage.postsBytes)}</strong>
+                          <span className="kc-meta-line">
+                            {dbUsage.postsCount} پۆست · {dbUsage.postsMediaCount} میدیا
+                          </span>
+                        </div>
+                        <div className="kc-db-stat-tile">
+                          <span className="kc-meta-line">ستۆرییەکان (٢٤ کاتژمێر)</span>
+                          <strong className="mono">{formatBytes(dbUsage.storiesBytes)}</strong>
+                          <span className="kc-meta-line">{dbUsage.storiesCount} ستۆری</span>
+                        </div>
+                        <div className="kc-db-stat-tile">
+                          <span className="kc-meta-line">ئەندامان و پڕۆفایل</span>
+                          <strong className="mono">{formatBytes(dbUsage.usersBytes)}</strong>
+                          <span className="kc-meta-line">{dbUsage.usersCount} ئەندام</span>
+                        </div>
+                      </div>
+                    )}
+                    <span className="kc-meta-line">
+                      تێبینی: سنووری ئاسایی هەژماری فایربەیس ١ گێگابایتە؛ پێش گەیشتن بە ٨٥٪ سیستم خۆی نامە و ڤیدیۆ کۆنەکانی چات (+٧ ڕۆژ) دەسڕێتەوە تا داتابەیس پڕ نەبێت.
+                    </span>
+                  </>
+                );
+              })()}
             </div>
 
             {/* ADMIN AUTO-CLEANUP 7-DAY TIMER FOR CHAT & GROUP MESSAGES / MEDIA */}
@@ -746,7 +866,7 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
         <h2 className="kc-page-title">
           {lang === 'en' ? 'Menu' : lang === 'ar' ? 'القائمة' : 'مێنیو'}
         </h2>
-        <button type="button" className="kc-icon-btn" onClick={() => setSubView('settings')} aria-label="Settings">
+        <button type="button" className="kc-icon-btn" onClick={openSettingsView} aria-label="Settings">
           <Settings size={20} />
         </button>
       </div>
@@ -765,7 +885,7 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
 
       {/* Primary Settings Row matching Screenshot 5 */}
       <div className="kc-settings-group">
-        <button type="button" className="kc-settings-row" onClick={() => setSubView('settings')}>
+        <button type="button" className="kc-settings-row" onClick={openSettingsView}>
           <div className="kc-settings-row-left">
             <div className="kc-settings-icon-circle">
               <Settings size={19} />
@@ -774,7 +894,7 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
               <strong>{lang === 'en' ? 'Settings' : lang === 'ar' ? 'الإعدادات' : 'ڕێکخستنەکان'}</strong>
               {adminAccess && (
                 <span className="kc-meta-line" style={{ color: 'var(--kc-accent)' }}>
-                  سویچی داتابەیس، کۆگای R2، و بەڕێوەبردن لێرەیە
+                  قەبارەی داتابەیس، سویچەکان، و بەڕێوەبردن لێرەیە
                 </span>
               )}
             </div>
@@ -880,7 +1000,7 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
       </div>
 
       {adminAccess && (
-        <button type="button" className="kc-btn primary large" onClick={() => setSubView('settings')}>
+        <button type="button" className="kc-btn primary large" onClick={openSettingsView}>
           <Shield size={18} /> کردنەوەی ڕێکخستن و سویچی ئەدمین
         </button>
       )}

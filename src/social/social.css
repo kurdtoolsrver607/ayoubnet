@@ -3476,6 +3476,178 @@ body {
   }
 }
 
+/* White Text-Only KUCHAT Wordmark Logo */
+.kc-text-brand-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
 
+.kc-text-brand-logo {
+  display: inline-block;
+  font-family: 'Plus Jakarta Sans', 'K24', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 1.42rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.14);
+  user-select: none;
+}
 
+.kc-text-brand-logo.xl {
+  font-size: 2.35rem;
+  letter-spacing: -0.045em;
+}
 
+[data-theme='light'] .kc-text-brand-logo {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 5px 12px;
+  border-radius: 10px;
+  text-shadow: none;
+}
+
+/* Facebook-Style Activity Notifications */
+.kc-fb-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kc-fb-notif-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--kc-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.kc-fb-notif-item:hover {
+  background: rgba(128, 138, 158, 0.12);
+}
+
+.kc-fb-notif-item.unread {
+  background: rgba(24, 119, 242, 0.13);
+}
+
+.kc-fb-notif-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.kc-fb-notif-kind-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 2px solid var(--kc-surface);
+}
+
+.kc-fb-notif-kind-badge.like {
+  background: #1877f2;
+}
+
+.kc-fb-notif-kind-badge.follow {
+  background: #22c55e;
+}
+
+.kc-fb-notif-kind-badge.comment {
+  background: #0ea5e9;
+}
+
+.kc-fb-notif-kind-badge.mention {
+  background: #a855f7;
+}
+
+.kc-fb-notif-kind-badge.system {
+  background: #f59e0b;
+}
+
+.kc-fb-notif-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kc-fb-notif-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.kc-fb-notif-sub {
+  font-size: 0.82rem;
+  color: var(--kc-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kc-fb-notif-time {
+  font-size: 0.74rem;
+  color: var(--kc-accent);
+  font-weight: 600;
+}
+
+.kc-fb-notif-unread-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1877f2;
+  flex-shrink: 0;
+}
+
+/* Admin Firebase RTDB Breakdown Grid */
+.kc-db-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 6px;
+}
+
+@media (max-width: 540px) {
+  .kc-db-breakdown-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kc-db-stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--kc-bg);
+  border: 1px solid var(--kc-border);
+}
+
+@keyframes kcSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.kc-spin {
+  animation: kcSpin 0.9s linear infinite;
+}

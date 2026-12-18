@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  AtSign,
   BadgeCheck,
   Bell,
   BellOff,
@@ -17,8 +18,10 @@ import {
   ImagePlus,
   KeyRound,
   ListChecks,
+  Lock,
   LogOut,
   MapPin,
+  Megaphone,
   Menu,
   MessageCircle,
   MessageSquare,
@@ -36,7 +39,9 @@ import {
   Smile,
   SquarePen,
   Star,
+  ThumbsUp,
   Trash2,
+  UserCheck,
   UserPlus,
   Users,
   Video,
@@ -48,6 +53,7 @@ import {
   type CallMediaType,
   type CallMode,
   type CallSession,
+  type FirebaseDbUsageStats,
   type FriendRequest,
   type LangCode,
   type MediaKind,
@@ -65,6 +71,8 @@ import {
   type StorageQuotaState,
   type SystemSettings,
   type ThemeMode,
+  FIREBASE_AUTO_CLEAN_THRESHOLD,
+  FIREBASE_RTDB_LIMIT_BYTES,
   QUOTA_LOCK_BYTES,
   STORAGE_LOCKED_MESSAGE_KU,
   WEEK_MS,
@@ -85,9 +93,11 @@ import { sqliteStore } from './db/sqliteStore';
 import { outboxSync } from './sync/outboxSync';
 import {
   broadcastGlobalNotificationRemote,
+  checkUsersAreFriendsRemote,
   cleanupOldChatMessagesRemote,
   deleteChatRemote,
   deleteUserAccountRemote,
+  enforceFirebaseCapAutoCleanRemote,
   fetchRemoteUserByUid,
   findRemoteChatByHandle,
   findRemoteChatByInviteCode,
@@ -95,6 +105,8 @@ import {
   getCachedSystemSettings,
   incrementPostViewRemote,
   isSocialAdmin,
+  measureFirebaseDatabaseUsage,
+  pushNotificationRemote,
   pushSystemSettingsRemote,
   respondFriendRequestRemote,
   sendFriendRequestRemote,
@@ -102,6 +114,7 @@ import {
   subscribeChatMessagesRealtime,
   subscribeFirebaseAuth,
   subscribeFriendRequests,
+  subscribeFriends,
   subscribeKuchatRealtime,
   subscribePostCommentsRealtime,
   subscribeSystemSettings,
@@ -293,8 +306,11 @@ export const SocialApp: React.FC = () => {
   const [storyFile, setStoryFile] = useState<File | null>(null);
   const [viewerStoryIdx, setViewerStoryIdx] = useState<number | null>(null);
 
-  // Friend Requests & Status Notes
+  // Friend Requests, Friends & Status Notes + Admin DB Usage
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
+  const [friendUids, setFriendUids] = useState<string[]>([]);
+  const [dbUsage, setDbUsage] = useState<FirebaseDbUsageStats | null>(null);
+  const [dbUsageLoading, setDbUsageLoading] = useState(false);
   const [statusNoteOpen, setStatusNoteOpen] = useState(false);
 
   // Chats & Groups state
@@ -449,11 +465,15 @@ export const SocialApp: React.FC = () => {
     const unsubReq = fbUser
       ? subscribeFriendRequests(currentUser.uid, (reqs) => setFriendRequests(reqs))
       : () => {};
+    const unsubFriends = fbUser
+      ? subscribeFriends(currentUser.uid, (fids) => setFriendUids(fids))
+      : () => {};
 
     return () => {
       unsub();
       unsubSys();
       unsubReq();
+      unsubFriends();
     };
   }, [ready, currentUser.uid, fbUser]);
 
@@ -476,7 +496,40 @@ export const SocialApp: React.FC = () => {
     return subscribePostCommentsRealtime(openCommentsPostId);
   }, [ready, openCommentsPostId]);
 
-  // Weekly 7-Day Auto-Cleanup Timer for Old Chat & Group Messages/Media (Public Feed Untouched)
+  const handleRefreshDbUsage = async () => {
+    if (!isOnline) return;
+    setDbUsageLoading(true);
+    try {
+      const usage = await measureFirebaseDatabaseUsage();
+      setDbUsage(usage);
+      const limit = usage.limitBytes || FIREBASE_RTDB_LIMIT_BYTES;
+      if (
+        isSocialAdmin(currentUser, fbUser) &&
+        systemSettings.autoCleanChatsEnabled !== false &&
+        usage.totalBytes >= limit * FIREBASE_AUTO_CLEAN_THRESHOLD
+      ) {
+        const days = Math.max(1, systemSettings.autoCleanDays || 7);
+        const capRes = await enforceFirebaseCapAutoCleanRemote(days);
+        setDbUsage(capRes.usage);
+        if (capRes.triggeredByCap && capRes.deletedCount > 0) {
+          const now = Date.now();
+          const nextSettings: SystemSettings = {
+            ...systemSettings,
+            lastChatCleanupAt: now,
+            updatedAt: now,
+            updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+          };
+          setSystemSettings(nextSettings);
+          void pushSystemSettingsRemote(nextSettings);
+          showToast(`پێش پڕبوونی داتابەیس ${capRes.deletedCount} نامە و ڤیدیۆی کۆن سڕانەوە ✓`);
+        }
+      }
+    } finally {
+      setDbUsageLoading(false);
+    }
+  };
+
+  // Weekly 7-Day Auto-Cleanup Timer + Pre-85% Firebase DB Cap Protection for Chat & Group Messages/Videos
   const autoCleanRunningRef = useRef(false);
   useEffect(() => {
     if (!ready || !isOnline || !isSocialAdmin(currentUser, fbUser)) return;
@@ -484,23 +537,34 @@ export const SocialApp: React.FC = () => {
     const lastRun = systemSettings.lastChatCleanupAt || 0;
     const days = Math.max(1, systemSettings.autoCleanDays || 7);
     const intervalMs = days * 24 * 60 * 60 * 1000;
-    if (Date.now() - lastRun < intervalMs || autoCleanRunningRef.current) return;
+    const isDueByTimer = Date.now() - lastRun >= intervalMs;
+    if (autoCleanRunningRef.current) return;
 
     autoCleanRunningRef.current = true;
     void (async () => {
       try {
-        await cleanupOldChatMessagesRemote(days);
-        const now = Date.now();
-        const nextSettings: SystemSettings = {
-          ...systemSettings,
-          autoCleanChatsEnabled: true,
-          autoCleanDays: days,
-          lastChatCleanupAt: now,
-          updatedAt: now,
-          updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
-        };
-        setSystemSettings(nextSettings);
-        await pushSystemSettingsRemote(nextSettings);
+        let didClean = false;
+        if (isDueByTimer) {
+          await cleanupOldChatMessagesRemote(days);
+          didClean = true;
+        }
+        const capRes = await enforceFirebaseCapAutoCleanRemote(days);
+        setDbUsage(capRes.usage);
+        if (capRes.triggeredByCap) didClean = true;
+
+        if (didClean) {
+          const now = Date.now();
+          const nextSettings: SystemSettings = {
+            ...systemSettings,
+            autoCleanChatsEnabled: true,
+            autoCleanDays: days,
+            lastChatCleanupAt: now,
+            updatedAt: now,
+            updatedBy: currentUser.email || fbUser?.email || 'tafteshok@gmail.com',
+          };
+          setSystemSettings(nextSettings);
+          await pushSystemSettingsRemote(nextSettings);
+        }
       } finally {
         autoCleanRunningRef.current = false;
       }
@@ -698,13 +762,23 @@ export const SocialApp: React.FC = () => {
     void incrementPostViewRemote(postId);
   };
 
-  const handleSaveProfile = async (patch: { username: string; displayName: string; phone: string; bio: string }) => {
+  const handleSaveProfile = async (patch: {
+    username: string;
+    displayName: string;
+    phone: string;
+    bio: string;
+    friendsOnlyMessages?: boolean;
+  }) => {
     const updated: SocialUser = {
       ...currentUser,
       username: patch.username,
       displayName: patch.displayName,
       phone: patch.phone || undefined,
       bio: patch.bio || undefined,
+      friendsOnlyMessages:
+        typeof patch.friendsOnlyMessages === 'boolean'
+          ? patch.friendsOnlyMessages
+          : Boolean(currentUser.friendsOnlyMessages),
       lastSeenAt: Date.now(),
       updatedAt: Date.now(),
       version: (currentUser.version || 1) + 1,
@@ -720,6 +794,35 @@ export const SocialApp: React.FC = () => {
       clientId: generateClientId('usr_sync'),
       payload: updated,
     });
+  };
+
+  const handleToggleFriendsOnlyMessages = async (enabled: boolean) => {
+    const updated: SocialUser = {
+      ...currentUser,
+      friendsOnlyMessages: enabled,
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+      version: (currentUser.version || 1) + 1,
+    };
+    sqliteStore.upsertUser(updated);
+    setCurrentUser(updated);
+    showToast(
+      enabled
+        ? 'تایبەتمەندیی چات تەنها بۆ هاوڕێیان چالاککرا 🔒'
+        : 'نامەگۆڕینەوە بۆ هەمووان کرایەوە ✓'
+    );
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPSERT_USER',
+      entityId: updated.uid,
+      clientId: generateClientId('fopriv'),
+      payload: updated,
+    });
+  };
+
+  const isPeerBlockedByDmPrivacy = (peer?: SocialUser | null): boolean => {
+    if (!peer || peer.uid === currentUser.uid || adminAccess) return false;
+    if (!peer.friendsOnlyMessages) return false;
+    return !friendUids.includes(peer.uid);
   };
 
   const handleUploadAvatar = async (file: File) => {
@@ -804,9 +907,10 @@ export const SocialApp: React.FC = () => {
 
   const handleRespondFriendRequest = async (req: FriendRequest, action: 'accepted' | 'rejected') => {
     try {
-      await respondFriendRequestRemote(currentUser.uid, req.fromUid, action);
+      await respondFriendRequestRemote(currentUser.uid, req.fromUid, action, currentUser);
       setFriendRequests((prev) => prev.filter((r) => r.fromUid !== req.fromUid));
       if (action === 'accepted') {
+        setFriendUids((prev) => (prev.includes(req.fromUid) ? prev : [...prev, req.fromUid]));
         if (!sqliteStore.isFollowing(currentUser.uid, req.fromUid)) {
           sqliteStore.toggleFollowLocal(currentUser.uid, req.fromUid);
         }
@@ -926,12 +1030,14 @@ export const SocialApp: React.FC = () => {
     setSystemSettings(nextSettings);
     try {
       await pushSystemSettingsRemote(nextSettings);
+      const usage = await measureFirebaseDatabaseUsage();
+      setDbUsage(usage);
     } catch {
       // keep local cleanup result
     }
     showToast(
       res.deletedCount > 0
-        ? `${res.deletedCount} نامە و میدیای کۆن (+${days} ڕۆژ) سڕانەوە ✓`
+        ? `${res.deletedCount} نامە و میدیای کۆن (${formatBytes(res.deletedBytes)}) سڕانەوە ✓`
         : 'هیچ نامەیەکی کۆنتر لە هەفتەیەک لە چاتەکان نەدۆزرایەوە ✓'
     );
   };
@@ -1159,6 +1265,28 @@ export const SocialApp: React.FC = () => {
       if (!syncRes.syncedNow) {
         sqliteStore.upsertPost({ ...newPost, syncStatus: 'queued' });
       }
+
+      if (isOnline && newPost.mentions.length > 0) {
+        newPost.mentions.forEach((mHandle) => {
+          const targetU = sqliteStore.getUserByUsername(mHandle);
+          if (targetU && targetU.uid !== currentUser.uid) {
+            void pushNotificationRemote({
+              id: `mnt_${now}_${currentUser.uid.slice(0, 6)}_${targetU.uid.slice(0, 4)}`,
+              recipientUid: targetU.uid,
+              kind: 'mention',
+              title: `${currentUser.displayName} ئاماژەی پێکردیت لە پۆستێکدا`,
+              body: cleanText.slice(0, 85),
+              actorUid: currentUser.uid,
+              actorName: currentUser.displayName,
+              actorAvatar: currentUser.avatarUrl || '',
+              refPostId: newPost.id,
+              read: false,
+              createdAt: now,
+            });
+          }
+        });
+      }
+
       setPostText('');
       setPostFile(null);
       setPostBgTheme('none');
@@ -1280,6 +1408,22 @@ export const SocialApp: React.FC = () => {
       syncStatus: isOnline ? 'synced' : 'queued',
     };
     sqliteStore.upsertPost(updated);
+    if (!alreadySelected && post.authorUid && post.authorUid !== currentUser.uid && isOnline) {
+      const now = Date.now();
+      void pushNotificationRemote({
+        id: `rct_${post.id.slice(-8)}_${currentUser.uid.slice(0, 6)}`,
+        recipientUid: post.authorUid,
+        kind: 'like',
+        title: `${currentUser.displayName} ${emoji} کاردانەوەی بۆ پۆستەکەت دانا`,
+        body: (post.text || 'پۆست / ڕیلز').slice(0, 80),
+        actorUid: currentUser.uid,
+        actorName: currentUser.displayName,
+        actorAvatar: currentUser.avatarUrl || '',
+        refPostId: post.id,
+        read: false,
+        createdAt: now,
+      });
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'UPDATE_POST',
       entityId: updated.id,
@@ -1341,6 +1485,21 @@ export const SocialApp: React.FC = () => {
       version: post.version + 1,
     };
     sqliteStore.upsertPost(updated);
+    if (nextLiked && post.authorUid && post.authorUid !== currentUser.uid && isOnline) {
+      void pushNotificationRemote({
+        id: `lik_${post.id.slice(-8)}_${currentUser.uid.slice(0, 6)}`,
+        recipientUid: post.authorUid,
+        kind: 'like',
+        title: `${currentUser.displayName} ڵایکی پۆستەکەتی کرد 👍`,
+        body: (post.text || 'پۆست / ڕیلز').slice(0, 80),
+        actorUid: currentUser.uid,
+        actorName: currentUser.displayName,
+        actorAvatar: currentUser.avatarUrl || '',
+        refPostId: post.id,
+        read: false,
+        createdAt: Date.now(),
+      });
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'TOGGLE_LIKE',
       entityId: post.id,
@@ -1395,6 +1554,21 @@ export const SocialApp: React.FC = () => {
       updatedAt: now,
       version: post.version + 1,
     });
+    if (post.authorUid && post.authorUid !== currentUser.uid && isOnline) {
+      void pushNotificationRemote({
+        id: `cmt_${now}_${currentUser.uid.slice(0, 6)}`,
+        recipientUid: post.authorUid,
+        kind: 'comment',
+        title: `${currentUser.displayName} کۆمێنتی بۆ پۆستەکەت نووسی`,
+        body: clean.slice(0, 85),
+        actorUid: currentUser.uid,
+        actorName: currentUser.displayName,
+        actorAvatar: currentUser.avatarUrl || '',
+        refPostId: post.id,
+        read: false,
+        createdAt: now,
+      });
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'CREATE_COMMENT',
       entityId: comment.id,
@@ -1746,6 +1920,21 @@ export const SocialApp: React.FC = () => {
       updatedAt: Date.now(),
       version: target.version + 1,
     });
+    if (following && target.uid !== currentUser.uid && isOnline) {
+      const now = Date.now();
+      void pushNotificationRemote({
+        id: `flw_${currentUser.uid.slice(0, 6)}_${target.uid.slice(0, 6)}_${Math.floor(now / 60000)}`,
+        recipientUid: target.uid,
+        kind: 'follow',
+        title: `${currentUser.displayName} فۆڵۆی کردیت`,
+        body: `@${currentUser.username}`,
+        actorUid: currentUser.uid,
+        actorName: currentUser.displayName,
+        actorAvatar: currentUser.avatarUrl || '',
+        read: false,
+        createdAt: now,
+      });
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'TOGGLE_FOLLOW',
       entityId: target.uid,
@@ -1836,6 +2025,17 @@ export const SocialApp: React.FC = () => {
       if (peer) sqliteStore.upsertUser(peer);
     }
 
+    if (peer && isPeerBlockedByDmPrivacy(peer)) {
+      const remoteFriends = isOnline ? await checkUsersAreFriendsRemote(currentUser.uid, peer.uid) : false;
+      if (remoteFriends) {
+        setFriendUids((prev) => (prev.includes(peer!.uid) ? prev : [...prev, peer!.uid]));
+      } else {
+        showToast(`${peer.displayName} نامەگۆڕینەوەی تەنها بۆ هاوڕێکانی کردووەتەوە — سەرەتا داواکاری هاوڕێیەتی بنێرە`);
+        setSelectedProfileUid(peer.uid);
+        return;
+      }
+    }
+
     const dmHandle = peer ? [currentUser.username, peer.username].sort().join('_dm_') : `dm_${clean}`;
     const existingDm = sqliteStore.findChatByHandle(dmHandle) || sqliteStore.findChatByHandle(clean);
     if (existingDm) {
@@ -1876,6 +2076,14 @@ export const SocialApp: React.FC = () => {
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeChat) return;
+    if (activeChat.kind === 'dm') {
+      const peerUid = activeChat.memberUids.find((id) => id !== currentUser.uid);
+      const peer = peerUid ? userMap.get(peerUid) : undefined;
+      if (isPeerBlockedByDmPrivacy(peer)) {
+        showToast('ئەم بەکارهێنەرە نامەی تەنها بۆ هاوڕێکانی کردووەتەوە — سەرەتا داواکاری هاوڕێیەتی بنێرە');
+        return;
+      }
+    }
     const cleanText = msgInput.trim();
 
     if (editTarget) {
@@ -1996,6 +2204,14 @@ export const SocialApp: React.FC = () => {
 
   const handleQuickSendText = async (quickText: string) => {
     if (!activeChat || !quickText.trim()) return;
+    if (activeChat.kind === 'dm') {
+      const peerUid = activeChat.memberUids.find((id) => id !== currentUser.uid);
+      const peer = peerUid ? userMap.get(peerUid) : undefined;
+      if (isPeerBlockedByDmPrivacy(peer)) {
+        showToast('ئەم بەکارهێنەرە نامەی تەنها بۆ هاوڕێکانی کردووەتەوە');
+        return;
+      }
+    }
     const clientId = generateClientId('msg');
     const now = Date.now();
     const quickMsg: SocialMessage = {
@@ -2080,6 +2296,15 @@ export const SocialApp: React.FC = () => {
   };
 
   const handleSendVoiceBlob = async (chatId: string, blob: Blob, filename: string) => {
+    const ch = sqliteStore.getChatById(chatId);
+    if (ch?.kind === 'dm') {
+      const peerUid = ch.memberUids.find((id) => id !== currentUser.uid);
+      const peer = peerUid ? userMap.get(peerUid) : undefined;
+      if (isPeerBlockedByDmPrivacy(peer)) {
+        showToast('ئەم بەکارهێنەرە نامەی تەنها بۆ هاوڕێکانی کردووەتەوە');
+        return;
+      }
+    }
     if (!systemSettings.inlineDbMediaMode && isMediaUploadLocked(quota, blob.size)) {
       showToast(STORAGE_LOCKED_MESSAGE_KU);
       return;
@@ -2293,14 +2518,7 @@ export const SocialApp: React.FC = () => {
   if (!ready || !authChecked) {
     return (
       <div className="kc-boot-gate">
-        <img
-          src="/social/pwa-192x192.png"
-          alt="KUCHAT"
-          className="kc-app-logo-lg"
-        />
-        <span className="kc-fb-brand-mark" style={{ fontSize: '2rem' }}>
-          {t.appName}
-        </span>
+        <span className="kc-text-brand-logo xl">KUCHAT</span>
         <span className="kc-meta-line">{t.tagline}</span>
       </div>
     );
@@ -2397,14 +2615,14 @@ export const SocialApp: React.FC = () => {
           </button>
           <a
             href="/social/"
-            className="kc-fb-brand-mark"
+            className="kc-text-brand-link"
             title="KUCHAT"
             onClick={(e) => {
               e.preventDefault();
               setActiveTab('home');
             }}
           >
-            <img src="/social/pwa-192x192.png" alt="KUCHAT" className="kc-app-logo-sm" />
+            <span className="kc-text-brand-logo">KUCHAT</span>
           </a>
           {adminAccess && (syncing || !isOnline || outboxItems.length > 0) && (
             <span
@@ -2451,10 +2669,7 @@ export const SocialApp: React.FC = () => {
             className={`kc-circle-action-btn ${activeTab === 'alerts' ? 'active' : ''}`}
             aria-label={navLabels.alerts}
             title={navLabels.alerts}
-            onClick={() => {
-              setActiveTab('alerts');
-              sqliteStore.markAllNotificationsRead(currentUser.uid);
-            }}
+            onClick={() => setActiveTab('alerts')}
           >
             <Bell size={19} />
             {alertsBadgeCount > 0 && <span className="kc-badge-dot">{alertsBadgeCount}</span>}
@@ -2535,10 +2750,7 @@ export const SocialApp: React.FC = () => {
             <button
               type="button"
               className={`kc-nav-btn ${activeTab === 'alerts' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('alerts');
-                sqliteStore.markAllNotificationsRead(currentUser.uid);
-              }}
+              onClick={() => setActiveTab('alerts')}
             >
               <span className="kc-nav-btn-inner">
                 <Bell size={18} /> {navLabels.alerts}
@@ -3005,6 +3217,7 @@ export const SocialApp: React.FC = () => {
               users={users}
               stories={stories}
               friendRequests={friendRequests}
+              friendUids={friendUids}
               onOpenStory={(idx) => void handleOpenStory(idx)}
               onCreateStoryClick={() => {
                 setActiveTab('home');
@@ -3018,11 +3231,24 @@ export const SocialApp: React.FC = () => {
             />
           )}
 
-          {/* TAB 4: NOTIFICATIONS & FRIEND REQUESTS (Screenshot 3 Style) */}
+          {/* TAB 4: FACEBOOK-STYLE NOTIFICATIONS & FRIEND REQUESTS */}
           {activeTab === 'alerts' && (
             <>
               <div className="kc-section-header">
                 <h2 className="kc-page-title">{navLabels.alerts}</h2>
+                {unreadAlerts > 0 && (
+                  <button
+                    type="button"
+                    className="kc-btn"
+                    style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.8rem' }}
+                    onClick={() => {
+                      sqliteStore.markAllNotificationsRead(currentUser.uid);
+                      showToast('هەموو نۆتفیکەیشنەکان خوێنرانەوە ✓');
+                    }}
+                  >
+                    <CheckCheck size={15} /> خوێندنەوەی هەمووی
+                  </button>
+                )}
               </div>
 
               {/* Incoming Friend Requests */}
@@ -3103,34 +3329,73 @@ export const SocialApp: React.FC = () => {
                 </div>
               )}
 
-              {/* Activity Notifications */}
-              <div className="kc-card">
-                <h3 className="kc-card-title">{t.navAlerts}</h3>
+              {/* Facebook-Style Activity Notifications Feed */}
+              <div className="kc-card" style={{ padding: 10 }}>
+                <h3 className="kc-card-title" style={{ padding: '4px 6px 8px' }}>
+                  {lang === 'en' ? 'Recent activity' : 'ئاگادارکردنەوە و چالاکییەکان'}
+                </h3>
                 {notifications.length === 0 ? (
-                  <span className="kc-meta-line">{t.noResults}</span>
+                  <span className="kc-meta-line" style={{ padding: 10 }}>{t.noResults}</span>
                 ) : (
-                  notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className="kc-comment-item kc-roster-row"
-                      style={{ cursor: n.refChatId || n.refPostId ? 'pointer' : undefined }}
-                      onClick={() => {
-                        if (n.refChatId) {
-                          setActiveChatId(n.refChatId);
-                          setActiveTab('chats');
-                        } else if (n.refPostId) {
-                          setOpenCommentsPostId(n.refPostId);
-                          setActiveTab('home');
+                  <div className="kc-fb-notif-list">
+                    {notifications.map((n) => {
+                      const actorUser = n.actorUid ? userMap.get(n.actorUid) : undefined;
+                      const badgeMeta = (() => {
+                        switch (n.kind) {
+                          case 'like':
+                            return { cls: 'like', Icon: ThumbsUp };
+                          case 'follow':
+                          case 'friend_request':
+                            return { cls: 'follow', Icon: UserCheck };
+                          case 'comment':
+                          case 'reply':
+                            return { cls: 'comment', Icon: MessageCircle };
+                          case 'mention':
+                            return { cls: 'mention', Icon: AtSign };
+                          default:
+                            return { cls: 'system', Icon: Megaphone };
                         }
-                      }}
-                    >
-                      <div>
-                        <strong>{n.title}</strong>
-                        <div className="kc-meta-line">{n.body}</div>
-                      </div>
-                      {!n.read && <span className="kc-online-dot" style={{ background: 'var(--kc-accent)' }} />}
-                    </div>
-                  ))
+                      })();
+                      const BadgeIcon = badgeMeta.Icon;
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={`kc-fb-notif-item ${!n.read ? 'unread' : ''}`}
+                          onClick={() => {
+                            sqliteStore.markNotificationRead(n.id);
+                            if (n.refChatId) {
+                              setActiveChatId(n.refChatId);
+                              setActiveTab('chats');
+                            } else if (n.refPostId) {
+                              setOpenCommentsPostId(n.refPostId);
+                              setActiveTab('home');
+                            } else if (n.actorUid) {
+                              setSelectedProfileUid(n.actorUid);
+                            }
+                          }}
+                        >
+                          <div className="kc-fb-notif-avatar-wrap">
+                            <AvatarImg
+                              user={actorUser}
+                              name={n.actorName || n.title}
+                              src={n.actorAvatar}
+                              size={52}
+                            />
+                            <span className={`kc-fb-notif-kind-badge ${badgeMeta.cls}`}>
+                              <BadgeIcon size={12} />
+                            </span>
+                          </div>
+                          <div className="kc-fb-notif-body">
+                            <strong className="kc-fb-notif-title">{n.title}</strong>
+                            {n.body && <span className="kc-fb-notif-sub">{n.body}</span>}
+                            <span className="kc-fb-notif-time">{formatRelativeTime(n.createdAt, lang)}</span>
+                          </div>
+                          {!n.read && <span className="kc-fb-notif-unread-dot" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -3187,6 +3452,10 @@ export const SocialApp: React.FC = () => {
               reports={reports}
               friendRequestsCount={friendRequests.length}
               savedCount={savedPostIds.length}
+              dbUsage={dbUsage}
+              dbUsageLoading={dbUsageLoading}
+              onRefreshDbUsage={handleRefreshDbUsage}
+              onToggleFriendsOnlyMessages={handleToggleFriendsOnlyMessages}
               onChangeLang={setLang}
               onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               onOpenAccount={() => setAccountOpen(true)}
@@ -3563,6 +3832,17 @@ export const SocialApp: React.FC = () => {
                       onUpdateChatDetails={(patch) => handleUpdateChatDetails(activeChat, patch)}
                       onDeleteOrLeaveChat={() => handleDeleteOrLeaveChat(activeChat)}
                       onOpenNewGroupModal={() => setShowCreateChat(true)}
+                      isBlockedByPrivacy={Boolean(
+                        activeChat.kind === 'dm' &&
+                          isPeerBlockedByDmPrivacy(
+                            userMap.get(activeChat.memberUids.find((id) => id !== currentUser.uid) || '')
+                          )
+                      )}
+                      onSendFriendRequestToPeer={async () => {
+                        const peerUid = activeChat.memberUids.find((id) => id !== currentUser.uid);
+                        const peer = peerUid ? userMap.get(peerUid) : undefined;
+                        if (peer) await handleSendFriendRequest(peer);
+                      }}
                       onToast={showToast}
                       renderFormattedText={renderFormattedText}
                     />
@@ -3928,6 +4208,12 @@ export const SocialApp: React.FC = () => {
                 <div className="kc-btn-row">
                   <span className="kc-count-mark">{prof.followersCount || 0} فۆڵۆوەر</span>
                   <span className="kc-count-mark">{prof.followingCount || 0} فۆڵۆکراو</span>
+                  {friendUids.includes(prof.uid) && <span className="kc-count-mark">هاوڕێ ✓</span>}
+                  {prof.friendsOnlyMessages && !friendUids.includes(prof.uid) && !isMe && (
+                    <span className="kc-count-mark" style={{ color: 'var(--kc-warn)' }}>
+                      <Lock size={12} style={{ verticalAlign: 'middle' }} /> نامە تەنها بۆ هاوڕێیان
+                    </span>
+                  )}
                 </div>
 
                 {!isMe && (
@@ -3939,13 +4225,15 @@ export const SocialApp: React.FC = () => {
                     >
                       <UserPlus size={16} /> {following ? 'لابردنی فۆڵۆ' : 'فۆڵۆکردن'}
                     </button>
-                    <button
-                      type="button"
-                      className="kc-btn"
-                      onClick={() => void handleSendFriendRequest(prof)}
-                    >
-                      <UserPlus size={16} /> هاوڕێ زیادبکە
-                    </button>
+                    {!friendUids.includes(prof.uid) && (
+                      <button
+                        type="button"
+                        className="kc-btn"
+                        onClick={() => void handleSendFriendRequest(prof)}
+                      >
+                        <UserPlus size={16} /> هاوڕێ زیادبکە
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="kc-btn primary"

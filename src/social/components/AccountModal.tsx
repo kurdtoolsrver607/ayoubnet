@@ -32,7 +32,13 @@ interface AccountModalProps {
   isFirebaseAuthed: boolean;
   firebaseEmail?: string | null;
   onClose: () => void;
-  onSaveProfile: (patch: { username: string; displayName: string; phone: string; bio: string }) => Promise<void>;
+  onSaveProfile: (patch: {
+    username: string;
+    displayName: string;
+    phone: string;
+    bio: string;
+    friendsOnlyMessages?: boolean;
+  }) => Promise<void>;
   onUploadAvatar?: (file: File) => Promise<void>;
   onRemoveAvatar?: () => Promise<void>;
   onRegisteredProfile?: (profile: SocialUser) => void;
@@ -67,6 +73,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [displayName, setDisplayName] = useState(currentUser.displayName);
   const [phone, setPhone] = useState(currentUser.phone || '');
   const [bio, setBio] = useState(currentUser.bio || '');
+  const [friendsOnlyMessages, setFriendsOnlyMessages] = useState(Boolean(currentUser.friendsOnlyMessages));
 
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState('');
@@ -80,6 +87,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setDisplayName(currentUser.displayName);
     setPhone(currentUser.phone || '');
     setBio(currentUser.bio || '');
+    setFriendsOnlyMessages(Boolean(currentUser.friendsOnlyMessages));
   }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
@@ -225,6 +233,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         displayName: displayName.trim(),
         phone: phone.trim(),
         bio: bio.trim(),
+        friendsOnlyMessages,
       });
       onToast(L.profileSaved);
       onClose();
@@ -370,6 +379,25 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Kurdistan"
               />
+
+              <label className="kc-switch-row" style={{ padding: '6px 2px' }}>
+                <div>
+                  <strong>تەنها هاوڕێکانم بتوانن نامەم بۆ بنێرن</strong>
+                  <span className="kc-meta-line">
+                    {friendsOnlyMessages
+                      ? 'چالاکە 🔒 · ئەوەی هاوڕێت نەبێت دەبێت سەرەتا داواکاری هاوڕێیەتی بنێرێت'
+                      : 'هەموو کەسێک دەتوانێت نامەت بۆ بنێرێت'}
+                  </span>
+                </div>
+                <span className="kc-switch">
+                  <input
+                    type="checkbox"
+                    checked={friendsOnlyMessages}
+                    onChange={(e) => setFriendsOnlyMessages(e.target.checked)}
+                  />
+                  <span className="kc-switch-slider" />
+                </span>
+              </label>
 
               <button type="submit" className="kc-btn primary large" disabled={busy}>
                 {t.save}

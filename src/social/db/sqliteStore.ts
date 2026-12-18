@@ -369,6 +369,9 @@ export class KuchatSqliteStore {
         try {
           this.db.run("ALTER TABLE messages ADD COLUMN extra_json TEXT DEFAULT '{}'");
         } catch {}
+        try {
+          this.db.run("ALTER TABLE notifications ADD COLUMN extra_json TEXT DEFAULT '{}'");
+        } catch {}
         this.engineMode = 'sqlite-wasm';
 
         if (typeof window !== 'undefined') {
@@ -495,6 +498,7 @@ export class KuchatSqliteStore {
       frameStyle: normalized.frameStyle || 'none',
       badgeStyle: normalized.badgeStyle || 'check',
       ghostMode: Boolean(normalized.ghostMode),
+      friendsOnlyMessages: Boolean(normalized.friendsOnlyMessages),
       moodStatus: normalized.moodStatus || '',
       chatWallpaper: normalized.chatWallpaper || 'default',
       snapStreak: Number(normalized.snapStreak) || 0,
@@ -647,6 +651,7 @@ export class KuchatSqliteStore {
       frameStyle: extra.frameStyle || 'none',
       badgeStyle: extra.badgeStyle || 'check',
       ghostMode: Boolean(extra.ghostMode),
+      friendsOnlyMessages: Boolean(extra.friendsOnlyMessages),
       moodStatus: extra.moodStatus || '',
       chatWallpaper: extra.chatWallpaper || 'default',
       snapStreak: Number(extra.snapStreak) || 0,
@@ -1245,10 +1250,26 @@ export class KuchatSqliteStore {
       this.emitChange();
       return;
     }
+    const extraJson = JSON.stringify({
+      actorUid: n.actorUid || '',
+      actorName: n.actorName || '',
+      actorAvatar: n.actorAvatar || '',
+    });
     this.runSql(
-      `INSERT OR REPLACE INTO notifications (id, recipient_uid, kind, title, body, ref_chat_id, ref_post_id, read, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [n.id, n.recipientUid, n.kind, n.title, n.body, n.refChatId || '', n.refPostId || '', n.read ? 1 : 0, n.createdAt]
+      `INSERT OR REPLACE INTO notifications (id, recipient_uid, kind, title, body, ref_chat_id, ref_post_id, read, created_at, extra_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        n.id,
+        n.recipientUid,
+        n.kind,
+        n.title,
+        n.body,
+        n.refChatId || '',
+        n.refPostId || '',
+        n.read ? 1 : 0,
+        n.createdAt,
+        extraJson,
+      ]
     );
     this.schedulePersist();
   }
@@ -1262,17 +1283,36 @@ export class KuchatSqliteStore {
     return this.queryAll<Record<string, SqlValue>>(
       'SELECT * FROM notifications WHERE recipient_uid = ? OR recipient_uid = ? ORDER BY created_at DESC LIMIT 80',
       [uid, 'all']
-    ).map((r) => ({
-      id: String(r.id),
-      recipientUid: String(r.recipient_uid),
-      kind: String(r.kind) as SocialNotification['kind'],
-      title: String(r.title),
-      body: String(r.body),
-      refChatId: String(r.ref_chat_id || '') || undefined,
-      refPostId: String(r.ref_post_id || '') || undefined,
-      read: Number(r.read) === 1,
-      createdAt: Number(r.created_at) || 0,
-    }));
+    ).map((r) => {
+      const extra = safeParseJson<Partial<SocialNotification>>(r.extra_json, {});
+      return {
+        id: String(r.id),
+        recipientUid: String(r.recipient_uid),
+        kind: String(r.kind) as SocialNotification['kind'],
+        title: String(r.title),
+        body: String(r.body),
+        actorUid: extra.actorUid || undefined,
+        actorName: extra.actorName || undefined,
+        actorAvatar: extra.actorAvatar || undefined,
+        refChatId: String(r.ref_chat_id || '') || undefined,
+        refPostId: String(r.ref_post_id || '') || undefined,
+        read: Number(r.read) === 1,
+        createdAt: Number(r.created_at) || 0,
+      };
+    });
+  }
+
+  public markNotificationRead(id: string): void {
+    if (!this.db) {
+      const item = this.memNotifs.get(id);
+      if (item && !item.read) {
+        item.read = true;
+        this.emitChange();
+      }
+      return;
+    }
+    this.runSql('UPDATE notifications SET read = 1 WHERE id = ?', [id]);
+    this.schedulePersist();
   }
 
   public markAllNotificationsRead(uid: string): void {

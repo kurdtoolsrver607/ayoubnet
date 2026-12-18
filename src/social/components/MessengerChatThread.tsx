@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   Info,
   Link2,
+  Lock,
   LogOut,
   Mic,
   MoreHorizontal,
@@ -104,6 +105,8 @@ interface MessengerChatThreadProps {
   onUpdateChatDetails: (patch: Partial<SocialChat>) => Promise<void>;
   onDeleteOrLeaveChat: () => Promise<void>;
   onOpenNewGroupModal: () => void;
+  isBlockedByPrivacy?: boolean;
+  onSendFriendRequestToPeer?: () => Promise<void>;
   onToast: (msg: string) => void;
   renderFormattedText: (text: string) => React.ReactNode;
 }
@@ -262,6 +265,8 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
   onUpdateChatDetails,
   onDeleteOrLeaveChat,
   onOpenNewGroupModal,
+  isBlockedByPrivacy = false,
+  onSendFriendRequestToPeer,
   onToast,
   renderFormattedText,
 }) => {
@@ -1230,7 +1235,23 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
       </div>
 
       {/* Bottom Messenger Composer Bar */}
-      {chat.kind === 'channel' && !canManageChat ? (
+      {isBlockedByPrivacy ? (
+        <div className="kc-msgr-composer-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <span className="kc-meta-line" style={{ color: 'var(--kc-warn)', fontWeight: 600 }}>
+            <Lock size={14} style={{ verticalAlign: 'middle' }} /> ئەم بەکارهێنەرە نامەی تەنها بۆ هاوڕێکانی کردووەتەوە
+          </span>
+          {onSendFriendRequestToPeer && (
+            <button
+              type="button"
+              className="kc-btn primary"
+              style={{ minHeight: 36, padding: '4px 12px', fontSize: '0.82rem' }}
+              onClick={() => void onSendFriendRequestToPeer()}
+            >
+              <UserPlus size={15} /> داواکاری هاوڕێیەتی بنێرە
+            </button>
+          )}
+        </div>
+      ) : chat.kind === 'channel' && !canManageChat ? (
         <div className="kc-msgr-composer-bar" style={{ justifyContent: 'center' }}>
           <span className="kc-meta-line">تەنها خاوەن و ئەدمینی کەناڵ دەتوانن پۆست بکەن</span>
         </div>
