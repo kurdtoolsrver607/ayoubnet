@@ -180,6 +180,7 @@ function createOrLoadLocalUser(fbUser: User | null): SocialUser {
       displayName: fbUser.displayName || handle,
       email: fbUser.email || undefined,
       isAdmin: isSocialAdmin(null, fbUser),
+      createdAt: Date.now(),
       lastSeenAt: Date.now(),
       updatedAt: Date.now(),
       version: 1,
@@ -210,6 +211,7 @@ function createOrLoadLocalUser(fbUser: User | null): SocialUser {
     uid,
     username: `kurd_${shortTag}`,
     displayName: `ئەندامی KUCHAT`,
+    createdAt: Date.now(),
     lastSeenAt: Date.now(),
     updatedAt: Date.now(),
     version: 1,
@@ -748,6 +750,24 @@ export const SocialApp: React.FC = () => {
       op: 'UPSERT_USER',
       entityId: updated.uid,
       clientId: generateClientId('ava'),
+      payload: updated,
+    });
+  };
+
+  const handleRemoveAvatar = async () => {
+    const updated: SocialUser = {
+      ...currentUser,
+      avatarUrl: undefined,
+      lastSeenAt: Date.now(),
+      updatedAt: Date.now(),
+      version: (currentUser.version || 1) + 1,
+    };
+    sqliteStore.upsertUser(updated);
+    setCurrentUser(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'UPSERT_USER',
+      entityId: updated.uid,
+      clientId: generateClientId('rmava'),
       payload: updated,
     });
   };
@@ -1333,11 +1353,15 @@ export const SocialApp: React.FC = () => {
     const deletedPost: SocialPost = {
       ...post,
       deleted: true,
+      mediaUrl: undefined,
+      mediaMime: undefined,
+      mediaSizeBytes: 0,
       updatedAt: Date.now(),
       version: post.version + 1,
       syncStatus: isOnline ? 'synced' : 'queued',
     };
-    sqliteStore.upsertPost(deletedPost);
+    sqliteStore.deletePostLocal(post.id);
+    showToast('پۆستەکە سڕایەوە ✓');
     await outboxSync.enqueueAndMaybeSync({
       op: 'DELETE_POST',
       entityId: post.id,
@@ -1463,6 +1487,32 @@ export const SocialApp: React.FC = () => {
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const handleDeleteStory = async (story: SocialStory) => {
+    const remainingCount = stories.filter((s) => s.id !== story.id).length;
+    const deletedStory: SocialStory = {
+      ...story,
+      deleted: true,
+      mediaUrl: undefined,
+      mediaSizeBytes: 0,
+      updatedAt: Date.now(),
+      version: story.version + 1,
+      syncStatus: isOnline ? 'synced' : 'queued',
+    };
+    sqliteStore.deleteStoryLocal(story.id);
+    if (remainingCount === 0) {
+      setViewerStoryIdx(null);
+    } else if (viewerStoryIdx !== null && viewerStoryIdx >= remainingCount) {
+      setViewerStoryIdx(remainingCount - 1);
+    }
+    showToast('ستۆرییەکە سڕایەوە ✓');
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'DELETE_STORY',
+      entityId: story.id,
+      clientId: generateClientId('dels'),
+      payload: deletedStory,
+    });
   };
 
   const handleOpenStory = async (idx: number) => {
@@ -2145,6 +2195,11 @@ export const SocialApp: React.FC = () => {
       ...msg,
       deleted: true,
       text: '',
+      mediaKind: 'none',
+      mediaUrl: undefined,
+      mediaMime: undefined,
+      mediaSizeBytes: 0,
+      reactions: {},
       updatedAt: Date.now(),
       version: msg.version + 1,
       syncStatus: isOnline ? 'synced' : 'queued',
@@ -2328,8 +2383,8 @@ export const SocialApp: React.FC = () => {
   const alertsBadgeCount = unreadAlerts + friendRequests.length;
 
   return (
-    <div className={`kc-shell ${activeTab === 'chats' && activeChat ? 'kc-chat-fullscreen-mobile' : ''}`}>
-      {/* FACEBOOK + MESSENGER TOP BAR */}
+    <div className={`kc-shell ${activeTab === 'chats' ? 'kc-chats-fullscreen' : ''}`}>
+      {/* CLEAN SOCIAL TOP BAR */}
       <header className="kc-fb-header">
         <div className="kc-fb-brand">
           <button
@@ -2343,13 +2398,13 @@ export const SocialApp: React.FC = () => {
           <a
             href="/social/"
             className="kc-fb-brand-mark"
+            title="KUCHAT"
             onClick={(e) => {
               e.preventDefault();
               setActiveTab('home');
             }}
           >
             <img src="/social/pwa-192x192.png" alt="KUCHAT" className="kc-app-logo-sm" />
-            <span>{t.appName}</span>
           </a>
           {adminAccess && (syncing || !isOnline || outboxItems.length > 0) && (
             <span
@@ -2393,13 +2448,16 @@ export const SocialApp: React.FC = () => {
 
           <button
             type="button"
-            className={`kc-circle-action-btn ${activeTab === 'chats' ? 'active' : ''}`}
-            aria-label={t.navChats}
-            title={t.navChats}
-            onClick={() => setActiveTab('chats')}
+            className={`kc-circle-action-btn ${activeTab === 'alerts' ? 'active' : ''}`}
+            aria-label={navLabels.alerts}
+            title={navLabels.alerts}
+            onClick={() => {
+              setActiveTab('alerts');
+              sqliteStore.markAllNotificationsRead(currentUser.uid);
+            }}
           >
-            <MessageCircle size={20} />
-            {chats.length > 0 && <span className="kc-badge-dot">{chats.length}</span>}
+            <Bell size={19} />
+            {alertsBadgeCount > 0 && <span className="kc-badge-dot">{alertsBadgeCount}</span>}
           </button>
         </div>
       </header>
@@ -3175,9 +3233,23 @@ export const SocialApp: React.FC = () => {
             <div className={`kc-msgr-workspace-wrap ${activeChat ? 'has-active' : ''}`}>
               <div className={`kc-chat-workspace ${activeChat ? 'has-active' : ''}`}>
                 <div className="kc-chat-list-pane kc-msgr-list-oled">
-                  {/* Messenger Brand Header (messenger / kuchat + compose + feed) */}
+                  {/* Messenger Brand Header (Back to Feed + Messenger + Compose) */}
                   <div className="kc-msgr-list-header">
-                    <h2 className="kc-msgr-brand-word">messenger</h2>
+                    <div className="kc-btn-row" style={{ gap: 10, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="kc-msgr-head-icon-btn"
+                        title={navLabels.home}
+                        aria-label={navLabels.home}
+                        onClick={() => {
+                          setActiveChatId('');
+                          setActiveTab('home');
+                        }}
+                      >
+                        {lang === 'en' ? <ArrowLeft size={22} /> : <ArrowRight size={22} />}
+                      </button>
+                      <h2 className="kc-msgr-brand-word">messenger</h2>
+                    </div>
                     <div className="kc-msgr-list-head-actions">
                       <button
                         type="button"
@@ -3187,15 +3259,6 @@ export const SocialApp: React.FC = () => {
                         onClick={() => setShowCreateChat(true)}
                       >
                         <SquarePen size={21} />
-                      </button>
-                      <button
-                        type="button"
-                        className="kc-msgr-head-icon-btn"
-                        title={navLabels.home}
-                        aria-label={navLabels.home}
-                        onClick={() => setActiveTab('home')}
-                      >
-                        <Home size={20} />
                       </button>
                     </div>
                   </div>
@@ -3626,7 +3689,7 @@ export const SocialApp: React.FC = () => {
         </aside>
       </main>
 
-      {/* MOBILE BOTTOM 5-TAB NAVIGATION BAR (Home | Reels | People | Alerts | Menu) */}
+      {/* MOBILE BOTTOM 5-TAB NAVIGATION BAR (Home | Reels | Messenger | People | Menu) */}
       <nav className="kc-mobile-nav" aria-label="Mobile Navigation">
         <button
           type="button"
@@ -3646,24 +3709,21 @@ export const SocialApp: React.FC = () => {
         </button>
         <button
           type="button"
+          className={`kc-mobile-tab ${activeTab === 'chats' ? 'active' : ''}`}
+          onClick={() => setActiveTab('chats')}
+        >
+          <MessageCircle size={20} />
+          {chats.length > 0 && <span className="kc-badge-dot">{chats.length}</span>}
+          <span>{t.navChats}</span>
+        </button>
+        <button
+          type="button"
           className={`kc-mobile-tab ${activeTab === 'people' ? 'active' : ''}`}
           onClick={() => setActiveTab('people')}
         >
           <Users size={20} />
           {friendRequests.length > 0 && <span className="kc-badge-dot">{friendRequests.length}</span>}
           <span>{navLabels.people}</span>
-        </button>
-        <button
-          type="button"
-          className={`kc-mobile-tab ${activeTab === 'alerts' ? 'active' : ''}`}
-          onClick={() => {
-            setActiveTab('alerts');
-            sqliteStore.markAllNotificationsRead(currentUser.uid);
-          }}
-        >
-          <Bell size={20} />
-          {alertsBadgeCount > 0 && <span className="kc-badge-dot">{alertsBadgeCount}</span>}
-          <span>{navLabels.alerts}</span>
         </button>
         <button
           type="button"
@@ -3711,6 +3771,7 @@ export const SocialApp: React.FC = () => {
         onClose={() => setAccountOpen(false)}
         onSaveProfile={handleSaveProfile}
         onUploadAvatar={handleUploadAvatar}
+        onRemoveAvatar={handleRemoveAvatar}
         onRegisteredProfile={(profile) => setCurrentUser(profile)}
         onToast={showToast}
       />
@@ -3731,9 +3792,11 @@ export const SocialApp: React.FC = () => {
           stories={stories}
           activeIndex={viewerStoryIdx}
           currentUid={currentUser.uid}
+          adminAccess={adminAccess}
           onClose={() => setViewerStoryIdx(null)}
           onSelectIndex={(idx) => void handleOpenStory(idx)}
           onReplyToStory={handleReplyToStory}
+          onDeleteStory={handleDeleteStory}
         />
       )}
 
@@ -3921,6 +3984,12 @@ export const SocialApp: React.FC = () => {
                 {adminAccess && (
                   <div className="kc-subsection">
                     <strong>دەسەڵاتی ئەدمین (tafteshok@gmail.com)</strong>
+                    {prof.createdAt ? (
+                      <span className="kc-meta-line mono">
+                        دروستکردنی ئەکاونت: {new Date(prof.createdAt).toLocaleDateString()}{' '}
+                        {new Date(prof.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    ) : null}
                     <div className="kc-btn-row">
                       <button
                         type="button"

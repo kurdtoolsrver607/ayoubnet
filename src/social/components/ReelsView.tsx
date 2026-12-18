@@ -22,6 +22,7 @@ import {
 import { type SocialStrings } from '../i18n';
 import { AvatarImg } from './AvatarImg';
 import { sqliteStore } from '../db/sqliteStore';
+import { playReactionSound } from '../services/callEngine';
 
 interface ReelsViewProps {
   t: SocialStrings;
@@ -64,6 +65,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const [uploading, setUploading] = useState(false);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [reactTrayReelId, setReactTrayReelId] = useState<string | null>(null);
+  const [floatingBurst, setFloatingBurst] = useState<{ reelId: string; key: number; emoji: string } | null>(null);
   const [commentText, setCommentText] = useState('');
 
   const reactionChoices = hasPlusAccess
@@ -217,6 +219,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           type="button"
                           className={`kc-fb-react-pill ${mine ? 'active' : ''}`}
                           onClick={() => {
+                            playReactionSound();
+                            const key = Date.now();
+                            setFloatingBurst({ reelId: reel.id, key, emoji });
+                            window.setTimeout(() => {
+                              setFloatingBurst((cur) => (cur?.key === key ? null : cur));
+                            }, 760);
                             if (onToggleReaction) void onToggleReaction(reel, emoji);
                             setReactTrayReelId(null);
                           }}
@@ -237,7 +245,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   const totalReacts = reactionEntries.reduce((sum, [, uids]) => sum + uids.length, 0);
                   const totalCount = (reel.likesCount || 0) + totalReacts;
                   return (
-                    <div className="kc-post-actions" style={{ padding: '8px 12px' }}>
+                    <div className="kc-post-actions" style={{ padding: '8px 12px', position: 'relative' }}>
+                      {floatingBurst?.reelId === reel.id && (
+                        <span key={floatingBurst.key} className="kc-react-float-burst" aria-hidden="true">
+                          {floatingBurst.emoji}
+                        </span>
+                      )}
                       <button
                         type="button"
                         className={`kc-btn ${myEmoji || reel.likedByMe ? 'primary' : ''}`}

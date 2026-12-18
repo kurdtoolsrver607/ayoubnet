@@ -502,6 +502,7 @@ export class KuchatSqliteStore {
       followingCount: Number(normalized.followingCount) || 0,
       statusNote: normalized.statusNote || '',
       statusNoteUpdatedAt: Number(normalized.statusNoteUpdatedAt) || 0,
+      createdAt: Number(normalized.createdAt) || Number(existing?.createdAt) || Number(normalized.updatedAt) || Date.now(),
     });
 
     this.runSql(
@@ -653,6 +654,7 @@ export class KuchatSqliteStore {
       followingCount: Number(extra.followingCount) || 0,
       statusNote: extra.statusNote || '',
       statusNoteUpdatedAt: Number(extra.statusNoteUpdatedAt) || 0,
+      createdAt: Number(extra.createdAt) || Number(r.updated_at) || 0,
       lastSeenAt: Number(r.last_seen_at) || 0,
       updatedAt: Number(r.updated_at) || 0,
       version: Number(r.version) || 1,
@@ -773,6 +775,21 @@ export class KuchatSqliteStore {
         };
       })
       .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt - a.createdAt);
+  }
+
+  public deletePostLocal(postId: string): void {
+    if (!postId) return;
+    if (!this.db) {
+      this.memPosts.delete(postId);
+      for (const [cid, c] of this.memComments.entries()) {
+        if (c.postId === postId) this.memComments.delete(cid);
+      }
+      this.emitChange();
+      return;
+    }
+    this.runSql('DELETE FROM post_comments WHERE post_id = ?', [postId]);
+    this.runSql('DELETE FROM posts WHERE id = ?', [postId]);
+    this.schedulePersist();
   }
 
   public upsertComment(c: SocialComment): void {
@@ -904,6 +921,36 @@ export class KuchatSqliteStore {
         syncStatus: String(r.sync_status || 'synced') as SocialStory['syncStatus'],
       };
     });
+  }
+
+  public deleteStoryLocal(storyId: string): void {
+    if (!storyId) return;
+    if (!this.db) {
+      this.memStories.delete(storyId);
+      this.emitChange();
+      return;
+    }
+    this.runSql('DELETE FROM stories WHERE id = ?', [storyId]);
+    this.schedulePersist();
+  }
+
+  public purgeExpiredStoriesLocal(now = Date.now()): void {
+    if (!this.db) {
+      let changed = false;
+      for (const [id, s] of this.memStories.entries()) {
+        if (s.deleted || s.expiresAt <= now) {
+          this.memStories.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) this.emitChange();
+      return;
+    }
+    const rows = this.queryAll<{ c: number }>('SELECT COUNT(*) as c FROM stories WHERE deleted = 1 OR expires_at <= ?', [now]);
+    if (Number(rows[0]?.c || 0) > 0) {
+      this.runSql('DELETE FROM stories WHERE deleted = 1 OR expires_at <= ?', [now]);
+      this.schedulePersist();
+    }
   }
 
   // ---------- CHATS & GROUPS ----------

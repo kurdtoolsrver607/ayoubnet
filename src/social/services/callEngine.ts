@@ -82,6 +82,39 @@ export function playSoftRingTone(): () => void {
 }
 
 /**
+ * Crisp Facebook-style pop/bloop chime played when selecting a reaction emoji.
+ */
+export function playReactionSound(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === 'suspended') void sharedAudioCtx.resume().catch(() => {});
+
+    const t0 = sharedAudioCtx.currentTime;
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, t0);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.065);
+    osc.frequency.exponentialRampToValueAtTime(1180, t0 + 0.115);
+
+    gain.gain.setValueAtTime(0.001, t0);
+    gain.gain.linearRampToValueAtTime(0.11, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+
+    osc.connect(gain);
+    gain.connect(sharedAudioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.135);
+  } catch {
+    // ignore audio errors if blocked
+  }
+}
+
+/**
  * Picks a MediaRecorder MIME type supported on both iOS Safari (audio/mp4) and Chromium/Android (audio/webm).
  */
 export function pickSupportedAudioMime(): string {

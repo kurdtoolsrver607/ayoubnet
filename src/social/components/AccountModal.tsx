@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserPlus,
   X,
@@ -33,6 +34,7 @@ interface AccountModalProps {
   onClose: () => void;
   onSaveProfile: (patch: { username: string; displayName: string; phone: string; bio: string }) => Promise<void>;
   onUploadAvatar?: (file: File) => Promise<void>;
+  onRemoveAvatar?: () => Promise<void>;
   onRegisteredProfile?: (profile: SocialUser) => void;
   onToast: (msg: string) => void;
 }
@@ -47,6 +49,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onClose,
   onSaveProfile,
   onUploadAvatar,
+  onRemoveAvatar,
   onRegisteredProfile,
   onToast,
 }) => {
@@ -301,13 +304,38 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {displayContact ? ` · ${displayContact}` : ''}
                 {adminBadge ? ' · Admin' : ''}
               </span>
-              <button
-                type="button"
-                className="kc-btn danger"
-                onClick={() => void signOutFirebaseUser()}
-              >
-                <LogOut size={16} /> {t.signOutBtn}
-              </button>
+              <div className="kc-btn-row" style={{ justifyContent: 'center' }}>
+                {currentUser.avatarUrl && onRemoveAvatar && (
+                  <button
+                    type="button"
+                    className="kc-btn"
+                    style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.82rem' }}
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setErrMsg('');
+                      try {
+                        await onRemoveAvatar();
+                        onToast('وێنەی پڕۆفایل سڕایەوە ✓');
+                      } catch (err) {
+                        setErrMsg(err instanceof Error ? err.message : String(err));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <Trash2 size={14} /> سڕینەوەی وێنەی پڕۆفایل
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="kc-btn danger"
+                  style={{ minHeight: 36 }}
+                  onClick={() => void signOutFirebaseUser()}
+                >
+                  <LogOut size={16} /> {t.signOutBtn}
+                </button>
+              </div>
             </div>
 
             <form onSubmit={(e) => void handleSaveProfileForm(e)} className="kc-subsection">

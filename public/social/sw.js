@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kuchat-offline-v5';
+const CACHE_NAME = 'kuchat-offline-v6';
 const CORE_SHELL = [
   '/social/',
   '/social/index.html',

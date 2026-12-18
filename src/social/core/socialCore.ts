@@ -57,6 +57,7 @@ export interface SocialUser {
   statusNote?: string;
   statusNoteUpdatedAt?: number;
   lastSeenAt: number;
+  createdAt?: number;
   updatedAt: number;
   version: number;
 }
@@ -236,6 +237,7 @@ export type OutboxOperation =
   | 'CREATE_COMMENT'
   | 'CREATE_STORY'
   | 'UPDATE_STORY'
+  | 'DELETE_STORY'
   | 'CREATE_CHAT'
   | 'UPDATE_CHAT'
   | 'JOIN_CHAT'

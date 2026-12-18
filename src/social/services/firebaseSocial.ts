@@ -188,6 +188,7 @@ export async function registerKuchatAccount(params: {
     phone: phoneDigits || undefined,
     bio: '',
     isAdmin: isSocialAdmin(null, cred.user),
+    createdAt: now,
     lastSeenAt: now,
     updatedAt: now,
     version: 1,
@@ -293,6 +294,7 @@ export async function pushUserRemote(user: SocialUser): Promise<void> {
     followingCount: Number(user.followingCount) || 0,
     statusNote: user.statusNote || '',
     statusNoteUpdatedAt: Number(user.statusNoteUpdatedAt) || 0,
+    createdAt: Number(user.createdAt) || Number(user.updatedAt) || Date.now(),
     lastSeenAt: user.lastSeenAt || Date.now(),
     updatedAt: user.updatedAt || Date.now(),
     version: user.version || 1,
@@ -380,6 +382,12 @@ export async function pushPostRemote(post: SocialPost): Promise<void> {
     version: post.version,
     deleted: Boolean(post.deleted),
   });
+}
+
+export async function deletePostRemote(postId: string): Promise<void> {
+  if (!db || !postId) return;
+  await set(ref(db, `kuchat/posts/${postId}`), null);
+  await set(ref(db, `kuchat/post_comments/${postId}`), null);
 }
 
 export async function pushCommentRemote(comment: SocialComment): Promise<void> {
@@ -530,6 +538,11 @@ export async function pushStoryRemote(story: SocialStory): Promise<void> {
   });
 }
 
+export async function deleteStoryRemote(storyId: string): Promise<void> {
+  if (!db || !storyId) return;
+  await set(ref(db, `kuchat/stories/${storyId}`), null);
+}
+
 export async function pushChatRemote(chat: SocialChat): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
   const cleanHandle = normalizeUsername(chat.handle || chat.title || chat.id);
@@ -591,6 +604,7 @@ export async function pushMessageRemote(msg: SocialMessage): Promise<void> {
     // proceed with write
   }
 
+  const isDel = Boolean(msg.deleted);
   await set(msgRef, {
     id: msg.id,
     clientId: msg.clientId,
@@ -598,26 +612,26 @@ export async function pushMessageRemote(msg: SocialMessage): Promise<void> {
     senderUid: msg.senderUid,
     senderUsername: msg.senderUsername,
     senderName: msg.senderName,
-    text: msg.text || '',
-    mediaKind: msg.mediaKind || 'none',
-    mediaUrl: msg.mediaUrl || '',
-    mediaMime: msg.mediaMime || '',
-    mediaSizeBytes: msg.mediaSizeBytes || 0,
+    text: isDel ? '' : msg.text || '',
+    mediaKind: isDel ? 'none' : msg.mediaKind || 'none',
+    mediaUrl: isDel ? '' : msg.mediaUrl || '',
+    mediaMime: isDel ? '' : msg.mediaMime || '',
+    mediaSizeBytes: isDel ? 0 : msg.mediaSizeBytes || 0,
     replyToId: msg.replyToId || '',
     replyToPreview: msg.replyToPreview || '',
     replyToSender: msg.replyToSender || '',
     mentions: msg.mentions || [],
-    reactions: msg.reactions || {},
+    reactions: isDel ? {} : msg.reactions || {},
     expiresAt: msg.expiresAt || 0,
     editedAt: msg.editedAt || 0,
-    deleted: Boolean(msg.deleted),
+    deleted: isDel,
     createdAt: msg.createdAt,
     updatedAt: msg.updatedAt,
     version: msg.version,
   });
 
   await update(ref(db, `kuchat/chats/${msg.chatId}`), {
-    lastMessagePreview: msg.deleted ? '' : (msg.text || `[${msg.mediaKind}]`).slice(0, 90),
+    lastMessagePreview: isDel ? '' : (msg.text || `[${msg.mediaKind}]`).slice(0, 90),
     lastMessageAt: msg.createdAt,
     updatedAt: Math.max(msg.updatedAt, Date.now()),
   });
@@ -782,10 +796,14 @@ export function subscribeKuchatRealtime(
       onValue(
         ref(db, 'kuchat/posts'),
         (snap) => {
-          const val = snap.val() as Record<string, SocialPost> | null;
-          if (!val) return;
+          const val = (snap.val() as Record<string, SocialPost> | null) || {};
+          const remoteIds = new Set(Object.keys(val));
           Object.entries(val).forEach(([id, p]) => {
             if (!p || typeof p !== 'object') return;
+            if (p.deleted) {
+              sqliteStore.deletePostLocal(id);
+              return;
+            }
             sqliteStore.upsertPost({
               ...p,
               id,
@@ -793,6 +811,11 @@ export function subscribeKuchatRealtime(
               mentions: Array.isArray(p.mentions) ? p.mentions : [],
               syncStatus: 'synced',
             });
+          });
+          sqliteStore.listPosts(120).forEach((lp) => {
+            if (lp.syncStatus === 'synced' && !remoteIds.has(lp.id)) {
+              sqliteStore.deletePostLocal(lp.id);
+            }
           });
         },
         () => {}
@@ -803,16 +826,28 @@ export function subscribeKuchatRealtime(
       onValue(
         ref(db, 'kuchat/stories'),
         (snap) => {
-          const val = snap.val() as Record<string, SocialStory> | null;
-          if (!val) return;
+          const val = (snap.val() as Record<string, SocialStory> | null) || {};
+          const now = Date.now();
+          const remoteIds = new Set(Object.keys(val));
+          sqliteStore.purgeExpiredStoriesLocal(now);
           Object.entries(val).forEach(([id, s]) => {
             if (!s || typeof s !== 'object') return;
+            if (s.deleted || (Number(s.expiresAt) || 0) <= now) {
+              sqliteStore.deleteStoryLocal(id);
+              if (db) void set(ref(db, `kuchat/stories/${id}`), null).catch(() => {});
+              return;
+            }
             sqliteStore.upsertStory({
               ...s,
               id,
               clientId: s.clientId || id,
               syncStatus: 'synced',
             });
+          });
+          sqliteStore.listActiveStories().forEach((ls) => {
+            if (ls.syncStatus === 'synced' && !remoteIds.has(ls.id)) {
+              sqliteStore.deleteStoryLocal(ls.id);
+            }
           });
         },
         () => {}

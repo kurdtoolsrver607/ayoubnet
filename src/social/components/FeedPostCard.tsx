@@ -33,6 +33,7 @@ import {
   formatRelativeTime,
 } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
+import { playReactionSound } from '../services/callEngine';
 import { AvatarImg } from './AvatarImg';
 
 interface FeedPostCardProps {
@@ -108,10 +109,22 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [reactionBarOpen, setReactionBarOpen] = useState(false);
+  const [floatingBurst, setFloatingBurst] = useState<{ key: number; emoji: string } | null>(null);
   const [translatedExpanded, setTranslatedExpanded] = useState(false);
   const [videoMuted, setVideoMuted] = useState(true);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const triggerReaction = (emoji: string) => {
+    playReactionSound();
+    const key = Date.now();
+    setFloatingBurst({ key, emoji });
+    window.setTimeout(() => {
+      setFloatingBurst((cur) => (cur?.key === key ? null : cur));
+    }, 760);
+    onToggleReaction(emoji);
+    setReactionBarOpen(false);
+  };
 
   const reactionChoices = hasPlusAccess
     ? ['👍', '❤️', '😂', '🔥', '😮', '💎', '🚀']
@@ -294,8 +307,11 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
           </button>
 
           {menuOpen && (
-            <div className="kc-fb-popover-menu" onMouseLeave={() => setMenuOpen(false)}>
-              <button
+            <>
+              <div className="kc-sheet-backdrop" onClick={() => setMenuOpen(false)} />
+              <div className="kc-fb-popover-menu" onMouseLeave={() => setMenuOpen(false)}>
+                <div className="kc-sheet-handle" />
+                <button
                 type="button"
                 className="kc-fb-popover-item"
                 onClick={() => {
@@ -378,7 +394,8 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   <span>{t.delete}</span>
                 </button>
               )}
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -514,10 +531,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 key={emoji}
                 type="button"
                 className={`kc-fb-react-pill ${mine ? 'active' : ''}`}
-                onClick={() => {
-                  onToggleReaction(emoji);
-                  setReactionBarOpen(false);
-                }}
+                onClick={() => triggerReaction(emoji)}
               >
                 <span style={{ fontSize: '1.15rem' }}>{emoji}</span>
                 {list.length > 0 && <span className="mono">{list.length}</span>}
@@ -528,7 +542,12 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       )}
 
       {/* Screenshot-Exact Bottom Engagement Row */}
-      <div className="kc-fb-footer-bar">
+      <div className="kc-fb-footer-bar" style={{ position: 'relative' }}>
+        {floatingBurst && (
+          <span key={floatingBurst.key} className="kc-react-float-burst" aria-hidden="true">
+            {floatingBurst.emoji}
+          </span>
+        )}
         <div className="kc-fb-footer-actions">
           <button
             type="button"

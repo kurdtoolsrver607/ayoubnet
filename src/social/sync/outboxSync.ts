@@ -21,6 +21,8 @@ import {
   sqliteStore,
 } from '../db/sqliteStore';
 import {
+  deletePostRemote,
+  deleteStoryRemote,
   joinChatRemote,
   pushChatRemote,
   pushCommentRemote,
@@ -246,9 +248,9 @@ class OutboxSyncManager {
       }
 
       case 'DELETE_POST': {
-        const post = { ...(payload as unknown as SocialPost), deleted: true, syncStatus: 'synced' as const };
-        await pushPostRemote(post);
-        sqliteStore.upsertPost(post);
+        const post = payload as unknown as SocialPost;
+        await deletePostRemote(post.id || item.entityId);
+        sqliteStore.deletePostLocal(post.id || item.entityId);
         break;
       }
 
@@ -274,6 +276,13 @@ class OutboxSyncManager {
         };
         await pushStoryRemote(story);
         sqliteStore.upsertStory(story);
+        break;
+      }
+
+      case 'DELETE_STORY': {
+        const story = payload as unknown as SocialStory;
+        await deleteStoryRemote(story.id || item.entityId);
+        sqliteStore.deleteStoryLocal(story.id || item.entityId);
         break;
       }
 

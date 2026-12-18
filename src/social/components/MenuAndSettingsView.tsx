@@ -547,7 +547,11 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
                           {u.isPlus && <Star size={14} style={{ verticalAlign: 'middle', color: 'var(--kc-warn)' }} />}
                         </strong>
                         <span className="kc-meta-line">
-                          @{u.username} {banned ? `· 🚫 ${banTxt || 'باندکراو'}` : ''}
+                          @{u.username}
+                          {u.createdAt
+                            ? ` · دروستکراوە: ${new Date(u.createdAt).toLocaleDateString()} ${new Date(u.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                            : ''}
+                          {banned ? ` · 🚫 ${banTxt || 'باندکراو'}` : ''}
                         </span>
                       </div>
                       <div className="kc-btn-row">

@@ -52,6 +52,7 @@ import {
   formatCallDuration,
 } from '../core/socialCore';
 import { type SocialStrings } from '../i18n';
+import { playReactionSound } from '../services/callEngine';
 import { AvatarImg } from './AvatarImg';
 
 interface MessengerChatThreadProps {
@@ -268,6 +269,7 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [reactPickerMsgId, setReactPickerMsgId] = useState<string | null>(null);
   const [activeToolsMsgId, setActiveToolsMsgId] = useState<string | null>(null);
+  const [floatingBurst, setFloatingBurst] = useState<{ msgId: string; key: number; emoji: string } | null>(null);
   const [showEmojiTray, setShowEmojiTray] = useState(false);
   const [showExtraTray, setShowExtraTray] = useState(false);
   const [playingVideoMsgId, setPlayingVideoMsgId] = useState<string | null>(null);
@@ -894,14 +896,39 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
             const reactionPairs = Object.entries(m.reactions || {}).filter(
               ([, uids]) => Array.isArray(uids) && uids.length > 0
             );
+            const myMsgReaction = reactionPairs.find(([, uids]) => uids.includes(currentUser.uid))?.[0] || null;
             const isMediaOnly =
               !m.deleted &&
               Boolean(m.mediaUrl) &&
               (m.mediaKind === 'image' || m.mediaKind === 'video') &&
               !m.text;
 
+            const nextMsg = idx < messages.length - 1 ? messages[idx + 1] : null;
+            const samePrev =
+              Boolean(prevMsg) &&
+              prevMsg!.senderUid === m.senderUid &&
+              prevDateStr === curDateStr &&
+              m.createdAt - prevMsg!.createdAt < 4 * 60 * 1000;
+            const sameNext =
+              Boolean(nextMsg) &&
+              nextMsg!.senderUid === m.senderUid &&
+              formatMsgDate(nextMsg!.createdAt, lang) === curDateStr &&
+              nextMsg!.createdAt - m.createdAt < 4 * 60 * 1000;
+
+            const groupClass = `${samePrev ? 'grp-prev' : ''} ${sameNext ? 'grp-next' : ''}`.trim();
             const menuOpen = activeToolsMsgId === m.id;
             const showReactPicker = reactPickerMsgId === m.id;
+
+            const triggerMsgReaction = (emoji: string) => {
+              playReactionSound();
+              const key = Date.now();
+              setFloatingBurst({ msgId: m.id, key, emoji });
+              window.setTimeout(() => {
+                setFloatingBurst((cur) => (cur?.key === key ? null : cur));
+              }, 760);
+              onToggleMsgReaction(m, emoji);
+              setReactPickerMsgId(null);
+            };
 
             return (
               <React.Fragment key={m.id}>
@@ -913,10 +940,11 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                   </div>
                 )}
 
-                <div className={`kc-msgr-row ${mine ? 'mine' : 'theirs'}`}>
+                <div className={`kc-msgr-row ${mine ? 'mine' : 'theirs'} ${sameNext ? 'compact' : ''}`}>
                   {!mine && (
                     <div
                       className="kc-msgr-row-avatar"
+                      style={sameNext ? { visibility: 'hidden' } : undefined}
                       onClick={() => onOpenProfile(m.senderUid)}
                     >
                       <AvatarImg
@@ -929,7 +957,7 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                   )}
 
                   <div className={`kc-msgr-col ${mine ? 'mine' : 'theirs'}`}>
-                    {!mine && chat.kind !== 'dm' && (
+                    {!mine && chat.kind !== 'dm' && !samePrev && (
                       <span className="kc-msgr-sender-name">{m.senderName}</span>
                     )}
 
@@ -939,162 +967,22 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                       </div>
                     )}
 
-                    <div className={`kc-msgr-bubble-cluster ${mine ? 'mine' : 'theirs'}`}>
-                      {/* Side Actions Cluster (Like/React + Vertical Three-Dot Menu + Forward Circle) */}
-                      {!m.deleted && (
-                        <div className="kc-msgr-side-actions">
-                          <button
-                            type="button"
-                            className={`kc-msgr-dots-fab ${showReactPicker ? 'active' : ''}`}
-                            aria-label="Like and React"
-                            title="ڵایک و ڕیاکشن"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveToolsMsgId(null);
-                              setReactPickerMsgId((cur) => (cur === m.id ? null : m.id));
-                            }}
-                          >
-                            <ThumbsUp size={14} />
-                          </button>
-                          <div style={{ position: 'relative' }}>
-                            <button
-                              type="button"
-                              className="kc-msgr-dots-fab"
-                              aria-label="Message menu"
-                              title="مینیوی نامە"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setReactPickerMsgId(null);
-                                setActiveToolsMsgId((cur) => (cur === m.id ? null : m.id));
-                              }}
-                            >
-                              <MoreHorizontal size={16} />
-                            </button>
-
-                            {/* Vertical Column Message Menu (Date/Time + Reply + Forward + Pin + Edit + Delete + Report) */}
-                            {menuOpen && (
-                              <div
-                                className={`kc-msgr-vert-menu ${mine ? 'mine' : 'theirs'}`}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="kc-msgr-vert-menu-time">
-                                  <Clock size={12} />
-                                  <span className="mono">{formatFullDateTime(m.createdAt)}</span>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="kc-fb-popover-item"
-                                  onClick={() => {
-                                    setActiveToolsMsgId(null);
-                                    setReactPickerMsgId((cur) => (cur === m.id ? null : m.id));
-                                  }}
-                                >
-                                  <SmilePlus size={15} />
-                                  <span>ڕیاکشن</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="kc-fb-popover-item"
-                                  onClick={() => {
-                                    onSetEditTarget(null);
-                                    onSetReplyTarget(m);
-                                    setActiveToolsMsgId(null);
-                                  }}
-                                >
-                                  <Reply size={15} />
-                                  <span>{t.reply}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="kc-fb-popover-item"
-                                  onClick={() => {
-                                    onForwardMessage(m);
-                                    setActiveToolsMsgId(null);
-                                  }}
-                                >
-                                  <Forward size={15} />
-                                  <span>فۆروەردکردن</span>
-                                </button>
-                                {canManageChat && (
-                                  <button
-                                    type="button"
-                                    className="kc-fb-popover-item"
-                                    onClick={() => {
-                                      onPinMessage(m.id);
-                                      setActiveToolsMsgId(null);
-                                    }}
-                                  >
-                                    <Pin size={15} />
-                                    <span>پینکردن</span>
-                                  </button>
-                                )}
-                                {(mine || adminAccess) && (
-                                  <button
-                                    type="button"
-                                    className="kc-fb-popover-item"
-                                    onClick={() => {
-                                      onSetReplyTarget(null);
-                                      onSetEditTarget(m);
-                                      onChangeMsgInput(m.text);
-                                      setActiveToolsMsgId(null);
-                                    }}
-                                  >
-                                    <Edit3 size={15} />
-                                    <span>{t.edit}</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="kc-fb-popover-item"
-                                  onClick={() => {
-                                    onReportMessage(m);
-                                    setActiveToolsMsgId(null);
-                                  }}
-                                >
-                                  <Flag size={15} />
-                                  <span>{t.report}</span>
-                                </button>
-                                {(mine || adminAccess) && (
-                                  <button
-                                    type="button"
-                                    className="kc-fb-popover-item danger"
-                                    onClick={() => {
-                                      onDeleteMessage(m);
-                                      setActiveToolsMsgId(null);
-                                    }}
-                                  >
-                                    <Trash2 size={15} />
-                                    <span>{t.delete}</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          {(m.mediaKind === 'video' || m.mediaKind === 'image' || m.mediaKind === 'audio') &&
-                            m.mediaUrl && (
-                              <button
-                                type="button"
-                                className="kc-msgr-forward-fab"
-                                title="ناردن بۆ چاتێکی تر"
-                                onClick={() => onForwardMessage(m)}
-                              >
-                                <Forward size={15} />
-                              </button>
-                            )}
-                        </div>
+                    <div className={`kc-msgr-bubble-wrap ${mine ? 'mine' : 'theirs'}`} style={{ position: 'relative' }}>
+                      {floatingBurst?.msgId === m.id && (
+                        <span key={floatingBurst.key} className="kc-react-float-burst msg" aria-hidden="true">
+                          {floatingBurst.emoji}
+                        </span>
                       )}
 
-                      {/* Bubble Body */}
                       {m.deleted ? (
-                        <div className={`kc-msgr-text-bubble ${mine ? 'mine' : 'theirs'} deleted`}>
+                        <div className={`kc-msgr-text-bubble ${mine ? 'mine' : 'theirs'} deleted ${groupClass}`}>
                           <em>{t.deletedMessage}</em>
                         </div>
                       ) : m.mediaUrl && m.mediaKind === 'audio' ? (
                         <VoiceNoteBubble src={m.mediaUrl} mine={mine} />
                       ) : m.mediaUrl && (m.mediaKind === 'video' || m.mediaKind === 'image') ? (
                         <div
-                          className="kc-msgr-media-card"
+                          className={`kc-msgr-media-card ${groupClass}`}
                           onClick={() => setActiveToolsMsgId((cur) => (cur === m.id ? null : m.id))}
                         >
                           {m.mediaKind === 'image' ? (
@@ -1117,27 +1005,13 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                           )}
 
                           {m.text && <div className="kc-msgr-media-caption">{renderFormattedText(m.text)}</div>}
-
-                          {!mine && (
-                            <button
-                              type="button"
-                              className="kc-msgr-corner-react-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setReactPickerMsgId((cur) => (cur === m.id ? null : m.id));
-                              }}
-                              aria-label="React"
-                            >
-                              <SmilePlus size={15} />
-                            </button>
-                          )}
                         </div>
                       ) : (
                         <div
-                          className={`kc-msgr-text-bubble ${mine ? 'mine' : 'theirs'} ${
+                          className={`kc-msgr-text-bubble ${mine ? 'mine' : 'theirs'} ${groupClass} ${
                             m.text && m.text.length <= 4 && !isMediaOnly ? 'jumbo-check' : ''
                           }`}
-                          style={mine ? { background: accentHex === '#5b7bff' ? '#3b5bff' : accentHex } : undefined}
+                          style={mine ? { background: accentHex === '#5b7bff' ? '#0084ff' : accentHex } : undefined}
                           onClick={() => setActiveToolsMsgId((cur) => (cur === m.id ? null : m.id))}
                         >
                           <div className="kc-post-body">{renderFormattedText(m.text)}</div>
@@ -1145,19 +1019,8 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                       )}
                     </div>
 
-                    {/* Clean Date + Time Footer Under Message Bubble */}
-                    {!m.deleted && (
-                      <div className={`kc-msgr-bubble-meta ${mine ? 'mine' : ''}`}>
-                        <span className="mono">
-                          {formatMsgDate(m.createdAt, lang)} · {formatMsgTime(m.createdAt)}
-                        </span>
-                        {m.editedAt ? <span>· {t.editedTag}</span> : null}
-                        {adminAccess && m.syncStatus === 'queued' ? <span>· {t.queuedBadge}</span> : null}
-                      </div>
-                    )}
-
-                    {/* Single-reaction Pill Badges on Message */}
-                    {reactionPairs.length > 0 && (
+                    {/* Message Reaction Badges */}
+                    {reactionPairs.length > 0 && !m.deleted && (
                       <div className={`kc-msgr-react-badges ${mine ? 'mine' : ''}`}>
                         {reactionPairs.map(([emoji, uids]) => (
                           <button
@@ -1166,13 +1029,172 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                             className={`kc-msgr-react-badge ${
                               uids.includes(currentUser.uid) ? 'active' : ''
                             }`}
-                            onClick={() => onToggleMsgReaction(m, emoji)}
+                            onClick={() => triggerMsgReaction(emoji)}
                           >
                             <span>{emoji}</span>
                             {uids.length > 1 && <span className="mono">{uids.length}</span>}
                           </button>
                         ))}
                       </div>
+                    )}
+
+                    {/* Under-Message Like / React + Menu + Timestamp Row (Messenger Style) */}
+                    {!m.deleted && (
+                      <div className={`kc-msgr-under-row ${mine ? 'mine' : 'theirs'}`}>
+                        <button
+                          type="button"
+                          className={`kc-msgr-under-btn ${myMsgReaction || showReactPicker ? 'active' : ''}`}
+                          aria-label="Like and React"
+                          title="ڵایک و ڕیاکشن"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveToolsMsgId(null);
+                            setReactPickerMsgId((cur) => (cur === m.id ? null : m.id));
+                          }}
+                        >
+                          {myMsgReaction ? (
+                            <span style={{ fontSize: '0.9rem', lineHeight: 1 }}>{myMsgReaction}</span>
+                          ) : (
+                            <ThumbsUp size={13} />
+                          )}
+                          <span>{lang === 'en' ? 'Like' : 'ڵایک'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`kc-msgr-under-btn ${menuOpen ? 'active' : ''}`}
+                          aria-label="Message menu"
+                          title="مینیوی نامە"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReactPickerMsgId(null);
+                            setActiveToolsMsgId((cur) => (cur === m.id ? null : m.id));
+                          }}
+                        >
+                          <MoreHorizontal size={14} />
+                        </button>
+
+                        {(m.mediaKind === 'video' || m.mediaKind === 'image' || m.mediaKind === 'audio') &&
+                          m.mediaUrl && (
+                            <button
+                              type="button"
+                              className="kc-msgr-under-btn"
+                              title="فۆروەردکردن"
+                              onClick={() => onForwardMessage(m)}
+                            >
+                              <Forward size={13} />
+                            </button>
+                          )}
+
+                        <span className="kc-msgr-under-time mono">
+                          {formatMsgTime(m.createdAt)}
+                          {m.editedAt ? ` · ${t.editedTag}` : ''}
+                          {adminAccess && m.syncStatus === 'queued' ? ` · ${t.queuedBadge}` : ''}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Bounded Message Menu (Desktop Popover / Mobile Bottom Sheet) */}
+                    {menuOpen && !m.deleted && (
+                      <>
+                        <div className="kc-sheet-backdrop" onClick={() => setActiveToolsMsgId(null)} />
+                        <div
+                          className={`kc-msgr-vert-menu ${mine ? 'mine' : 'theirs'}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="kc-sheet-handle" />
+                          <div className="kc-msgr-vert-menu-time">
+                            <Clock size={12} />
+                            <span className="mono">{formatFullDateTime(m.createdAt)}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="kc-fb-popover-item"
+                            onClick={() => {
+                              setActiveToolsMsgId(null);
+                              setReactPickerMsgId((cur) => (cur === m.id ? null : m.id));
+                            }}
+                          >
+                            <SmilePlus size={15} />
+                            <span>ڕیاکشن</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-fb-popover-item"
+                            onClick={() => {
+                              onSetEditTarget(null);
+                              onSetReplyTarget(m);
+                              setActiveToolsMsgId(null);
+                            }}
+                          >
+                            <Reply size={15} />
+                            <span>{t.reply}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="kc-fb-popover-item"
+                            onClick={() => {
+                              onForwardMessage(m);
+                              setActiveToolsMsgId(null);
+                            }}
+                          >
+                            <Forward size={15} />
+                            <span>فۆروەردکردن</span>
+                          </button>
+                          {canManageChat && (
+                            <button
+                              type="button"
+                              className="kc-fb-popover-item"
+                              onClick={() => {
+                                onPinMessage(m.id);
+                                setActiveToolsMsgId(null);
+                              }}
+                            >
+                              <Pin size={15} />
+                              <span>پینکردن</span>
+                            </button>
+                          )}
+                          {(mine || adminAccess) && (
+                            <button
+                              type="button"
+                              className="kc-fb-popover-item"
+                              onClick={() => {
+                                onSetReplyTarget(null);
+                                onSetEditTarget(m);
+                                onChangeMsgInput(m.text);
+                                setActiveToolsMsgId(null);
+                              }}
+                            >
+                              <Edit3 size={15} />
+                              <span>{t.edit}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="kc-fb-popover-item"
+                            onClick={() => {
+                              onReportMessage(m);
+                              setActiveToolsMsgId(null);
+                            }}
+                          >
+                            <Flag size={15} />
+                            <span>{t.report}</span>
+                          </button>
+                          {(mine || adminAccess) && (
+                            <button
+                              type="button"
+                              className="kc-fb-popover-item danger"
+                              onClick={() => {
+                                onDeleteMessage(m);
+                                setActiveToolsMsgId(null);
+                              }}
+                            >
+                              <Trash2 size={15} />
+                              <span>{t.delete}</span>
+                            </button>
+                          )}
+                        </div>
+                      </>
                     )}
 
                     {/* Single-Reaction Picker Popover */}
@@ -1182,11 +1204,8 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                           <button
                             key={emoji}
                             type="button"
-                            className="kc-fb-react-pill"
-                            onClick={() => {
-                              onToggleMsgReaction(m, emoji);
-                              setReactPickerMsgId(null);
-                            }}
+                            className={`kc-fb-react-pill ${myMsgReaction === emoji ? 'active' : ''}`}
+                            onClick={() => triggerMsgReaction(emoji)}
                           >
                             <span>{emoji}</span>
                           </button>
@@ -1194,7 +1213,7 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                       </div>
                     )}
 
-                    {/* Seen Avatars under latest message (Matches Screenshots!) */}
+                    {/* Seen Avatars under latest message */}
                     {isLast && seenAvatars.length > 0 && (
                       <div className="kc-msgr-seen-row">
                         {seenAvatars.map((su) => (
