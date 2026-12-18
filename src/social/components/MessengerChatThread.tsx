@@ -297,7 +297,10 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
     return otherUid ? userMap.get(otherUid) : undefined;
   }, [chat, currentUser.uid, userMap]);
 
-  const headerTitle = peerUser ? peerUser.displayName : chat.title;
+  const headerTitle =
+    chat.kind === 'dm'
+      ? peerUser?.displayName || chat.title.replace(/\s*\(@[^)]+\)\s*$/, '')
+      : chat.title;
   const headerAvatarSrc = peerUser ? peerUser.avatarUrl : chat.avatarUrl;
   const headerSubline =
     chat.kind === 'dm'
@@ -305,7 +308,11 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
         ? lang === 'en'
           ? 'Active now'
           : 'ئێستا سەرهێڵە'
-        : `@${peerUser?.username || chat.handle}`
+        : peerUser
+          ? `@${peerUser.username}`
+          : lang === 'en'
+            ? 'Direct message'
+            : 'چاتی تایبەت'
       : `${chat.memberUids.length} ${lang === 'en' ? 'members' : 'ئەندام'}`;
 
   const sharedMediaMessages = useMemo(
@@ -376,7 +383,11 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
             <AvatarImg user={peerUser} name={headerTitle} src={headerAvatarSrc} size={86} />
             <h2 className="kc-msgr-info-title">{headerTitle}</h2>
             <span className="kc-meta-line">
-              @{chat.handle} {chat.inviteCode ? `· ${chat.inviteCode}` : ''}
+              {chat.kind === 'dm'
+                ? peerUser
+                  ? `@${peerUser.username}`
+                  : ''
+                : `@${chat.handle}${chat.inviteCode ? ` · ${chat.inviteCode}` : ''}`}
             </span>
 
             {renameMode && canManageChat && (
@@ -408,9 +419,12 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                 type="button"
                 className="kc-msgr-quick-col"
                 onClick={() => {
-                  const url = buildShareLink({ joinHandle: chat.handle });
+                  const url =
+                    chat.kind === 'dm'
+                      ? buildShareLink({ userHandle: peerUser?.username || '' })
+                      : buildShareLink({ joinHandle: chat.handle });
                   void navigator.clipboard?.writeText(url);
-                  onToast(`${t.copiedToast} (${chat.inviteCode || chat.handle})`);
+                  onToast(`${t.copiedToast}`);
                 }}
               >
                 <span className="kc-msgr-quick-orb">
@@ -638,23 +652,25 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              className="kc-msgr-list-row"
-              onClick={() => {
-                const url = buildShareLink({ joinHandle: chat.handle });
-                void navigator.clipboard?.writeText(url);
-                onToast(t.copiedToast);
-              }}
-            >
-              <Link2 size={20} />
-              <div>
-                <strong>{lang === 'en' ? 'Invite link' : 'لینکی بانگهێشتنامە'}</strong>
-                <span className="kc-meta-line">
-                  {chat.inviteCode ? `On · ${chat.inviteCode}` : `@${chat.handle}`}
-                </span>
-              </div>
-            </button>
+            {chat.kind !== 'dm' && (
+              <button
+                type="button"
+                className="kc-msgr-list-row"
+                onClick={() => {
+                  const url = buildShareLink({ joinHandle: chat.handle });
+                  void navigator.clipboard?.writeText(url);
+                  onToast(t.copiedToast);
+                }}
+              >
+                <Link2 size={20} />
+                <div>
+                  <strong>{lang === 'en' ? 'Invite link' : 'لینکی بانگهێشتنامە'}</strong>
+                  <span className="kc-meta-line">
+                    {chat.inviteCode ? `On · ${chat.inviteCode}` : `@${chat.handle}`}
+                  </span>
+                </div>
+              </button>
+            )}
 
             <div className="kc-msgr-list-divider-label">
               {lang === 'en' ? 'Actions' : 'کردارەکان'}

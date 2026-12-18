@@ -28,6 +28,8 @@ import {
   FIREBASE_RTDB_LIMIT_BYTES,
   QUOTA_LOCK_BYTES,
   SOCIAL_ADMIN_EMAIL,
+  isPhantomDmChat,
+  isPhantomGuestUser,
   normalizeUsername,
 } from '../core/socialCore';
 import { sqliteStore } from '../db/sqliteStore';
@@ -217,14 +219,15 @@ export async function resetKuchatPassword(email: string): Promise<void> {
 }
 
 export async function fetchRemoteUserByUid(uid: string): Promise<SocialUser | null> {
-  if (!db || !uid) return null;
+  if (!db || !uid || uid === 'boot_user' || uid.startsWith('usr_')) return null;
   try {
     const snap = await get(ref(db, `kuchat/users/${uid}`));
     if (!snap.exists()) return null;
     const raw = snap.val() as SocialUser;
     if (!raw || typeof raw !== 'object') return null;
     const user: SocialUser = { ...raw, uid };
-    sqliteStore.upsertUser(user);
+    if (isPhantomGuestUser(user)) return null;
+    sqliteStore.upsertUser(user, true);
     return user;
   } catch {
     return null;
@@ -272,6 +275,7 @@ export function subscribeFirebaseAuth(cb: (user: User | null) => void): () => vo
 
 export async function pushUserRemote(user: SocialUser): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
+  if (isPhantomGuestUser(user)) return;
   const cleanHandle = normalizeUsername(user.username || user.displayName || user.uid);
   const payload = {
     uid: user.uid,
@@ -612,6 +616,7 @@ export async function deleteStoryRemote(storyId: string): Promise<void> {
 
 export async function pushChatRemote(chat: SocialChat): Promise<void> {
   if (!db) throw new Error('Firebase RTDB offline');
+  if (isPhantomDmChat(chat)) return;
   const cleanHandle = normalizeUsername(chat.handle || chat.title || chat.id);
   const inviteCode = (chat.inviteCode || '').trim().toUpperCase();
   await set(ref(db, `kuchat/chats/${chat.id}`), {
@@ -634,11 +639,13 @@ export async function pushChatRemote(chat: SocialChat): Promise<void> {
     updatedAt: chat.updatedAt,
     version: chat.version,
   });
-  if (cleanHandle) {
-    await set(ref(db, `kuchat/chat_handles/${cleanHandle}`), chat.id);
-  }
-  if (inviteCode) {
-    await set(ref(db, `kuchat/chat_invites/${inviteCode}`), chat.id);
+  if (chat.kind !== 'dm') {
+    if (cleanHandle) {
+      await set(ref(db, `kuchat/chat_handles/${cleanHandle}`), chat.id);
+    }
+    if (inviteCode) {
+      await set(ref(db, `kuchat/chat_invites/${inviteCode}`), chat.id);
+    }
   }
 }
 
@@ -851,12 +858,28 @@ export function subscribeKuchatRealtime(
       onValue(
         ref(db, 'kuchat/users'),
         (snap) => {
-          const val = snap.val() as Record<string, SocialUser> | null;
-          if (!val) return;
+          const val = (snap.val() as Record<string, SocialUser> | null) || {};
+          const validRemoteUids = new Set<string>();
           Object.entries(val).forEach(([uid, u]) => {
             if (!u || typeof u !== 'object') return;
-            sqliteStore.upsertUser({ ...u, uid });
+            const full: SocialUser = { ...u, uid };
+            if (isPhantomGuestUser(full)) {
+              if (db && currentUid && currentUid !== 'boot_user' && !currentUid.startsWith('usr_')) {
+                void set(ref(db, `kuchat/users/${uid}`), null).catch(() => {});
+              }
+              sqliteStore.deleteUserLocal(uid);
+              return;
+            }
+            validRemoteUids.add(uid);
+            sqliteStore.upsertUser(full, true);
           });
+          if (validRemoteUids.size > 0) {
+            sqliteStore.listUsers().forEach((lu) => {
+              if (lu.uid !== currentUid && !validRemoteUids.has(lu.uid)) {
+                sqliteStore.deleteUserLocal(lu.uid);
+              }
+            });
+          }
         },
         () => {}
       )
@@ -928,18 +951,53 @@ export function subscribeKuchatRealtime(
       onValue(
         ref(db, 'kuchat/chats'),
         (snap) => {
-          const val = snap.val() as Record<string, SocialChat> | null;
-          if (!val) return;
+          const val = (snap.val() as Record<string, SocialChat> | null) || {};
+          const isRealUser = Boolean(currentUid && currentUid !== 'boot_user' && !currentUid.startsWith('usr_'));
+          const visibleRemoteIds = new Set<string>();
+
           Object.entries(val).forEach(([id, c]) => {
             if (!c || typeof c !== 'object') return;
-            sqliteStore.upsertChat({
+            const members = Array.isArray(c.memberUids) ? c.memberUids : [];
+            const fullChat: SocialChat = {
               ...c,
               id,
               clientId: c.clientId || id,
-              memberUids: Array.isArray(c.memberUids) ? c.memberUids : [],
+              memberUids: members,
               syncStatus: 'synced',
-            });
+            };
+
+            if (isPhantomDmChat(fullChat)) {
+              if (db && isRealUser) {
+                void set(ref(db, `kuchat/chats/${id}`), null).catch(() => {});
+              }
+              sqliteStore.deleteChatLocal(id);
+              return;
+            }
+
+            if (fullChat.kind === 'dm') {
+              if (!isRealUser || !members.includes(currentUid)) {
+                return;
+              }
+            } else if (
+              fullChat.isPrivate &&
+              (!isRealUser ||
+                (!members.includes(currentUid) &&
+                  fullChat.createdBy !== currentUid &&
+                  !(fullChat.adminUids || []).includes(currentUid)))
+            ) {
+              return;
+            }
+
+            visibleRemoteIds.add(id);
+            sqliteStore.upsertChat(fullChat);
           });
+
+          sqliteStore.listChats().forEach((lc) => {
+            if (lc.syncStatus === 'synced' && !visibleRemoteIds.has(lc.id)) {
+              sqliteStore.deleteChatLocal(lc.id);
+            }
+          });
+          sqliteStore.purgePhantomAndDuplicateData(currentUid);
         },
         () => {}
       )
@@ -1371,3 +1429,90 @@ export async function broadcastGlobalNotificationRemote(
   }
   return count;
 }
+
+export async function cleanupPhantomRemoteRecordsRemote(
+  currentUid: string,
+  isAdmin: boolean
+): Promise<number> {
+  let cleaned = sqliteStore.purgePhantomAndDuplicateData(currentUid);
+  const rtdb = db;
+  if (!rtdb || !currentUid || currentUid === 'boot_user' || currentUid.startsWith('usr_')) {
+    return cleaned;
+  }
+
+  try {
+    const [usersSnap, chatsSnap] = await Promise.all([
+      get(ref(rtdb, 'kuchat/users')),
+      get(ref(rtdb, 'kuchat/chats')),
+    ]);
+
+    const ops: Array<Promise<void>> = [];
+
+    if (usersSnap.exists()) {
+      const usersObj = usersSnap.val() as Record<string, SocialUser>;
+      Object.entries(usersObj).forEach(([uid, u]) => {
+        if (!u || typeof u !== 'object' || isPhantomGuestUser({ ...u, uid })) {
+          cleaned++;
+          ops.push(set(ref(rtdb, `kuchat/users/${uid}`), null));
+          if (u?.username) {
+            ops.push(set(ref(rtdb, `kuchat/usernames/${normalizeUsername(u.username)}`), null));
+          }
+        }
+      });
+    }
+
+    if (chatsSnap.exists()) {
+      const chatsObj = chatsSnap.val() as Record<string, SocialChat>;
+      const dmGroups = new Map<string, Array<{ id: string; chat: SocialChat }>>();
+
+      Object.entries(chatsObj).forEach(([id, c]) => {
+        if (!c || typeof c !== 'object') return;
+        const members = Array.isArray(c.memberUids) ? c.memberUids : [];
+        const full: SocialChat = { ...c, id, clientId: c.clientId || id, memberUids: members, syncStatus: 'synced' };
+
+        if (isPhantomDmChat(full)) {
+          cleaned++;
+          ops.push(set(ref(rtdb, `kuchat/chats/${id}`), null));
+          ops.push(set(ref(rtdb, `kuchat/messages/${id}`), null));
+          return;
+        }
+
+        if (full.kind === 'dm' && (isAdmin || members.includes(currentUid))) {
+          const key = [...members].sort().join('__');
+          const arr = dmGroups.get(key) || [];
+          arr.push({ id, chat: full });
+          dmGroups.set(key, arr);
+        }
+      });
+
+      dmGroups.forEach((arr) => {
+        if (arr.length <= 1) return;
+        arr.sort((a, b) => {
+          const aHas = a.chat.lastMessagePreview ? 1 : 0;
+          const bHas = b.chat.lastMessagePreview ? 1 : 0;
+          if (aHas !== bHas) return bHas - aHas;
+          if ((b.chat.lastMessageAt || 0) !== (a.chat.lastMessageAt || 0)) {
+            return (b.chat.lastMessageAt || 0) - (a.chat.lastMessageAt || 0);
+          }
+          return (b.chat.updatedAt || 0) - (a.chat.updatedAt || 0);
+        });
+        arr.slice(1).forEach((dup) => {
+          // Only auto-remove empty duplicate DM rooms so real message history is never lost
+          if (!dup.chat.lastMessagePreview) {
+            cleaned++;
+            ops.push(set(ref(rtdb, `kuchat/chats/${dup.id}`), null));
+            sqliteStore.deleteChatLocal(dup.id);
+          }
+        });
+      });
+    }
+
+    if (ops.length > 0) {
+      await Promise.all(ops);
+    }
+  } catch {
+    // ignore permission or offline issues
+  }
+  return cleaned;
+}
+

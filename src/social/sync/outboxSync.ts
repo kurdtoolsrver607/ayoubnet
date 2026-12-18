@@ -13,6 +13,8 @@ import {
   computeRetryBackoffMs,
   generateClientId,
   isMediaUploadLocked,
+  isPhantomDmChat,
+  isPhantomGuestUser,
 } from '../core/socialCore';
 import {
   deleteOfflineMediaBlob,
@@ -217,6 +219,7 @@ class OutboxSyncManager {
     switch (item.op) {
       case 'UPSERT_USER': {
         const user = payload as unknown as SocialUser;
+        if (isPhantomGuestUser(user)) break;
         await pushUserRemote(user);
         sqliteStore.upsertUser(user);
         break;
@@ -228,6 +231,16 @@ class OutboxSyncManager {
           targetUid: string;
           following: boolean;
         };
+        if (
+          !followerUid ||
+          !targetUid ||
+          followerUid === 'boot_user' ||
+          followerUid.startsWith('usr_') ||
+          targetUid === 'boot_user' ||
+          targetUid.startsWith('usr_')
+        ) {
+          break;
+        }
         await toggleFollowRemote(followerUid, targetUid, following);
         break;
       }
@@ -289,6 +302,7 @@ class OutboxSyncManager {
       case 'CREATE_CHAT':
       case 'UPDATE_CHAT': {
         const chat = { ...(payload as unknown as SocialChat), syncStatus: 'synced' as const };
+        if (isPhantomDmChat(chat)) break;
         await pushChatRemote(chat);
         sqliteStore.upsertChat(chat);
         break;
@@ -296,6 +310,7 @@ class OutboxSyncManager {
 
       case 'JOIN_CHAT': {
         const { chatId, uid } = payload as { chatId: string; uid: string };
+        if (!uid || uid === 'boot_user' || uid.startsWith('usr_')) break;
         await joinChatRemote(chatId, uid);
         break;
       }

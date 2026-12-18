@@ -84,7 +84,10 @@ import {
   formatRelativeTime,
   generateClientId,
   isMediaUploadLocked,
+  isPhantomDmChat,
+  isPhantomGuestUser,
   isUserBanned,
+  makeDeterministicDmId,
   normalizeUsername,
   parseMentions,
 } from './core/socialCore';
@@ -95,6 +98,7 @@ import {
   broadcastGlobalNotificationRemote,
   checkUsersAreFriendsRemote,
   cleanupOldChatMessagesRemote,
+  cleanupPhantomRemoteRecordsRemote,
   deleteChatRemote,
   deleteUserAccountRemote,
   enforceFirebaseCapAutoCleanRemote,
@@ -182,59 +186,31 @@ function readInitialUrlParams() {
   };
 }
 
-function createOrLoadLocalUser(fbUser: User | null): SocialUser {
+function buildTransientBootUser(fbUser?: User | null): SocialUser {
   if (fbUser) {
-    const cached = sqliteStore.getUserByUid(fbUser.uid);
-    if (cached) return cached;
-    const handle = normalizeUsername(fbUser.email?.split('@')[0] || `user_${fbUser.uid.slice(0, 6)}`);
-    const fresh: SocialUser = {
+    const cleanDisplay = (fbUser.displayName || '').trim();
+    const fallbackHandle =
+      normalizeUsername(cleanDisplay) || `u_${fbUser.uid.slice(0, 6).toLowerCase()}`;
+    return {
       uid: fbUser.uid,
-      username: handle,
-      displayName: fbUser.displayName || handle,
+      username: fallbackHandle,
+      displayName: cleanDisplay || fallbackHandle,
       email: fbUser.email || undefined,
       isAdmin: isSocialAdmin(null, fbUser),
       createdAt: Date.now(),
       lastSeenAt: Date.now(),
-      updatedAt: Date.now(),
-      version: 1,
+      updatedAt: 0,
+      version: 0,
     };
-    sqliteStore.upsertUser(fresh);
-    sqliteStore.setMeta('active_uid', fresh.uid);
-    return fresh;
   }
-
-  const savedUid =
-    sqliteStore.getMeta('active_uid') ||
-    (() => {
-      try {
-        return localStorage.getItem('kuchat_guest_uid') || '';
-      } catch {
-        return '';
-      }
-    })();
-
-  if (savedUid) {
-    const existing = sqliteStore.getUserByUid(savedUid);
-    if (existing) return existing;
-  }
-
-  const uid = savedUid || generateClientId('usr');
-  const shortTag = uid.slice(-5).toLowerCase().replace(/[^a-z0-9]/g, 'k');
-  const guest: SocialUser = {
-    uid,
-    username: `kurd_${shortTag}`,
-    displayName: `ئەندامی KUCHAT`,
-    createdAt: Date.now(),
+  return {
+    uid: 'boot_user',
+    username: 'kuchat',
+    displayName: 'KUCHAT',
     lastSeenAt: Date.now(),
-    updatedAt: Date.now(),
-    version: 1,
+    updatedAt: 0,
+    version: 0,
   };
-  sqliteStore.upsertUser(guest);
-  sqliteStore.setMeta('active_uid', uid);
-  try {
-    localStorage.setItem('kuchat_guest_uid', uid);
-  } catch {}
-  return guest;
 }
 
 export const SocialApp: React.FC = () => {
@@ -252,14 +228,7 @@ export const SocialApp: React.FC = () => {
 
   const [fbUser, setFbUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [currentUser, setCurrentUser] = useState<SocialUser>(() => ({
-    uid: 'boot_user',
-    username: 'kuchat_user',
-    displayName: 'KUCHAT',
-    lastSeenAt: Date.now(),
-    updatedAt: Date.now(),
-    version: 1,
-  }));
+  const [currentUser, setCurrentUser] = useState<SocialUser>(() => buildTransientBootUser(null));
 
   const [quota, setQuota] = useState<StorageQuotaState>(() => ({
     usedBytes: 0,
@@ -401,6 +370,11 @@ export const SocialApp: React.FC = () => {
       await sqliteStore.init();
       if (!mounted) return;
 
+      try {
+        localStorage.removeItem('kuchat_guest_uid');
+      } catch {}
+      sqliteStore.purgePhantomAndDuplicateData();
+
       setQuota(sqliteStore.getCachedQuota());
       setSystemSettings(getCachedSystemSettings());
       unsubDb = sqliteStore.subscribeChange(() => {
@@ -412,23 +386,38 @@ export const SocialApp: React.FC = () => {
       unsubAuth = subscribeFirebaseAuth((user) => {
         setFbUser(user);
         setAuthChecked(true);
-        const hadCached = Boolean(user && sqliteStore.getUserByUid(user.uid));
-        const profile = createOrLoadLocalUser(user);
-        setCurrentUser(profile);
-        if (user && !hadCached && navigator.onLine) {
-          void fetchRemoteUserByUid(user.uid).then((remoteProfile) => {
-            if (mounted && remoteProfile) {
-              setCurrentUser(remoteProfile);
-            }
-          });
+        if (!user) {
+          setCurrentUser(buildTransientBootUser(null));
+          return;
         }
+
+        sqliteStore.setMeta('active_uid', user.uid);
+        sqliteStore.purgePhantomAndDuplicateData(user.uid);
+        const cached = sqliteStore.getUserByUid(user.uid);
+        const initialProfile = cached && !isPhantomGuestUser(cached) ? cached : buildTransientBootUser(user);
+        setCurrentUser(initialProfile);
+
         if (navigator.onLine) {
+          void fetchRemoteUserByUid(user.uid).then((remoteProfile) => {
+            if (!mounted) return;
+            if (remoteProfile) {
+              setCurrentUser(remoteProfile);
+            } else if (!cached) {
+              const createdFallback: SocialUser = {
+                ...initialProfile,
+                updatedAt: Date.now(),
+                version: 1,
+              };
+              sqliteStore.upsertUser(createdFallback);
+              setCurrentUser(createdFallback);
+            }
+            void cleanupPhantomRemoteRecordsRemote(user.uid, isSocialAdmin(remoteProfile || initialProfile, user));
+          });
           void outboxSync.flushQueue(false);
         }
       });
 
-      const initialUser = createOrLoadLocalUser(null);
-      setCurrentUser(initialUser);
+      setCurrentUser(buildTransientBootUser(null));
       setReady(true);
 
       if (navigator.onLine) {
@@ -608,8 +597,62 @@ export const SocialApp: React.FC = () => {
   // Queries derived from SQLite (re-evaluated on dbTick)
   const posts = useMemo<SocialPost[]>(() => (ready ? sqliteStore.listPosts(120) : []), [ready, dbTick]);
   const stories = useMemo<SocialStory[]>(() => (ready ? sqliteStore.listActiveStories() : []), [ready, dbTick]);
-  const chats = useMemo<SocialChat[]>(() => (ready ? sqliteStore.listChats() : []), [ready, dbTick]);
-  const users = useMemo<SocialUser[]>(() => (ready ? sqliteStore.listUsers() : []), [ready, dbTick]);
+  const users = useMemo<SocialUser[]>(() => {
+    if (!ready) return [];
+    const seenUids = new Set<string>();
+    return sqliteStore.listUsers().filter((u) => {
+      if (isPhantomGuestUser(u) || seenUids.has(u.uid)) return false;
+      seenUids.add(u.uid);
+      return true;
+    });
+  }, [ready, dbTick]);
+
+  const chats = useMemo<SocialChat[]>(() => {
+    if (!ready) return [];
+    const raw = sqliteStore.listChats();
+    const isRealMe = Boolean(currentUser.uid && currentUser.uid !== 'boot_user' && !currentUser.uid.startsWith('usr_'));
+    const adminMe = isSocialAdmin(currentUser, fbUser);
+    const nonDmChats: SocialChat[] = [];
+    const dmByPeer = new Map<string, SocialChat>();
+
+    raw.forEach((c) => {
+      if (isPhantomDmChat(c)) return;
+      if (c.kind !== 'dm') {
+        if (
+          c.isPrivate &&
+          !adminMe &&
+          (!isRealMe ||
+            (!c.memberUids.includes(currentUser.uid) &&
+              c.createdBy !== currentUser.uid &&
+              !(c.adminUids || []).includes(currentUser.uid)))
+        ) {
+          return;
+        }
+        nonDmChats.push(c);
+        return;
+      }
+
+      if (!isRealMe || !c.memberUids.includes(currentUser.uid)) return;
+      const peerUid = c.memberUids.find((id) => id !== currentUser.uid);
+      if (!peerUid || peerUid === 'boot_user' || peerUid.startsWith('usr_')) return;
+
+      const existing = dmByPeer.get(peerUid);
+      if (!existing) {
+        dmByPeer.set(peerUid, c);
+        return;
+      }
+      const curScore = (c.lastMessagePreview ? 1_000_000_000_000 : 0) + (c.lastMessageAt || 0);
+      const exScore = (existing.lastMessagePreview ? 1_000_000_000_000 : 0) + (existing.lastMessageAt || 0);
+      if (curScore > exScore) {
+        dmByPeer.set(peerUid, c);
+      }
+    });
+
+    return [...nonDmChats, ...dmByPeer.values()].sort(
+      (a, b) => (b.lastMessageAt || b.updatedAt || 0) - (a.lastMessageAt || a.updatedAt || 0)
+    );
+  }, [ready, dbTick, currentUser, fbUser]);
+
   const reports = useMemo<SocialReport[]>(() => (ready ? sqliteStore.listReports() : []), [ready, dbTick]);
   const notifications = useMemo<SocialNotification[]>(
     () => (ready ? sqliteStore.listNotifications(currentUser.uid) : []),
@@ -1877,9 +1920,13 @@ export const SocialApp: React.FC = () => {
     if (!clean) return;
 
     let targetChat = sqliteStore.findChatByHandle(clean);
+    if (targetChat && targetChat.kind === 'dm') targetChat = null;
     if (!targetChat && isOnline) {
-      targetChat = await findRemoteChatByHandle(clean);
-      if (targetChat) sqliteStore.upsertChat(targetChat);
+      const remoteChat = await findRemoteChatByHandle(clean);
+      if (remoteChat && remoteChat.kind !== 'dm') {
+        targetChat = remoteChat;
+        sqliteStore.upsertChat(targetChat);
+      }
     }
 
     if (targetChat) {
@@ -2016,16 +2063,30 @@ export const SocialApp: React.FC = () => {
   };
 
   const handleStartDmByUsername = async (rawHandle: string) => {
+    if (!fbUser || isPhantomGuestUser(currentUser)) {
+      showToast('سەرەتا بچۆ ژوورەوە بۆ دەستپێکردنی چات');
+      return;
+    }
     const clean = normalizeUsername(rawHandle);
     if (!clean) return;
 
     let peer = sqliteStore.getUserByUsername(clean);
     if (!peer && isOnline) {
       peer = await findRemoteUserByUsername(clean);
-      if (peer) sqliteStore.upsertUser(peer);
+      if (peer && !isPhantomGuestUser(peer)) sqliteStore.upsertUser(peer, true);
     }
 
-    if (peer && isPeerBlockedByDmPrivacy(peer)) {
+    if (!peer || isPhantomGuestUser(peer)) {
+      showToast(`بەکارهێنەر @${clean} نەدۆزرایەوە`);
+      return;
+    }
+
+    if (peer.uid === currentUser.uid) {
+      showToast('ناتوانیت چات لەگەڵ هەژماری خۆت بکەیت');
+      return;
+    }
+
+    if (isPeerBlockedByDmPrivacy(peer)) {
       const remoteFriends = isOnline ? await checkUsersAreFriendsRemote(currentUser.uid, peer.uid) : false;
       if (remoteFriends) {
         setFriendUids((prev) => (prev.includes(peer!.uid) ? prev : [...prev, peer!.uid]));
@@ -2036,24 +2097,24 @@ export const SocialApp: React.FC = () => {
       }
     }
 
-    const dmHandle = peer ? [currentUser.username, peer.username].sort().join('_dm_') : `dm_${clean}`;
-    const existingDm = sqliteStore.findChatByHandle(dmHandle) || sqliteStore.findChatByHandle(clean);
+    const existingDm = sqliteStore.findDmChatBetween(currentUser.uid, peer.uid);
     if (existingDm) {
       setActiveChatId(existingDm.id);
       setActiveTab('chats');
+      setJoinHandleInput('');
       return;
     }
 
-    const clientId = generateClientId('dm');
+    const detId = makeDeterministicDmId(currentUser.uid, peer.uid);
     const now = Date.now();
     const dmChat: SocialChat = {
-      id: clientId,
-      clientId,
+      id: detId,
+      clientId: detId,
       kind: 'dm',
-      title: peer ? `${peer.displayName} (@${peer.username})` : `@${clean}`,
-      handle: dmHandle,
+      title: peer.displayName,
+      handle: detId,
       createdBy: currentUser.uid,
-      memberUids: peer ? [currentUser.uid, peer.uid] : [currentUser.uid],
+      memberUids: [currentUser.uid, peer.uid],
       lastMessagePreview: '',
       lastMessageAt: now,
       updatedAt: now,
@@ -2068,7 +2129,7 @@ export const SocialApp: React.FC = () => {
     await outboxSync.enqueueAndMaybeSync({
       op: 'CREATE_CHAT',
       entityId: dmChat.id,
-      clientId,
+      clientId: detId,
       payload: dmChat,
     });
   };
@@ -3635,21 +3696,20 @@ export const SocialApp: React.FC = () => {
                       });
 
                       const matchingFollowedToStart = followedUsersList.filter((u) => {
-                        if (q) {
-                          const hit =
-                            u.displayName.toLowerCase().includes(q) ||
-                            u.username.toLowerCase().includes(q);
-                          if (!hit) return false;
-                        }
-                        // Show even if they have a chat when searching, or only unchatted if not searching
-                        if (q) return true;
                         const hasDm = chats.some(
                           (ch) =>
                             ch.kind === 'dm' &&
                             ch.memberUids.includes(u.uid) &&
                             ch.memberUids.includes(currentUser.uid)
                         );
-                        return !hasDm;
+                        if (hasDm) return false;
+                        if (q) {
+                          return (
+                            u.displayName.toLowerCase().includes(q) ||
+                            u.username.toLowerCase().includes(q)
+                          );
+                        }
+                        return true;
                       });
 
                       return (
@@ -3660,7 +3720,10 @@ export const SocialApp: React.FC = () => {
                                 ? ch.memberUids.find((id) => id !== currentUser.uid)
                                 : undefined;
                             const peer = peerUid ? userMap.get(peerUid) : undefined;
-                            const title = peer ? peer.displayName : ch.title;
+                            const title =
+                              ch.kind === 'dm'
+                                ? peer?.displayName || ch.title.replace(/\s*\(@[^)]+\)\s*$/, '')
+                                : ch.title;
                             const avatarSrc = peer ? peer.avatarUrl : ch.avatarUrl;
                             const muted = mutedChats.includes(ch.id);
                             const formattedClock = (() => {
@@ -3707,7 +3770,16 @@ export const SocialApp: React.FC = () => {
                                     <span className="kc-msgr-list-time">{formattedClock}</span>
                                   </div>
                                   <div className="kc-msgr-list-preview">
-                                    <span>{ch.lastMessagePreview || `@${ch.handle}`}</span>
+                                    <span>
+                                      {ch.lastMessagePreview ||
+                                        (ch.kind === 'dm'
+                                          ? peer
+                                            ? `@${peer.username}`
+                                            : lang === 'en'
+                                              ? 'Direct message'
+                                              : 'نامە بنێرە'
+                                          : `@${ch.handle}`)}
+                                    </span>
                                   </div>
                                 </div>
                               </button>
@@ -3818,7 +3890,10 @@ export const SocialApp: React.FC = () => {
                         setReportDraft({
                           targetType: 'chat',
                           targetId: activeChat.id,
-                          preview: `${activeChat.title} (@${activeChat.handle})`,
+                          preview:
+                            activeChat.kind === 'dm'
+                              ? activeChat.title.replace(/\s*\(@[^)]+\)\s*$/, '')
+                              : `${activeChat.title} (@${activeChat.handle})`,
                         })
                       }
                       onToggleSearch={() => setShowChatSearch((v) => !v)}
@@ -4159,18 +4234,35 @@ export const SocialApp: React.FC = () => {
               {chats.length === 0 ? (
                 <span className="kc-meta-line">{t.noResults}</span>
               ) : (
-                chats.map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    className="kc-chat-item"
-                    style={{ border: '1px solid var(--kc-border)' }}
-                    onClick={() => void handleForwardMessage(forwardTarget, ch)}
-                  >
-                    <strong>{ch.title}</strong>
-                    <span className="kc-meta-line">@{ch.handle}</span>
-                  </button>
-                ))
+                chats.map((ch) => {
+                  const peerUid =
+                    ch.kind === 'dm' ? ch.memberUids.find((id) => id !== currentUser.uid) : undefined;
+                  const peer = peerUid ? userMap.get(peerUid) : undefined;
+                  const label =
+                    ch.kind === 'dm'
+                      ? peer?.displayName || ch.title.replace(/\s*\(@[^)]+\)\s*$/, '')
+                      : ch.title;
+                  const sub =
+                    ch.kind === 'dm'
+                      ? peer
+                        ? `@${peer.username}`
+                        : lang === 'en'
+                          ? 'Direct message'
+                          : 'چاتی تایبەت'
+                      : `@${ch.handle}`;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className="kc-chat-item"
+                      style={{ border: '1px solid var(--kc-border)' }}
+                      onClick={() => void handleForwardMessage(forwardTarget, ch)}
+                    >
+                      <strong>{label}</strong>
+                      <span className="kc-meta-line">{sub}</span>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>

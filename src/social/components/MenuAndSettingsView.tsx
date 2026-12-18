@@ -593,9 +593,11 @@ export const MenuAndSettingsView: React.FC<MenuAndSettingsViewProps> = ({
               {chats.slice(0, 20).map((ch) => (
                 <div key={ch.id} className="kc-comment-item kc-roster-row">
                   <div>
-                    <strong>{ch.title}</strong>
+                    <strong>
+                      {ch.kind === 'dm' ? ch.title.replace(/\s*\(@[^)]+\)\s*$/, '') : ch.title}
+                    </strong>
                     <span className="kc-meta-line">
-                      @{ch.handle} · {ch.kind} · {ch.memberUids.length} ئەندام
+                      {ch.kind === 'dm' ? 'چاتی تایبەت' : `@${ch.handle}`} · {ch.kind} · {ch.memberUids.length} ئەندام
                     </span>
                   </div>
                   <div className="kc-btn-row">

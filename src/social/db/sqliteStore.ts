@@ -11,6 +11,8 @@ import {
   type SocialUser,
   type StorageQuotaState,
   QUOTA_LOCK_BYTES,
+  isPhantomDmChat,
+  isPhantomGuestUser,
   normalizeUsername,
   resolveLwwConflict,
 } from '../core/socialCore';
@@ -473,21 +475,29 @@ export class KuchatSqliteStore {
   }
 
   // ---------- USERS ----------
-  public upsertUser(user: SocialUser): void {
+  public upsertUser(user: SocialUser, authoritativeRemote = false): void {
+    if (isPhantomGuestUser(user)) return;
     const normalized: SocialUser = {
       ...user,
       username: normalizeUsername(user.username || user.displayName || user.uid),
     };
     if (!this.db) {
       const existing = this.memUsers.get(normalized.uid);
-      if (!existing || resolveLwwConflict(existing, normalized) === 'remote') {
+      if (!existing || authoritativeRemote || resolveLwwConflict(existing, normalized) === 'remote') {
         this.memUsers.set(normalized.uid, normalized);
         this.emitChange();
       }
       return;
     }
     const existing = this.getUserByUid(normalized.uid);
-    if (existing && resolveLwwConflict(existing, normalized) === 'local') return;
+    if (existing) {
+      const hasPendingLocalUserWrite =
+        authoritativeRemote &&
+        this.listOutbox().some((ob) => ob.op === 'UPSERT_USER' && ob.entityId === normalized.uid);
+      if ((!authoritativeRemote || hasPendingLocalUserWrite) && resolveLwwConflict(existing, normalized) === 'local') {
+        return;
+      }
+    }
 
     const extraJson = JSON.stringify({
       blocked: Boolean(normalized.blocked),
@@ -593,10 +603,14 @@ export class KuchatSqliteStore {
   }
 
   public listUsers(): SocialUser[] {
-    if (!this.db) return Array.from(this.memUsers.values()).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
-    return this.queryAll<Record<string, SqlValue>>('SELECT * FROM users ORDER BY last_seen_at DESC LIMIT 200').map(
-      (r) => this.mapUserRow(r)
-    );
+    if (!this.db) {
+      return Array.from(this.memUsers.values())
+        .filter((u) => !isPhantomGuestUser(u))
+        .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    }
+    return this.queryAll<Record<string, SqlValue>>('SELECT * FROM users ORDER BY last_seen_at DESC LIMIT 200')
+      .map((r) => this.mapUserRow(r))
+      .filter((u) => !isPhantomGuestUser(u));
   }
 
   public deleteUserLocal(uid: string): void {
@@ -960,6 +974,7 @@ export class KuchatSqliteStore {
 
   // ---------- CHATS & GROUPS ----------
   public upsertChat(chat: SocialChat): void {
+    if (isPhantomDmChat(chat)) return;
     const normalizedHandle = normalizeUsername(chat.handle || chat.title || chat.id);
     const clean: SocialChat = { ...chat, handle: normalizedHandle };
     if (!this.db) {
@@ -1018,11 +1033,15 @@ export class KuchatSqliteStore {
 
   public listChats(): SocialChat[] {
     if (!this.db) {
-      return Array.from(this.memChats.values()).sort((a, b) => b.lastMessageAt - a.lastMessageAt);
+      return Array.from(this.memChats.values())
+        .filter((c) => !isPhantomDmChat(c))
+        .sort((a, b) => b.lastMessageAt - a.lastMessageAt);
     }
     return this.queryAll<Record<string, SqlValue>>(
       'SELECT * FROM chats ORDER BY last_message_at DESC, updated_at DESC'
-    ).map((r) => this.mapChatRow(r));
+    )
+      .map((r) => this.mapChatRow(r))
+      .filter((c) => !isPhantomDmChat(c));
   }
 
   public getChatById(chatId: string): SocialChat | null {
@@ -1041,6 +1060,117 @@ export class KuchatSqliteStore {
     }
     const rows = this.queryAll<Record<string, SqlValue>>('SELECT * FROM chats WHERE handle = ? LIMIT 1', [clean]);
     return rows[0] ? this.mapChatRow(rows[0]) : null;
+  }
+
+  public findDmChatBetween(uidA: string, uidB: string): SocialChat | null {
+    if (!uidA || !uidB || uidA === uidB) return null;
+    const matches = this.listChats().filter(
+      (c) => c.kind === 'dm' && c.memberUids.includes(uidA) && c.memberUids.includes(uidB)
+    );
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => {
+      const aHas = a.lastMessagePreview ? 1 : 0;
+      const bHas = b.lastMessagePreview ? 1 : 0;
+      if (aHas !== bHas) return bHas - aHas;
+      if ((b.lastMessageAt || 0) !== (a.lastMessageAt || 0)) return (b.lastMessageAt || 0) - (a.lastMessageAt || 0);
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    return matches[0];
+  }
+
+  public purgePhantomAndDuplicateData(currentUid?: string): number {
+    let removed = 0;
+    const activeUid = currentUid && currentUid !== 'boot_user' && !currentUid.startsWith('usr_') ? currentUid : '';
+
+    if (!this.db) {
+      for (const [uid, u] of this.memUsers.entries()) {
+        if (isPhantomGuestUser(u)) {
+          this.memUsers.delete(uid);
+          removed++;
+        }
+      }
+      const dmGroups = new Map<string, SocialChat[]>();
+      for (const [id, c] of this.memChats.entries()) {
+        if (isPhantomDmChat(c) || (activeUid && c.kind === 'dm' && !c.memberUids.includes(activeUid))) {
+          this.memChats.delete(id);
+          removed++;
+          continue;
+        }
+        if (c.kind === 'dm') {
+          const key = [...c.memberUids].sort().join('__');
+          const arr = dmGroups.get(key) || [];
+          arr.push(c);
+          dmGroups.set(key, arr);
+        }
+      }
+      dmGroups.forEach((arr) => {
+        if (arr.length <= 1) return;
+        arr.sort((a, b) => {
+          const aHas = a.lastMessagePreview ? 1 : 0;
+          const bHas = b.lastMessagePreview ? 1 : 0;
+          if (aHas !== bHas) return bHas - aHas;
+          return (b.lastMessageAt || 0) - (a.lastMessageAt || 0);
+        });
+        const keep = arr[0];
+        arr.slice(1).forEach((dup) => {
+          for (const [mk, m] of this.memMessages.entries()) {
+            if (m.chatId === dup.id) {
+              this.memMessages.set(mk, { ...m, chatId: keep.id });
+            }
+          }
+          this.memChats.delete(dup.id);
+          removed++;
+        });
+      });
+      if (removed > 0) this.emitChange();
+      return removed;
+    }
+
+    const allUsers = this.queryAll<Record<string, SqlValue>>('SELECT * FROM users').map((r) => this.mapUserRow(r));
+    allUsers.forEach((u) => {
+      if (isPhantomGuestUser(u)) {
+        this.runSql('DELETE FROM users WHERE uid = ?', [u.uid]);
+        this.runSql('DELETE FROM follows WHERE follower_uid = ? OR following_uid = ?', [u.uid, u.uid]);
+        removed++;
+      }
+    });
+
+    const allChats = this.queryAll<Record<string, SqlValue>>('SELECT * FROM chats').map((r) => this.mapChatRow(r));
+    const dmGroups = new Map<string, SocialChat[]>();
+    allChats.forEach((c) => {
+      if (isPhantomDmChat(c) || (activeUid && c.kind === 'dm' && !c.memberUids.includes(activeUid))) {
+        this.runSql('DELETE FROM messages WHERE chat_id = ?', [c.id]);
+        this.runSql('DELETE FROM chats WHERE id = ?', [c.id]);
+        removed++;
+        return;
+      }
+      if (c.kind === 'dm') {
+        const key = [...c.memberUids].sort().join('__');
+        const arr = dmGroups.get(key) || [];
+        arr.push(c);
+        dmGroups.set(key, arr);
+      }
+    });
+
+    dmGroups.forEach((arr) => {
+      if (arr.length <= 1) return;
+      arr.sort((a, b) => {
+        const aHas = a.lastMessagePreview ? 1 : 0;
+        const bHas = b.lastMessagePreview ? 1 : 0;
+        if (aHas !== bHas) return bHas - aHas;
+        if ((b.lastMessageAt || 0) !== (a.lastMessageAt || 0)) return (b.lastMessageAt || 0) - (a.lastMessageAt || 0);
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+      const keep = arr[0];
+      arr.slice(1).forEach((dup) => {
+        this.runSql('UPDATE messages SET chat_id = ? WHERE chat_id = ?', [keep.id, dup.id]);
+        this.runSql('DELETE FROM chats WHERE id = ?', [dup.id]);
+        removed++;
+      });
+    });
+
+    if (removed > 0) this.schedulePersist();
+    return removed;
   }
 
   public deleteChatLocal(chatId: string): void {

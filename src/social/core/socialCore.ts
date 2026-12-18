@@ -540,3 +540,43 @@ export function formatBanRemaining(u?: SocialUser | null): string {
   return `${diffDays} ڕۆژ ماوە (تا ${dateStr})`;
 }
 
+export function isPhantomGuestUser(
+  u?: Pick<SocialUser, 'uid' | 'username' | 'displayName'> | null
+): boolean {
+  if (!u || !u.uid) return true;
+  if (u.uid === 'boot_user' || u.uid.startsWith('usr_')) return true;
+  const uname = normalizeUsername(u.username || '');
+  const dname = (u.displayName || '').trim();
+  if (uname === 'kuchat_user') return true;
+  if (uname.startsWith('kurd_') && (!dname || dname === 'ئەندامی KUCHAT' || dname === 'KUCHAT')) {
+    return true;
+  }
+  return false;
+}
+
+export function isPhantomDmChat(
+  c?: Pick<SocialChat, 'id' | 'kind' | 'handle' | 'title' | 'memberUids'> | null
+): boolean {
+  if (!c) return true;
+  if (c.kind !== 'dm') return false;
+  const members = Array.isArray(c.memberUids) ? c.memberUids.filter(Boolean) : [];
+  if (members.length < 2) return true;
+  if (members.some((id) => id === 'boot_user' || id.startsWith('usr_'))) return true;
+  const h = (c.handle || '').toLowerCase();
+  if (h.startsWith('kuchat_dm_') || h.includes('_dm_kurd_') || h.startsWith('dm_kurd_')) {
+    return true;
+  }
+  return false;
+}
+
+export function makeDeterministicDmId(uidA: string, uidB: string): string {
+  const pair = [uidA.trim(), uidB.trim()].sort();
+  return `dm_${pair[0]}__${pair[1]}`;
+}
+
+export function isInternalDmHandle(handle?: string): boolean {
+  if (!handle) return false;
+  const h = handle.toLowerCase();
+  return h.includes('_dm_') || h.startsWith('dm_');
+}
+
