@@ -13,142 +13,27 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Ayoubi Cashier" />
   <link rel="icon" type="image/svg+xml" href="/cashier/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/cashier/pwa-192x192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/cashier/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/cashier/icon.svg" />
   <link rel="manifest" href="/cashier/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" />
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: #080d16;
-      color: #f1f5f9;
-      font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, sans-serif;
-      min-height: 100vh;
-    }
-    .cx-boot {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      text-align: center;
-      padding: 24px;
-    }
-    .cx-boot-err {
-      max-width: 520px;
-      margin-top: 8px;
-      padding: 12px 16px;
-      border-radius: 12px;
-      background: rgba(244, 63, 94, 0.14);
-      border: 1px solid rgba(244, 63, 94, 0.4);
-      color: #fda4af;
-      font-size: 0.82rem;
-      direction: ltr;
-      word-break: break-word;
-    }
-  </style>
+  <link rel="stylesheet" href="/cashier/cashier.css?v=4" />
+  <!-- Firebase Compat SDKs (100% Static — Zero Build Step Required on GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
 </head>
 <body>
   <div id="cashier-root">
-    <div class="cx-boot">
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;">
       <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#059669);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.5rem;color:#fff;">
         A
       </div>
       <div style="font-size:1.25rem;font-weight:800;letter-spacing:-0.02em;">Ayoubi Cashier</div>
-      <div id="cx-boot-status" style="font-size:0.86rem;color:#8fa0b8;">دەستپێکردنی سیستمی کاشێر...</div>
+      <div style="font-size:0.86rem;color:#8fa0b8;">دەستپێکردنی سیستمی کاشێر...</div>
     </div>
   </div>
-
-  <script type="module">
-    function showBootError(msg) {
-      var st = document.getElementById('cx-boot-status');
-      if (st) {
-        st.textContent = 'هەڵە لە کردنەوەی سیستمەکە';
-        st.style.color = '#fda4af';
-      }
-      var root = document.querySelector('.cx-boot');
-      if (root && !document.getElementById('cx-boot-err-box')) {
-        var box = document.createElement('div');
-        box.id = 'cx-boot-err-box';
-        box.className = 'cx-boot-err';
-        box.textContent = String(msg || 'Unknown boot error');
-        root.appendChild(box);
-      }
-    }
-
-    function loadCss(href) {
-      if (document.querySelector('link[href="' + href + '"]')) return;
-      var cssLink = document.createElement('link');
-      cssLink.rel = 'stylesheet';
-      cssLink.href = href;
-      document.head.appendChild(cssLink);
-    }
-
-    async function ensureReactRefreshInDev() {
-      if (window.$RefreshReg$ && window.$RefreshSig$) return;
-      try {
-        var mod = await import('/@react-refresh');
-        var RefreshRuntime = mod.default || mod;
-        if (RefreshRuntime && typeof RefreshRuntime.injectIntoGlobalHook === 'function') {
-          RefreshRuntime.injectIntoGlobalHook(window);
-          window.$RefreshReg$ = function () {};
-          window.$RefreshSig$ = function () { return function (type) { return type; }; };
-          window.__vite_plugin_react_preamble_installed__ = true;
-        }
-      } catch (_e) {
-        // Production static host — no @react-refresh endpoint
-      }
-    }
-
-    async function boot() {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/cashier/sw.js', { scope: '/cashier/' }).catch(function () {});
-      }
-
-      var host = location.hostname || '';
-      var isViteDev = (
-        location.port === '3000' ||
-        host === 'localhost' ||
-        host === '127.0.0.1' ||
-        host.indexOf('ais-dev-') === 0
-      );
-
-      if (isViteDev) {
-        await ensureReactRefreshInDev();
-        try {
-          await import('/src/cashier/main.tsx');
-          return;
-        } catch (devErr) {
-          console.warn('Dev module failed, falling back to self-contained bundle:', devErr);
-        }
-      }
-
-      // Production (ayoubi.site, ais-pre-*, offline PWA): single self-contained bundle with zero missing chunks
-      var candidates = [
-        { css: '/cashier/bundle.css', js: '/cashier/bundle.js' },
-        { css: '/assets/cashier.css', js: '/assets/cashier.js' },
-      ];
-      var lastErr = null;
-      for (var i = 0; i < candidates.length; i++) {
-        try {
-          loadCss(candidates[i].css);
-          await import(candidates[i].js);
-          return;
-        } catch (err) {
-          lastErr = err;
-          console.warn('Bundle load failed for', candidates[i].js, err);
-        }
-      }
-      showBootError(lastErr && lastErr.message ? lastErr.message : lastErr);
-    }
-
-    boot().catch(function (err) {
-      showBootError(err && err.message ? err.message : err);
-    });
-  </script>
+  <script src="/cashier/standalone.js?v=4" defer></script>
 </body>
 </html>

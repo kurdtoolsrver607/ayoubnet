@@ -19,13 +19,14 @@ export default defineConfig({
     cssCodeSplit: false,
     rollupOptions: {
       input: './src/cashier/main.tsx',
+      external: ['/K24KurdishBold-Bold-1.ttf'],
       output: {
         format: 'es',
         inlineDynamicImports: true,
         entryFileNames: 'bundle.js',
         assetFileNames: (info) => {
           if (info.name && info.name.endsWith('.css')) return 'bundle.css';
-          return 'asset-[name][extname]';
+          return '[name][extname]';
         },
       },
     },

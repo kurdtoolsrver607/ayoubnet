@@ -95,12 +95,20 @@ export const CashierApp: React.FC = () => {
 
 const MainCashierWorkspace: React.FC = () => {
   const [lang, setLang] = useState<CashierLang>(() => {
-    const saved = localStorage.getItem(LANG_KEY);
-    return saved === 'ar' || saved === 'en' ? saved : 'ku';
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      return saved === 'ar' || saved === 'en' ? saved : 'ku';
+    } catch {
+      return 'ku';
+    }
   });
   const [theme, setTheme] = useState<CashierTheme>(() => {
-    const saved = localStorage.getItem(THEME_KEY);
-    return saved === 'light' || saved === 'contrast' ? saved : 'dark';
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === 'light' || saved === 'contrast' ? saved : 'dark';
+    } catch {
+      return 'dark';
+    }
   });
 
   const t = useMemo(() => getDict(lang), [lang]);

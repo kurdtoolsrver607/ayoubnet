@@ -1,9 +1,11 @@
-const CACHE_NAME = 'ayoubi-cashier-v3';
+const CACHE_NAME = 'ayoubi-cashier-v4';
 const CORE_ASSETS = [
+  '/cashier/',
+  '/cashier/index.html',
+  '/cashier/cashier.css',
+  '/cashier/standalone.js',
   '/cashier/manifest.webmanifest',
-  '/cashier/icon.svg',
-  '/cashier/bundle.js',
-  '/cashier/bundle.css'
+  '/cashier/icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,29 +29,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (
-    url.pathname.startsWith('/src/') ||
-    url.pathname.startsWith('/@') ||
-    url.pathname.startsWith('/node_modules/')
-  ) {
-    return;
-  }
   if (!url.pathname.startsWith('/cashier')) return;
-
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put('/cashier/index.html', copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match('/cashier/index.html'))
-    );
-    return;
-  }
 
   event.respondWith(
     fetch(req)
@@ -60,6 +40,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

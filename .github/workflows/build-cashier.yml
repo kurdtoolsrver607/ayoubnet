@@ -1,0 +1,63 @@
+name: Build Cashier Bundle
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'src/cashier/**'
+      - 'src/firebase.ts'
+      - 'cashier/index.html'
+      - 'cashier/sw.js'
+      - 'cashier/manifest.webmanifest'
+      - 'vite.cashier.config.ts'
+      - 'package.json'
+      - 'scripts/generate-cashier-icons.mjs'
+      - '.github/workflows/build-cashier.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-cashier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate PWA icons
+        run: node scripts/generate-cashier-icons.mjs
+
+      - name: Build self-contained Cashier bundle
+        run: |
+          npx vite build --config vite.cashier.config.ts
+          mkdir -p cashier public/cashier assets public/assets
+          cp dist-cashier/bundle.js cashier/bundle.js
+          cp dist-cashier/bundle.css cashier/bundle.css
+          cp dist-cashier/bundle.js assets/cashier.js
+          cp dist-cashier/bundle.css assets/cashier.css
+          cp dist-cashier/bundle.js public/assets/cashier.js
+          cp dist-cashier/bundle.css public/assets/cashier.css
+          cp cashier/*.png public/cashier/ 2>/dev/null || true
+
+      - name: Commit built Cashier files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f cashier/bundle.js cashier/bundle.css cashier/pwa-192x192.png cashier/pwa-512x512.png cashier/pwa-maskable-512x512.png cashier/apple-touch-icon.png assets/cashier.js assets/cashier.css public/assets/cashier.js public/assets/cashier.css public/cashier/
+          if git diff --cached --quiet; then
+            echo "Cashier bundle is already up to date."
+          else
+            git commit -m "chore: build self-contained cashier bundle [skip ci]"
+            git push
+          fi

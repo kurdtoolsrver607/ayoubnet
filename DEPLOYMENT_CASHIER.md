@@ -6,15 +6,20 @@
 - **Cloud Sync & Auth:** Firebase Authentication + Realtime Database (`cashier/*` node on project `myapp-59c7a`), strictly locked to **`tafteshok@gmail.com`**.
 - **Secret Admin Access:** No visible "Admin Login" link exists on the cashier UI. Triple-click **`2027`** in the footer within **1,500 ms** to open the Admin sign-in dialog.
 
-## 2. Build & Copy Static Files
+## 2. Build & Copy Static Files (Automated via GitHub Actions)
+This repo includes **`.github/workflows/build-cashier.yml`**, which automatically runs `vite build --config vite.cashier.config.ts` and commits `cashier/bundle.js`, `cashier/bundle.css`, and the PNG icons straight back to your branch whenever you push changes.
+- **One-time GitHub setting:** Open your GitHub repository → **Settings → Actions → General → Workflow permissions** → select **Read and write permissions** → **Save**.
+
+Or build locally anytime:
 ```bash
 npm install
+node scripts/generate-cashier-icons.mjs
 npm run build
 ```
 The build script outputs:
-- `dist/assets/cashier.js` & `dist/assets/cashier.css`
+- `cashier/bundle.js` & `cashier/bundle.css` (self-contained, zero chunk dependencies)
 - `dist/cashier/index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`, and PNG icons
-- `public/cashier/*` for static hosting consistency
+- `public/cashier/*` and fallback `assets/cashier.js` & `assets/cashier.css`
 
 ## 3. Deploy Firebase Security Rules
 Apply `cashier-database.rules.json` to your Firebase Realtime Database so only `tafteshok@gmail.com` can read/write sensitive ERP nodes (`settings`, `products`, `invoices`, `expenses`, `staff`, `auditLogs`, `suppliers`, `customers`).
