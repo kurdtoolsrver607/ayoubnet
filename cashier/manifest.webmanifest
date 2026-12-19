@@ -1,0 +1,34 @@
+{
+  "id": "/cashier/",
+  "name": "Ayoubi Cashier — POS & ERP",
+  "short_name": "Cashier",
+  "description": "سیستمی کاشێر و بەڕێوەبردنی مارکێت و مۆڵ — Kurdish, Arabic & English",
+  "start_url": "/cashier/",
+  "scope": "/cashier/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080d16",
+  "theme_color": "#080d16",
+  "dir": "rtl",
+  "lang": "ku",
+  "icons": [
+    {
+      "src": "/cashier/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/cashier/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/cashier/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

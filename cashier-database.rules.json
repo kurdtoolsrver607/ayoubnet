@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "cashier": {
+      ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+      "settings": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        ".validate": "newData.hasChildren(['exchangeRate', 'roundingRule', 'receiptWidth']) && newData.child('exchangeRate').isNumber() && newData.child('exchangeRate').val() >= 100 && newData.child('exchangeRate').val() <= 50000"
+      },
+      "products": {
+        "$productId": {
+          ".validate": "newData.hasChildren(['id', 'sku', 'name', 'sellingPriceIqd', 'stock']) && newData.child('sellingPriceIqd').isNumber() && newData.child('sellingPriceIqd').val() >= 0 && newData.child('stock').isNumber()"
+        }
+      },
+      "invoices": {
+        "$invoiceId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (!data.exists() && root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true))",
+          ".validate": "newData.hasChildren(['id', 'invoiceNo', 'grandTotalIqd', 'exchangeRate', 'createdAt']) && newData.child('grandTotalIqd').isNumber() && newData.child('grandTotalIqd').val() >= 0"
+        }
+      },
+      "auditLogs": {
+        "$logId": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['id', 'action', 'actorEmail', 'createdAt'])"
+        }
+      },
+      "rolePermissions": {
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      },
+      "staff": {
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ayoubi Cashier — Market &amp; Mall POS &amp; ERP</title>
+  <meta name="description" content="Enterprise-grade trilingual (Kurdish, Arabic, English) Market & Mall POS cashier terminal and ERP management platform at ayoubi.site/cashier." />
+  <meta property="og:title" content="Ayoubi Cashier — Market & Mall POS & ERP" />
+  <meta property="og:description" content="Offline-ready IQD/USD POS terminal with barcode scanning, thermal printing, inventory, suppliers, and Qarz ledger." />
+  <meta name="theme-color" content="#080d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ayoubi Cashier" />
+  <link rel="icon" type="image/svg+xml" href="/cashier/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/cashier/pwa-192x192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/cashier/apple-touch-icon.png" />
+  <link rel="manifest" href="/cashier/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #080d16;
+      color: #f1f5f9;
+      font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+    .cx-boot {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div id="cashier-root">
+    <div class="cx-boot">
+      <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#059669);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.5rem;color:#fff;">
+        A
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;letter-spacing:-0.02em;">Ayoubi Cashier</div>
+      <div style="font-size:0.86rem;color:#8fa0b8;">دەستپێکردنی سیستمی کاشێر...</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/cashier/sw.js', { scope: '/cashier/' }).catch(function () {});
+      }
+
+      var isViteDev = (
+        location.port === '3000' ||
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1' ||
+        location.hostname.indexOf('run.app') !== -1 ||
+        location.hostname.indexOf('aistudio') !== -1
+      );
+
+      if (!isViteDev) {
+        var cssLink = document.createElement('link');
+        cssLink.rel = 'stylesheet';
+        cssLink.href = '/assets/cashier.css';
+        document.head.appendChild(cssLink);
+      }
+
+      var script = document.createElement('script');
+      script.type = 'module';
+      script.src = isViteDev ? '/src/cashier/main.tsx' : '/assets/cashier.js';
+      script.onerror = function () {
+        if (isViteDev) {
+          var cssFb = document.createElement('link');
+          cssFb.rel = 'stylesheet';
+          cssFb.href = '/assets/cashier.css';
+          document.head.appendChild(cssFb);
+          var fb = document.createElement('script');
+          fb.type = 'module';
+          fb.src = '/assets/cashier.js';
+          document.body.appendChild(fb);
+        }
+      };
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
