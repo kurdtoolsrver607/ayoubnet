@@ -80,11 +80,11 @@
       }
     }
 
-    function loadProdCss() {
-      if (document.querySelector('link[href="/assets/cashier.css"]')) return;
+    function loadCss(href) {
+      if (document.querySelector('link[href="' + href + '"]')) return;
       var cssLink = document.createElement('link');
       cssLink.rel = 'stylesheet';
-      cssLink.href = '/assets/cashier.css';
+      cssLink.href = href;
       document.head.appendChild(cssLink);
     }
 
@@ -100,7 +100,7 @@
           window.__vite_plugin_react_preamble_installed__ = true;
         }
       } catch (_e) {
-        // Production / static build — no @react-refresh endpoint
+        // Production static host — no @react-refresh endpoint
       }
     }
 
@@ -109,12 +109,12 @@
         navigator.serviceWorker.register('/cashier/sw.js', { scope: '/cashier/' }).catch(function () {});
       }
 
+      var host = location.hostname || '';
       var isViteDev = (
         location.port === '3000' ||
-        location.hostname === 'localhost' ||
-        location.hostname === '127.0.0.1' ||
-        location.hostname.indexOf('run.app') !== -1 ||
-        location.hostname.indexOf('aistudio') !== -1
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.indexOf('ais-dev-') === 0
       );
 
       if (isViteDev) {
@@ -123,16 +123,27 @@
           await import('/src/cashier/main.tsx');
           return;
         } catch (devErr) {
-          console.warn('Dev module failed, falling back to production bundle:', devErr);
+          console.warn('Dev module failed, falling back to self-contained bundle:', devErr);
         }
       }
 
-      try {
-        loadProdCss();
-        await import('/assets/cashier.js');
-      } catch (prodErr) {
-        showBootError(prodErr && prodErr.message ? prodErr.message : prodErr);
+      // Production (ayoubi.site, ais-pre-*, offline PWA): single self-contained bundle with zero missing chunks
+      var candidates = [
+        { css: '/cashier/bundle.css', js: '/cashier/bundle.js' },
+        { css: '/assets/cashier.css', js: '/assets/cashier.js' },
+      ];
+      var lastErr = null;
+      for (var i = 0; i < candidates.length; i++) {
+        try {
+          loadCss(candidates[i].css);
+          await import(candidates[i].js);
+          return;
+        } catch (err) {
+          lastErr = err;
+          console.warn('Bundle load failed for', candidates[i].js, err);
+        }
       }
+      showBootError(lastErr && lastErr.message ? lastErr.message : lastErr);
     }
 
     boot().catch(function (err) {

@@ -101,20 +101,21 @@ function staticTradingRoute(): Plugin {
             return;
           }
         }
-        if (cleanPath.startsWith('/cashier/') && /\.(js|webmanifest|json|png|jpg|jpeg|webp|svg)$/i.test(cleanPath)) {
+        if (cleanPath.startsWith('/cashier/') && /\.(js|css|webmanifest|json|png|jpg|jpeg|webp|svg)$/i.test(cleanPath)) {
           const safeName = path.basename(cleanPath);
           const assetPath = path.resolve(process.cwd(), 'cashier', safeName);
           if (fs.existsSync(assetPath)) {
             const ext = path.extname(safeName).toLowerCase();
             const mime =
               ext === '.js' ? 'application/javascript; charset=utf-8' :
+              ext === '.css' ? 'text/css; charset=utf-8' :
               ext === '.webmanifest' || ext === '.json' ? 'application/manifest+json; charset=utf-8' :
               ext === '.png' ? 'image/png' :
               ext === '.webp' ? 'image/webp' :
               ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
             res.statusCode = 200;
             res.setHeader('Content-Type', mime);
-            res.setHeader('Cache-Control', ext === '.js' ? 'no-cache' : 'public, max-age=3600');
+            res.setHeader('Cache-Control', ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=3600');
             res.end(fs.readFileSync(assetPath));
             return;
           }
@@ -158,7 +159,6 @@ export default defineConfig({
       input: {
         app: './src/main.tsx',
         social: './src/social/main.tsx',
-        cashier: './src/cashier/main.tsx',
       },
       output: {
         entryFileNames: 'assets/[name].js',

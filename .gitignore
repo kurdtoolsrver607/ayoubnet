@@ -12,6 +12,10 @@ public/assets/aistudio/
 *.jpg
 *.jpeg
 *.png
+!cashier/*.png
+!public/cashier/*.png
+!social/*.png
+!public/social/*.png
 
 # Editor / OS files
 .DS_Store

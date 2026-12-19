@@ -1,11 +1,9 @@
-const CACHE_NAME = 'ayoubi-cashier-v2';
+const CACHE_NAME = 'ayoubi-cashier-v3';
 const CORE_ASSETS = [
   '/cashier/manifest.webmanifest',
   '/cashier/icon.svg',
-  '/cashier/pwa-192x192.png',
-  '/cashier/pwa-512x512.png',
-  '/assets/cashier.js',
-  '/assets/cashier.css'
+  '/cashier/bundle.js',
+  '/cashier/bundle.css'
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,7 +27,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache Vite dev modules or React refresh endpoints
   if (
     url.pathname.startsWith('/src/') ||
     url.pathname.startsWith('/@') ||
@@ -37,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   ) {
     return;
   }
-  if (!url.pathname.startsWith('/cashier') && !url.pathname.startsWith('/assets/cashier')) return;
+  if (!url.pathname.startsWith('/cashier')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

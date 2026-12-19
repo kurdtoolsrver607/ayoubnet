@@ -34,7 +34,7 @@ export function createDefaultSettings(): StoreSettings {
       en: 'Thank you for shopping with us! Returns accepted within 48h with receipt.',
     },
     loyaltyPointsPer1000Iqd: 1,
-    idleLockMinutes: 0,
+    idleLockMinutes: 30,
     scaleBarcodePrefix: '20',
     scalePluLength: 5,
     scaleValueMode: 'weight_grams',
