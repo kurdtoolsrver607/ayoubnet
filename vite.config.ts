@@ -84,10 +84,20 @@ function staticTradingRoute(): Plugin {
         if (cleanPath === '/cashier' || cleanPath === '/cashier/' || cleanPath === '/cashier/index.html') {
           const htmlPath = path.resolve(process.cwd(), 'cashier/index.html');
           if (fs.existsSync(htmlPath)) {
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-cache');
-            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            const rawHtml = fs.readFileSync(htmlPath, 'utf-8');
+            server.transformIndexHtml(req.url || '/cashier/', rawHtml)
+              .then((transformed) => {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                res.setHeader('Cache-Control', 'no-cache');
+                res.end(transformed);
+              })
+              .catch(() => {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                res.setHeader('Cache-Control', 'no-cache');
+                res.end(rawHtml);
+              });
             return;
           }
         }

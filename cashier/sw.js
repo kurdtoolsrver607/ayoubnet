@@ -1,7 +1,5 @@
-const CACHE_NAME = 'ayoubi-cashier-v1';
+const CACHE_NAME = 'ayoubi-cashier-v2';
 const CORE_ASSETS = [
-  '/cashier/',
-  '/cashier/index.html',
   '/cashier/manifest.webmanifest',
   '/cashier/icon.svg',
   '/cashier/pwa-192x192.png',
@@ -31,14 +29,24 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache Vite dev modules or React refresh endpoints
+  if (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
   if (!url.pathname.startsWith('/cashier') && !url.pathname.startsWith('/assets/cashier')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('/cashier/index.html', copy)).catch(() => {});
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('/cashier/index.html', copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match('/cashier/index.html'))
@@ -47,17 +55,14 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const net = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || net;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
