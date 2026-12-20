@@ -1,0 +1,112 @@
+{
+  "rules": {
+    "kuchat": {
+      "users": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || auth.token.email === 'tafteshok@gmail.com')"
+        }
+      },
+      "usernames": {
+        ".read": "auth != null",
+        "$handle": {
+          ".write": "auth != null"
+        }
+      },
+      "user_chats": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$chatId": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('kuchat/chats').child($chatId).child('memberMap').child(auth.uid).val() === true || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true || !root.child('kuchat/chats').child($chatId).exists())"
+          }
+        }
+      },
+      "chat_handles": {
+        ".read": "auth != null",
+        "$handle": {
+          ".write": "auth != null"
+        }
+      },
+      "chat_invites": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null"
+        }
+      },
+      "chats": {
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        "$chatId": {
+          ".read": "auth != null && (data.child('memberMap').child(auth.uid).val() === true || data.child('createdBy').val() === auth.uid || data.child('adminMap').child(auth.uid).val() === true || (data.child('kind').val() !== 'dm' && data.child('isPrivate').val() !== true))",
+          ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid && (newData.child('kind').val() !== 'dm' || newData.child('memberMap').child(auth.uid).val() === true)) || (data.child('kind').val() === 'dm' && data.child('memberMap').child(auth.uid).val() === true && newData.child('memberMap').child(auth.uid).val() === true) || (data.child('kind').val() !== 'dm' && (data.child('createdBy').val() === auth.uid || data.child('adminMap').child(auth.uid).val() === true)) || (data.child('kind').val() !== 'dm' && data.child('isPrivate').val() !== true && data.child('memberMap').child(auth.uid).val() === true))",
+          "memberMap": {
+            "$uid": {
+              ".write": "auth != null && (data.parent().parent().child('createdBy').val() === auth.uid || data.parent().parent().child('adminMap').child(auth.uid).val() === true || (auth.uid === $uid && data.parent().parent().child('kind').val() !== 'dm' && data.parent().parent().child('isPrivate').val() !== true && data.parent().parent().child('bannedMap').child(auth.uid).val() !== true))"
+            }
+          },
+          "pendingJoinMap": {
+            "$uid": {
+              ".write": "auth != null && (auth.uid === $uid || root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true)"
+            }
+          },
+          "pendingJoinUids": {
+            ".write": "auth != null"
+          },
+          "memberUids": {
+            ".write": "auth != null && (root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true || (root.child('kuchat/chats').child($chatId).child('kind').val() !== 'dm' && root.child('kuchat/chats').child($chatId).child('isPrivate').val() !== true))"
+          }
+        }
+      },
+      "messages": {
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        "$chatId": {
+          ".read": "auth != null && (root.child('kuchat/chats').child($chatId).child('memberMap').child(auth.uid).val() === true || root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true)",
+          ".write": "auth != null && (root.child('kuchat/chats').child($chatId).child('memberMap').child(auth.uid).val() === true || root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true)"
+        }
+      },
+      "notifications": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null"
+        }
+      },
+      "calls": {
+        ".read": "auth != null",
+        "$callId": {
+          ".write": "auth != null && (!data.exists() || data.child('callerUid').val() === auth.uid || data.child('calleeUid').val() === auth.uid)"
+        }
+      },
+      "posts": {
+        ".read": true,
+        "$postId": {
+          ".write": "auth != null"
+        }
+      },
+      "post_comments": {
+        ".read": true,
+        "$postId": {
+          ".write": "auth != null"
+        }
+      },
+      "stories": {
+        ".read": true,
+        "$storyId": {
+          ".write": "auth != null"
+        }
+      },
+      "reports": {
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        "$reportId": {
+          ".write": "auth != null"
+        }
+      },
+      "storage_quota": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      },
+      "system_settings": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      }
+    }
+  }
+}

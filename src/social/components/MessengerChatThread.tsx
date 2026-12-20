@@ -11,6 +11,7 @@ import {
   Edit3,
   Flag,
   Forward,
+  Globe,
   Image as ImageIcon,
   Info,
   Link2,
@@ -100,7 +101,7 @@ interface MessengerChatThreadProps {
   onOpenProfile: (uid: string) => void;
   onChatMemberAction: (
     targetUid: string,
-    action: 'add' | 'kick' | 'ban' | 'unban' | 'make_admin' | 'remove_admin'
+    action: 'add' | 'kick' | 'ban' | 'unban' | 'make_admin' | 'remove_admin' | 'approve_join' | 'reject_join'
   ) => Promise<void>;
   onUpdateChatDetails: (patch: Partial<SocialChat>) => Promise<void>;
   onDeleteOrLeaveChat: () => Promise<void>;
@@ -313,7 +314,19 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
           : lang === 'en'
             ? 'Direct message'
             : 'چاتی تایبەت'
-      : `${chat.memberUids.length} ${lang === 'en' ? 'members' : 'ئەندام'}`;
+      : `${chat.memberUids.length} ${lang === 'en' ? 'members' : 'ئەندام'} · ${
+          chat.isPrivate
+            ? lang === 'en'
+              ? 'Private'
+              : lang === 'ar'
+                ? 'خاص'
+                : 'تایبەت'
+            : lang === 'en'
+              ? 'Public'
+              : lang === 'ar'
+                ? 'عام'
+                : 'عام / گشتی'
+        }`;
 
   const sharedMediaMessages = useMemo(
     () =>
@@ -387,7 +400,19 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                 ? peerUser
                   ? `@${peerUser.username}`
                   : ''
-                : `@${chat.handle}${chat.inviteCode ? ` · ${chat.inviteCode}` : ''}`}
+                : `@${chat.handle}${chat.inviteCode ? ` · ${chat.inviteCode}` : ''} · ${
+                    chat.isPrivate
+                      ? lang === 'en'
+                        ? 'Private'
+                        : lang === 'ar'
+                          ? 'خاص'
+                          : 'تایبەت'
+                      : lang === 'en'
+                        ? 'Public'
+                        : lang === 'ar'
+                          ? 'عام'
+                          : 'عام / گشتی'
+                  }`}
             </span>
 
             {renameMode && canManageChat && (
@@ -602,6 +627,63 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
             )}
           </div>
 
+          {/* Pending Join Requests (Admin Only for Private/Managed Groups) */}
+          {chat.kind !== 'dm' && canManageChat && (chat.pendingJoinUids || []).length > 0 && (
+            <div className="kc-msgr-info-section">
+              <div className="kc-msgr-section-head">
+                <strong>
+                  <Lock size={14} style={{ verticalAlign: 'middle' }} />{' '}
+                  {lang === 'en'
+                    ? 'Join requests'
+                    : lang === 'ar'
+                      ? 'طلبات الانضمام'
+                      : 'داواکارییەکانی چوونەژوورەوە'}{' '}
+                  ({(chat.pendingJoinUids || []).length})
+                </strong>
+              </div>
+              <div className="kc-subsection">
+                {(chat.pendingJoinUids || []).map((reqUid) => {
+                  const reqUser = userMap.get(reqUid);
+                  return (
+                    <div key={reqUid} className="kc-people-row">
+                      <div
+                        className="kc-author-row"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => onOpenProfile(reqUid)}
+                      >
+                        <AvatarImg user={reqUser} name={reqUser?.displayName || reqUid} size={38} />
+                        <div>
+                          <strong>{reqUser?.displayName || 'بەکارهێنەری KUCHAT'}</strong>
+                          <span className="kc-meta-line">
+                            {reqUser ? `@${reqUser.username}` : reqUid.slice(0, 10)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="kc-btn-row">
+                        <button
+                          type="button"
+                          className="kc-btn primary"
+                          style={{ minHeight: 32, padding: '2px 10px', fontSize: '0.76rem' }}
+                          onClick={() => void onChatMemberAction(reqUid, 'approve_join')}
+                        >
+                          <Check size={13} /> {lang === 'en' ? 'Approve' : lang === 'ar' ? 'قبول' : 'پەسەندکردن'}
+                        </button>
+                        <button
+                          type="button"
+                          className="kc-btn danger"
+                          style={{ minHeight: 32, padding: '2px 10px', fontSize: '0.76rem' }}
+                          onClick={() => void onChatMemberAction(reqUid, 'reject_join')}
+                        >
+                          <X size={13} /> {lang === 'en' ? 'Reject' : lang === 'ar' ? 'رفض' : 'ڕەتکردنەوە'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Shared Media Grid (Chat info) */}
           {sharedMediaMessages.length > 0 && (
             <div className="kc-msgr-info-section">
@@ -666,7 +748,43 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
                 <div>
                   <strong>{lang === 'en' ? 'Invite link' : 'لینکی بانگهێشتنامە'}</strong>
                   <span className="kc-meta-line">
-                    {chat.inviteCode ? `On · ${chat.inviteCode}` : `@${chat.handle}`}
+                    {chat.isPrivate
+                      ? `${chat.inviteCode || `@${chat.handle}`} · پێویستی بە پەسەندکردنی ئەدمینە`
+                      : chat.inviteCode
+                        ? `On · ${chat.inviteCode}`
+                        : `@${chat.handle}`}
+                  </span>
+                </div>
+              </button>
+            )}
+
+            {chat.kind !== 'dm' && canManageChat && (
+              <button
+                type="button"
+                className="kc-msgr-list-row"
+                onClick={async () => {
+                  const nextPrivate = !chat.isPrivate;
+                  await onUpdateChatDetails({ isPrivate: nextPrivate });
+                  onToast(
+                    nextPrivate
+                      ? 'گروپ کرا بە تایبەت (کەس ناتوانێت بەبێ پەسەندکردن بێتە ژوورەوە) 🔒'
+                      : 'گروپ کرا بە گشتی / عام 🌐'
+                  );
+                }}
+              >
+                {chat.isPrivate ? <Lock size={20} /> : <Globe size={20} />}
+                <div>
+                  <strong>
+                    {lang === 'en'
+                      ? `Group type: ${chat.isPrivate ? 'Private' : 'Public'}`
+                      : lang === 'ar'
+                        ? `نوع المجموعة: ${chat.isPrivate ? 'خاص' : 'عام'}`
+                        : `جۆری گروپ: ${chat.isPrivate ? 'تایبەت' : 'عام / گشتی'}`}
+                  </strong>
+                  <span className="kc-meta-line">
+                    {chat.isPrivate
+                      ? 'تەنها ئەدمین دەتوانێت ئەندام زیاد بکات یان قبوڵی بکات (کلیک بکە بۆ گۆڕین)'
+                      : 'هەر کەسێک دەتوانێت جۆین بکات (کلیک بکە بۆ گۆڕین بۆ تایبەت)'}
                   </span>
                 </div>
               </button>
@@ -811,7 +929,12 @@ export const MessengerChatThread: React.FC<MessengerChatThreadProps> = ({
               )}
             />
             <div style={{ minWidth: 0, textAlign: 'start' }}>
-              <strong className="kc-msgr-peer-title">{headerTitle}</strong>
+              <strong className="kc-msgr-peer-title">
+                {chat.kind !== 'dm' && chat.isPrivate && (
+                  <Lock size={13} style={{ verticalAlign: 'middle', marginInlineEnd: 4, opacity: 0.85 }} />
+                )}
+                {headerTitle}
+              </strong>
               <span className="kc-msgr-peer-sub">{headerSubline}</span>
             </div>
           </button>

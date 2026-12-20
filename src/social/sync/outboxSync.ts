@@ -311,6 +311,8 @@ class OutboxSyncManager {
       case 'JOIN_CHAT': {
         const { chatId, uid } = payload as { chatId: string; uid: string };
         if (!uid || uid === 'boot_user' || uid.startsWith('usr_')) break;
+        const local = sqliteStore.getChatById(chatId);
+        if (local?.isPrivate && !local.memberUids.includes(uid)) break;
         await joinChatRemote(chatId, uid);
         break;
       }

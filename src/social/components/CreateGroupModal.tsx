@@ -3,7 +3,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Globe,
   ImagePlus,
+  Lock,
   Search,
   Users,
   X,
@@ -21,6 +23,7 @@ interface CreateGroupModalProps {
     kind: 'group' | 'channel';
     title: string;
     handle: string;
+    isPrivate: boolean;
     memberUids: string[];
     avatarFile: File | null;
   }) => Promise<void>;
@@ -40,6 +43,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const [groupTitle, setGroupTitle] = useState('');
   const [groupHandle, setGroupHandle] = useState('');
   const [groupKind, setGroupKind] = useState<'group' | 'channel'>('group');
+  const [isPrivate, setIsPrivate] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,6 +83,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     setGroupTitle('');
     setGroupHandle('');
     setGroupKind('group');
+    setIsPrivate(false);
     setAvatarFile(null);
     setAvatarPreview('');
     onClose();
@@ -104,6 +109,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         kind: groupKind,
         title,
         handle,
+        isPrivate,
         memberUids: selectedUids,
         avatarFile,
       });
@@ -310,8 +316,71 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               </button>
             </div>
 
+            {/* Group Privacy Type: Public (عام) vs Private (تایبەت) */}
+            <div className="kc-msgr-kind-card">
+              <button
+                type="button"
+                className="kc-msgr-pick-row"
+                onClick={() => setIsPrivate(false)}
+              >
+                <div className="kc-author-row">
+                  <Globe size={20} />
+                  <div style={{ textAlign: 'start' }}>
+                    <strong>
+                      {lang === 'en' ? 'Public (Open)' : lang === 'ar' ? 'عام (مفتوح)' : 'گشتی / عام'}
+                    </strong>
+                    <span className="kc-meta-line">
+                      {lang === 'en'
+                        ? 'Anyone with @handle or invite code can join'
+                        : lang === 'ar'
+                          ? 'يمكن لأي شخص الانضمام مباشرة'
+                          : 'هەر کەسێک بە @ناو یان کۆد دەتوانێت بێتە ژوورەوە'}
+                    </span>
+                  </div>
+                </div>
+                <span className={`kc-msgr-radio-circle ${!isPrivate ? 'checked' : ''}`}>
+                  {!isPrivate && <Check size={14} strokeWidth={3} />}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="kc-msgr-pick-row"
+                onClick={() => setIsPrivate(true)}
+              >
+                <div className="kc-author-row">
+                  <Lock size={20} />
+                  <div style={{ textAlign: 'start' }}>
+                    <strong>
+                      {lang === 'en' ? 'Private (Admin approval)' : lang === 'ar' ? 'خاص (بموافقة الأدمن)' : 'تایبەت (بە دەستی ئەدمین)'}
+                    </strong>
+                    <span className="kc-meta-line">
+                      {lang === 'en'
+                        ? 'Only admins can add or approve members'
+                        : lang === 'ar'
+                          ? 'لا يمكن لأحد الدخول بدون موافقة الأدمن'
+                          : 'کەس ناتوانێت بەبێ پەسەندکردنی ئەدمین جۆین بکات'}
+                    </span>
+                  </div>
+                </div>
+                <span className={`kc-msgr-radio-circle ${isPrivate ? 'checked' : ''}`}>
+                  {isPrivate && <Check size={14} strokeWidth={3} />}
+                </span>
+              </button>
+            </div>
+
             <span className="kc-meta-line">
-              ئەندامەکان دەتوانن ڕاستەوخۆ زیادبکرێن یان لە ڕێگەی لینک و کۆدەوە بێنە ناوەوە.
+              {isPrivate
+                ? lang === 'en'
+                  ? 'Private group: users must request to join and wait for an admin to approve.'
+                  : lang === 'ar'
+                    ? 'مجموعة خاصة: يجب إرسال طلب انضمام وموافقة الأدمن قبل الدخول.'
+                    : 'گروپی تایبەت: ئەگەر یوزەر داواکاری بنێرێت، تەنها ئەدمین دەتوانێت قبوڵی بکات یان زیادی بکات.'
+                : lang === 'en'
+                  ? 'Public group: members can be added or join directly via @handle or invite code.'
+                  : lang === 'ar'
+                    ? 'مجموعة عامة: يمكن الانضمام مباشرة عبر الرابط أو الكود.'
+                    : 'گروپی گشتی (عام): ئەندامەکان دەتوانن ڕاستەوخۆ زیادبکرێن یان لە ڕێگەی لینک و کۆدەوە بێنە ناوەوە.'}
             </span>
 
             {selectedUsers.length > 0 && (

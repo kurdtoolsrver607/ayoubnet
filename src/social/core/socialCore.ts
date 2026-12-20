@@ -180,6 +180,7 @@ export interface SocialChat {
   memberUids: string[];
   adminUids?: string[];
   bannedUids?: string[];
+  pendingJoinUids?: string[];
   isPrivate?: boolean;
   inviteCode?: string;
   pinnedMessageId?: string;
@@ -554,14 +555,58 @@ export function isPhantomGuestUser(
   return false;
 }
 
+export function isValidRealUid(uid?: string | null): boolean {
+  if (!uid || typeof uid !== 'string') return false;
+  const trimmed = uid.trim();
+  if (!trimmed) return false;
+  if (trimmed === 'boot_user' || trimmed.startsWith('usr_')) return false;
+  return true;
+}
+
+export function isChatAdmin(
+  chat?: Pick<SocialChat, 'createdBy' | 'adminUids'> | null,
+  uid?: string | null
+): boolean {
+  if (!chat || !isValidRealUid(uid)) return false;
+  if (chat.createdBy === uid) return true;
+  return Array.isArray(chat.adminUids) && chat.adminUids.includes(uid!);
+}
+
+export function isChatMember(
+  chat?: Pick<SocialChat, 'kind' | 'createdBy' | 'memberUids' | 'adminUids'> | null,
+  uid?: string | null
+): boolean {
+  if (!chat || !isValidRealUid(uid)) return false;
+  if (Array.isArray(chat.memberUids) && chat.memberUids.includes(uid!)) return true;
+  if (chat.kind !== 'dm') {
+    return isChatAdmin(chat, uid);
+  }
+  return false;
+}
+
+export function canAccessChat(
+  chat?: Pick<SocialChat, 'kind' | 'isPrivate' | 'createdBy' | 'memberUids' | 'adminUids'> | null,
+  uid?: string | null
+): boolean {
+  if (!chat || !isValidRealUid(uid)) return false;
+  if (chat.kind === 'dm') {
+    const members = Array.isArray(chat.memberUids) ? Array.from(new Set(chat.memberUids.filter(isValidRealUid))) : [];
+    return members.length === 2 && members.includes(uid!);
+  }
+  if (chat.isPrivate) {
+    return isChatMember(chat, uid);
+  }
+  return true;
+}
+
 export function isPhantomDmChat(
   c?: Pick<SocialChat, 'id' | 'kind' | 'handle' | 'title' | 'memberUids'> | null
 ): boolean {
   if (!c) return true;
   if (c.kind !== 'dm') return false;
-  const members = Array.isArray(c.memberUids) ? c.memberUids.filter(Boolean) : [];
-  if (members.length < 2) return true;
-  if (members.some((id) => id === 'boot_user' || id.startsWith('usr_'))) return true;
+  const members = Array.isArray(c.memberUids) ? Array.from(new Set(c.memberUids.filter(Boolean))) : [];
+  if (members.length !== 2) return true;
+  if (members.some((id) => !isValidRealUid(id))) return true;
   const h = (c.handle || '').toLowerCase();
   if (h.startsWith('kuchat_dm_') || h.includes('_dm_kurd_') || h.startsWith('dm_kurd_')) {
     return true;
@@ -579,4 +624,5 @@ export function isInternalDmHandle(handle?: string): boolean {
   const h = handle.toLowerCase();
   return h.includes('_dm_') || h.startsWith('dm_');
 }
+
 

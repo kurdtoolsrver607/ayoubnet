@@ -120,6 +120,42 @@ function staticTradingRoute(): Plugin {
             return;
           }
         }
+        if (cleanPath === '/hisaby') {
+          const qs = (req.url || '').includes('?') ? (req.url || '').slice((req.url || '').indexOf('?')) : '';
+          res.statusCode = 302;
+          res.setHeader('Location', '/hisaby/' + qs);
+          res.end();
+          return;
+        }
+        if (cleanPath === '/hisaby/' || cleanPath === '/hisaby/index.html') {
+          const htmlPath = path.resolve(process.cwd(), 'hisaby/index.html');
+          if (fs.existsSync(htmlPath)) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            return;
+          }
+        }
+        if (cleanPath.startsWith('/hisaby/') && /\.(js|css|webmanifest|json|png|jpg|jpeg|webp|svg)$/i.test(cleanPath)) {
+          const safeName = path.basename(cleanPath);
+          const assetPath = path.resolve(process.cwd(), 'hisaby', safeName);
+          if (fs.existsSync(assetPath)) {
+            const ext = path.extname(safeName).toLowerCase();
+            const mime =
+              ext === '.js' ? 'application/javascript; charset=utf-8' :
+              ext === '.css' ? 'text/css; charset=utf-8' :
+              ext === '.webmanifest' || ext === '.json' ? 'application/manifest+json; charset=utf-8' :
+              ext === '.png' ? 'image/png' :
+              ext === '.webp' ? 'image/webp' :
+              ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
+            res.statusCode = 200;
+            res.setHeader('Content-Type', mime);
+            res.setHeader('Cache-Control', ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=3600');
+            res.end(fs.readFileSync(assetPath));
+            return;
+          }
+        }
         if (cleanPath.startsWith('/news/') && /\.(jpg|jpeg|png|webp|svg)$/i.test(cleanPath)) {
           const safeName = path.basename(cleanPath);
           const assetPath = path.resolve(process.cwd(), 'news', safeName);

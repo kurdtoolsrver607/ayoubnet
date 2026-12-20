@@ -77,16 +77,19 @@ import {
   STORAGE_LOCKED_MESSAGE_KU,
   WEEK_MS,
   buildShareLink,
+  canAccessChat,
   detectMediaKind,
   formatBanRemaining,
   formatBytes,
   formatCallDuration,
   formatRelativeTime,
   generateClientId,
+  isChatMember,
   isMediaUploadLocked,
   isPhantomDmChat,
   isPhantomGuestUser,
   isUserBanned,
+  isValidRealUid,
   makeDeterministicDmId,
   normalizeUsername,
   parseMentions,
@@ -112,6 +115,7 @@ import {
   measureFirebaseDatabaseUsage,
   pushNotificationRemote,
   pushSystemSettingsRemote,
+  requestJoinPrivateChatRemote,
   respondFriendRequestRemote,
   sendFriendRequestRemote,
   signOutFirebaseUser,
@@ -284,8 +288,10 @@ export const SocialApp: React.FC = () => {
 
   // Chats & Groups state
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [pendingDmChat, setPendingDmChat] = useState<SocialChat | null>(null);
   const [joinHandleInput, setJoinHandleInput] = useState('');
   const [showCreateChat, setShowCreateChat] = useState(false);
+  const prevAuthUidRef = useRef<string | null>(null);
   const [msgInput, setMsgInput] = useState('');
   const [msgFile, setMsgFile] = useState<File | null>(null);
   const [msgExpireSec, setMsgExpireSec] = useState<number>(0);
@@ -384,6 +390,29 @@ export const SocialApp: React.FC = () => {
       unsubLife = outboxSync.startLifecycleListeners();
 
       unsubAuth = subscribeFirebaseAuth((user) => {
+        const nextUid = user?.uid || null;
+        const prevUid = prevAuthUidRef.current;
+
+        // Isolate local cache completely when signing out or switching accounts on the same device
+        if (!user || (prevUid && prevUid !== nextUid)) {
+          sqliteStore.clearSessionDataOnLogout();
+          setActiveChatId(null);
+          setPendingDmChat(null);
+          setReplyTarget(null);
+          setEditTarget(null);
+          setForwardTarget(null);
+          setMsgInput('');
+          setMsgFile(null);
+          setChatSearchQuery('');
+          setShowChatSearch(false);
+          setJoinHandleInput('');
+          setFriendRequests([]);
+          setFriendUids([]);
+          setIncomingCall(null);
+          setSelectedProfileUid(null);
+        }
+        prevAuthUidRef.current = nextUid;
+
         setFbUser(user);
         setAuthChecked(true);
         if (!user) {
@@ -391,6 +420,10 @@ export const SocialApp: React.FC = () => {
           return;
         }
 
+        const prevMetaUid = sqliteStore.getMeta('active_uid');
+        if (prevMetaUid && prevMetaUid !== user.uid) {
+          sqliteStore.clearSessionDataOnLogout();
+        }
         sqliteStore.setMeta('active_uid', user.uid);
         sqliteStore.purgePhantomAndDuplicateData(user.uid);
         const cached = sqliteStore.getUserByUid(user.uid);
@@ -473,11 +506,12 @@ export const SocialApp: React.FC = () => {
     return () => stopRing();
   }, [incomingCall?.id]);
 
-  // Active chat messages listener
+  // Active chat messages listener (strictly verified against current user membership)
   useEffect(() => {
-    if (!ready || !activeChatId) return;
-    return subscribeChatMessagesRealtime(activeChatId);
-  }, [ready, activeChatId]);
+    if (!ready || !activeChatId || !isValidRealUid(currentUser.uid)) return;
+    if (pendingDmChat && pendingDmChat.id === activeChatId) return;
+    return subscribeChatMessagesRealtime(activeChatId, currentUser.uid);
+  }, [ready, activeChatId, currentUser.uid, pendingDmChat]);
 
   // Open post comments listener
   useEffect(() => {
@@ -608,54 +642,46 @@ export const SocialApp: React.FC = () => {
   }, [ready, dbTick]);
 
   const chats = useMemo<SocialChat[]>(() => {
-    if (!ready) return [];
+    if (!ready || !isValidRealUid(currentUser.uid)) return [];
     const raw = sqliteStore.listChats();
-    const isRealMe = Boolean(currentUser.uid && currentUser.uid !== 'boot_user' && !currentUser.uid.startsWith('usr_'));
-    const adminMe = isSocialAdmin(currentUser, fbUser);
     const nonDmChats: SocialChat[] = [];
     const dmByPeer = new Map<string, SocialChat>();
 
     raw.forEach((c) => {
       if (isPhantomDmChat(c)) return;
       if (c.kind !== 'dm') {
-        if (
-          c.isPrivate &&
-          !adminMe &&
-          (!isRealMe ||
-            (!c.memberUids.includes(currentUser.uid) &&
-              c.createdBy !== currentUser.uid &&
-              !(c.adminUids || []).includes(currentUser.uid)))
-        ) {
-          return;
-        }
+        // Only show groups/channels that the current user actually joined or created/admins
+        if (!isChatMember(c, currentUser.uid)) return;
         nonDmChats.push(c);
         return;
       }
 
-      if (!isRealMe || !c.memberUids.includes(currentUser.uid)) return;
+      // Strictly private 1-on-1 DM: must contain current user + exactly 1 other valid real UID + at least 1 message sent
+      if (!canAccessChat(c, currentUser.uid)) return;
+      if (!c.lastMessagePreview || !c.lastMessagePreview.trim()) return;
       const peerUid = c.memberUids.find((id) => id !== currentUser.uid);
-      if (!peerUid || peerUid === 'boot_user' || peerUid.startsWith('usr_')) return;
+      if (!isValidRealUid(peerUid)) return;
 
-      const existing = dmByPeer.get(peerUid);
+      const existing = dmByPeer.get(peerUid!);
       if (!existing) {
-        dmByPeer.set(peerUid, c);
+        dmByPeer.set(peerUid!, c);
         return;
       }
-      const curScore = (c.lastMessagePreview ? 1_000_000_000_000 : 0) + (c.lastMessageAt || 0);
-      const exScore = (existing.lastMessagePreview ? 1_000_000_000_000 : 0) + (existing.lastMessageAt || 0);
+      const curScore = c.lastMessageAt || c.updatedAt || 0;
+      const exScore = existing.lastMessageAt || existing.updatedAt || 0;
       if (curScore > exScore) {
-        dmByPeer.set(peerUid, c);
+        dmByPeer.set(peerUid!, c);
       }
     });
 
     return [...nonDmChats, ...dmByPeer.values()].sort(
       (a, b) => (b.lastMessageAt || b.updatedAt || 0) - (a.lastMessageAt || a.updatedAt || 0)
     );
-  }, [ready, dbTick, currentUser, fbUser]);
+  }, [ready, dbTick, currentUser.uid]);
 
   const reports = useMemo<SocialReport[]>(() => (ready ? sqliteStore.listReports() : []), [ready, dbTick]);
   const notifications = useMemo<SocialNotification[]>(
-    () => (ready ? sqliteStore.listNotifications(currentUser.uid) : []),
+    () => (ready && isValidRealUid(currentUser.uid) ? sqliteStore.listNotifications(currentUser.uid) : []),
     [ready, dbTick, currentUser.uid]
   );
   const outboxItems = useMemo<OutboxItem[]>(() => (ready ? sqliteStore.listOutbox() : []), [ready, dbTick]);
@@ -664,18 +690,41 @@ export const SocialApp: React.FC = () => {
     [ready, dbTick]
   );
 
-  const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId) || null, [chats, activeChatId]);
-  const activeMessages = useMemo<SocialMessage[]>(
-    () => (ready && activeChatId ? sqliteStore.listMessages(activeChatId, 200) : []),
-    [ready, activeChatId, dbTick]
-  );
+  const activeChat = useMemo(() => {
+    if (!activeChatId) return null;
+    const found = chats.find((c) => c.id === activeChatId);
+    if (found) return found;
+    if (pendingDmChat && pendingDmChat.id === activeChatId && canAccessChat(pendingDmChat, currentUser.uid)) {
+      return pendingDmChat;
+    }
+    return null;
+  }, [chats, activeChatId, pendingDmChat, currentUser.uid]);
+
+  // Guard: never keep an inaccessible or foreign chat selected
+  useEffect(() => {
+    if (!activeChatId) return;
+    if (!isValidRealUid(currentUser.uid)) {
+      setActiveChatId(null);
+      return;
+    }
+    const found = chats.find((c) => c.id === activeChatId);
+    if (found && canAccessChat(found, currentUser.uid) && isChatMember(found, currentUser.uid)) return;
+    if (pendingDmChat && pendingDmChat.id === activeChatId && canAccessChat(pendingDmChat, currentUser.uid)) return;
+    setActiveChatId(null);
+  }, [activeChatId, chats, pendingDmChat, currentUser.uid]);
+
+  const activeMessages = useMemo<SocialMessage[]>(() => {
+    if (!ready || !activeChatId || !activeChat) return [];
+    if (!canAccessChat(activeChat, currentUser.uid) || !isChatMember(activeChat, currentUser.uid)) return [];
+    return sqliteStore.listMessages(activeChatId, 200);
+  }, [ready, activeChatId, activeChat, currentUser.uid, dbTick]);
   const openComments = useMemo<SocialComment[]>(
     () => (ready && openCommentsPostId ? sqliteStore.listComments(openCommentsPostId) : []),
     [ready, openCommentsPostId, dbTick]
   );
 
   const activeChatMembers = useMemo<SocialUser[]>(() => {
-    if (!activeChat) return users;
+    if (!activeChat) return [];
     const setIds = new Set(activeChat.memberUids);
     const list = users.filter((u) => setIds.has(u.uid));
     return list.length > 0 ? list : [currentUser];
@@ -758,17 +807,19 @@ export const SocialApp: React.FC = () => {
     [users, currentUser.uid, dbTick]
   );
 
+  // In Chats & Groups strip, only show people the current user has already chatted with via DM
   const activeStripUsers = useMemo(() => {
-    const others = users.filter((u) => u.uid !== currentUser.uid && !u.ghostMode);
-    return [...others]
-      .sort((a, b) => {
-        const aFol = sqliteStore.isFollowing(currentUser.uid, a.uid) ? 1 : 0;
-        const bFol = sqliteStore.isFollowing(currentUser.uid, b.uid) ? 1 : 0;
-        if (aFol !== bFol) return bFol - aFol;
-        return (b.lastSeenAt || 0) - (a.lastSeenAt || 0);
-      })
+    const dmPeerUids = new Set<string>();
+    chats.forEach((ch) => {
+      if (ch.kind !== 'dm') return;
+      const other = ch.memberUids.find((id) => id !== currentUser.uid);
+      if (other) dmPeerUids.add(other);
+    });
+    return users
+      .filter((u) => u.uid !== currentUser.uid && !u.ghostMode && dmPeerUids.has(u.uid))
+      .sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0))
       .slice(0, 16);
-  }, [users, currentUser.uid, dbTick]);
+  }, [users, chats, currentUser.uid]);
 
   const isUserOnline = (u?: SocialUser | null) => {
     if (!u || u.ghostMode) return false;
@@ -1768,12 +1819,13 @@ export const SocialApp: React.FC = () => {
     kind: 'group' | 'channel';
     title: string;
     handle: string;
+    isPrivate: boolean;
     memberUids: string[];
     avatarFile: File | null;
   }) => {
     const handle = normalizeUsername(params.handle || params.title);
     const existing = sqliteStore.findChatByHandle(handle);
-    if (existing) {
+    if (existing && existing.kind !== 'dm' && isChatMember(existing, currentUser.uid)) {
       setActiveChatId(existing.id);
       setActiveTab('chats');
       return;
@@ -1809,7 +1861,8 @@ export const SocialApp: React.FC = () => {
       memberUids: memberSet,
       adminUids: [currentUser.uid],
       bannedUids: [],
-      isPrivate: false,
+      pendingJoinUids: [],
+      isPrivate: Boolean(params.isPrivate),
       inviteCode,
       lastMessagePreview: '',
       lastMessageAt: now,
@@ -1818,9 +1871,14 @@ export const SocialApp: React.FC = () => {
       syncStatus: isOnline ? 'synced' : 'queued',
     };
     sqliteStore.upsertChat(chat);
+    setPendingDmChat(null);
     setActiveChatId(chat.id);
     setActiveTab('chats');
-    showToast(`${params.title} دروستکرا ✓`);
+    showToast(
+      chat.isPrivate
+        ? `${params.title} دروستکرا (تایبەت 🔒) ✓`
+        : `${params.title} دروستکرا (گشتی / عام) ✓`
+    );
 
     await outboxSync.enqueueAndMaybeSync({
       op: 'CREATE_CHAT',
@@ -1878,6 +1936,80 @@ export const SocialApp: React.FC = () => {
     });
   };
 
+  const tryEnterOrRequestGroup = async (targetChat: SocialChat): Promise<void> => {
+    if (targetChat.bannedUids?.includes(currentUser.uid)) {
+      showToast('تۆ لەم گروپە باندکراویت');
+      return;
+    }
+
+    // Already a member/admin/creator → open immediately
+    if (isChatMember(targetChat, currentUser.uid)) {
+      sqliteStore.upsertChat(targetChat);
+      setPendingDmChat(null);
+      setActiveChatId(targetChat.id);
+      setActiveTab('chats');
+      setJoinHandleInput('');
+      return;
+    }
+
+    // Private group: user CANNOT join directly; send join request for group admin approval
+    if (targetChat.isPrivate) {
+      const pending = Array.isArray(targetChat.pendingJoinUids) ? targetChat.pendingJoinUids : [];
+      if (pending.includes(currentUser.uid)) {
+        showToast('داواکارییەکەت پێشتر نێردراوە — چاوەڕێی پەسەندکردنی ئەدمین بە 🔒');
+        setJoinHandleInput('');
+        return;
+      }
+      if (!isOnline) {
+        showToast('ئەم گروپە تایبەتە — بۆ ناردنی داواکاری ئینتەرنێت پێویستە');
+        return;
+      }
+      await requestJoinPrivateChatRemote(targetChat.id, currentUser.uid);
+      const notifyUids = Array.from(new Set([targetChat.createdBy, ...(targetChat.adminUids || [])])).filter(
+        (id) => isValidRealUid(id) && id !== currentUser.uid
+      );
+      const now = Date.now();
+      for (const admUid of notifyUids) {
+        void pushNotificationRemote({
+          id: `jreq_${targetChat.id.slice(-6)}_${currentUser.uid.slice(0, 6)}_${now}`,
+          recipientUid: admUid,
+          kind: 'group_invite',
+          title: `داواکاری چوونەژوورەوە: ${targetChat.title}`,
+          body: `${currentUser.displayName} (@${currentUser.username}) داوای چوونەژوورەوەی کرد بۆ گروپی تایبەت`,
+          actorUid: currentUser.uid,
+          actorName: currentUser.displayName,
+          actorAvatar: currentUser.avatarUrl || '',
+          refChatId: targetChat.id,
+          read: false,
+          createdAt: now,
+        });
+      }
+      setJoinHandleInput('');
+      showToast('ئەم گروپە تایبەتە — داواکارییەکەت نێردرا بۆ ئەدمین 🔒');
+      return;
+    }
+
+    // Public group: allow joining freely
+    const updated: SocialChat = {
+      ...targetChat,
+      memberUids: Array.from(new Set([...targetChat.memberUids, currentUser.uid])),
+      pendingJoinUids: (targetChat.pendingJoinUids || []).filter((id) => id !== currentUser.uid),
+      updatedAt: Date.now(),
+      version: targetChat.version + 1,
+    };
+    sqliteStore.upsertChat(updated);
+    await outboxSync.enqueueAndMaybeSync({
+      op: 'JOIN_CHAT',
+      entityId: updated.id,
+      clientId: generateClientId('join'),
+      payload: { chatId: updated.id, uid: currentUser.uid },
+    });
+    setPendingDmChat(null);
+    setActiveChatId(updated.id);
+    setActiveTab('chats');
+    setJoinHandleInput('');
+  };
+
   const handleJoinOrOpenByHandle = async (rawHandle: string) => {
     const trimmed = rawHandle.trim();
     if (!trimmed) return;
@@ -1887,31 +2019,9 @@ export const SocialApp: React.FC = () => {
       let byInvite = chats.find((c) => (c.inviteCode || '').toUpperCase() === codeUpper) || null;
       if (!byInvite && isOnline) {
         byInvite = await findRemoteChatByInviteCode(codeUpper);
-        if (byInvite) sqliteStore.upsertChat(byInvite);
       }
-      if (byInvite) {
-        if (byInvite.bannedUids?.includes(currentUser.uid)) {
-          showToast('تۆ لەم گروپە باندکراویت');
-          return;
-        }
-        if (!byInvite.memberUids.includes(currentUser.uid)) {
-          const updated: SocialChat = {
-            ...byInvite,
-            memberUids: [...byInvite.memberUids, currentUser.uid],
-            updatedAt: Date.now(),
-            version: byInvite.version + 1,
-          };
-          sqliteStore.upsertChat(updated);
-          await outboxSync.enqueueAndMaybeSync({
-            op: 'JOIN_CHAT',
-            entityId: updated.id,
-            clientId: generateClientId('join'),
-            payload: { chatId: updated.id, uid: currentUser.uid },
-          });
-        }
-        setActiveChatId(byInvite.id);
-        setActiveTab('chats');
-        setJoinHandleInput('');
+      if (byInvite && byInvite.kind !== 'dm') {
+        await tryEnterOrRequestGroup(byInvite);
         return;
       }
     }
@@ -1925,33 +2035,11 @@ export const SocialApp: React.FC = () => {
       const remoteChat = await findRemoteChatByHandle(clean);
       if (remoteChat && remoteChat.kind !== 'dm') {
         targetChat = remoteChat;
-        sqliteStore.upsertChat(targetChat);
       }
     }
 
     if (targetChat) {
-      if (targetChat.bannedUids?.includes(currentUser.uid)) {
-        showToast('تۆ لەم گروپە باندکراویت');
-        return;
-      }
-      if (!targetChat.memberUids.includes(currentUser.uid)) {
-        const updated: SocialChat = {
-          ...targetChat,
-          memberUids: [...targetChat.memberUids, currentUser.uid],
-          updatedAt: Date.now(),
-          version: targetChat.version + 1,
-        };
-        sqliteStore.upsertChat(updated);
-        await outboxSync.enqueueAndMaybeSync({
-          op: 'JOIN_CHAT',
-          entityId: updated.id,
-          clientId: generateClientId('join'),
-          payload: { chatId: updated.id, uid: currentUser.uid },
-        });
-      }
-      setActiveChatId(targetChat.id);
-      setActiveTab('chats');
-      setJoinHandleInput('');
+      await tryEnterOrRequestGroup(targetChat);
       return;
     }
 
@@ -2003,27 +2091,33 @@ export const SocialApp: React.FC = () => {
   const handleChatMemberAction = async (
     chat: SocialChat,
     targetUid: string,
-    action: 'add' | 'kick' | 'ban' | 'unban' | 'make_admin' | 'remove_admin'
+    action: 'add' | 'kick' | 'ban' | 'unban' | 'make_admin' | 'remove_admin' | 'approve_join' | 'reject_join'
   ) => {
     const members = new Set(chat.memberUids);
     const admins = new Set(chat.adminUids || [chat.createdBy]);
     const banned = new Set(chat.bannedUids || []);
+    const pending = new Set(chat.pendingJoinUids || []);
 
-    if (action === 'add') {
+    if (action === 'add' || action === 'approve_join') {
       members.add(targetUid);
       banned.delete(targetUid);
+      pending.delete(targetUid);
+    } else if (action === 'reject_join') {
+      pending.delete(targetUid);
     } else if (action === 'kick') {
       members.delete(targetUid);
       admins.delete(targetUid);
     } else if (action === 'ban') {
       members.delete(targetUid);
       admins.delete(targetUid);
+      pending.delete(targetUid);
       banned.add(targetUid);
     } else if (action === 'unban') {
       banned.delete(targetUid);
     } else if (action === 'make_admin') {
       members.add(targetUid);
       admins.add(targetUid);
+      pending.delete(targetUid);
     } else if (action === 'remove_admin') {
       admins.delete(targetUid);
     }
@@ -2033,11 +2127,29 @@ export const SocialApp: React.FC = () => {
       memberUids: Array.from(members),
       adminUids: Array.from(admins),
       bannedUids: Array.from(banned),
+      pendingJoinUids: Array.from(pending),
       updatedAt: Date.now(),
       version: chat.version + 1,
       syncStatus: isOnline ? 'synced' : 'queued',
     };
     sqliteStore.upsertChat(updated);
+    if ((action === 'approve_join' || action === 'add') && isOnline && targetUid !== currentUser.uid) {
+      void pushNotificationRemote({
+        id: `jok_${chat.id.slice(-6)}_${targetUid.slice(0, 6)}_${Date.now()}`,
+        recipientUid: targetUid,
+        kind: 'group_invite',
+        title: `داواکاری پەسەندکرا ✓`,
+        body: `ئێستا ئەندامیت لە گروپی "${chat.title}"`,
+        actorUid: currentUser.uid,
+        actorName: currentUser.displayName,
+        actorAvatar: currentUser.avatarUrl || '',
+        refChatId: chat.id,
+        read: false,
+        createdAt: Date.now(),
+      });
+    }
+    if (action === 'approve_join') showToast('ئەندامەکە پەسەندکرا و زیادکرا ✓');
+    if (action === 'reject_join') showToast('داواکارییەکە ڕەتکرایەوە');
     await outboxSync.enqueueAndMaybeSync({
       op: 'UPDATE_CHAT',
       entityId: updated.id,
@@ -2098,13 +2210,15 @@ export const SocialApp: React.FC = () => {
     }
 
     const existingDm = sqliteStore.findDmChatBetween(currentUser.uid, peer.uid);
-    if (existingDm) {
+    if (existingDm && canAccessChat(existingDm, currentUser.uid)) {
+      setPendingDmChat(null);
       setActiveChatId(existingDm.id);
       setActiveTab('chats');
       setJoinHandleInput('');
       return;
     }
 
+    // Hold empty DM only in local React state until the first message is actually sent
     const detId = makeDeterministicDmId(currentUser.uid, peer.uid);
     const now = Date.now();
     const dmChat: SocialChat = {
@@ -2121,17 +2235,10 @@ export const SocialApp: React.FC = () => {
       version: 1,
       syncStatus: isOnline ? 'synced' : 'queued',
     };
-    sqliteStore.upsertChat(dmChat);
+    setPendingDmChat(dmChat);
     setActiveChatId(dmChat.id);
     setActiveTab('chats');
     setJoinHandleInput('');
-
-    await outboxSync.enqueueAndMaybeSync({
-      op: 'CREATE_CHAT',
-      entityId: dmChat.id,
-      clientId: detId,
-      payload: dmChat,
-    });
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -2234,13 +2341,24 @@ export const SocialApp: React.FC = () => {
       };
 
       sqliteStore.upsertMessage(newMsg);
-      sqliteStore.upsertChat({
+      const isPendingDm = Boolean(pendingDmChat && pendingDmChat.id === activeChat.id);
+      const updatedChat: SocialChat = {
         ...activeChat,
         lastMessagePreview: (cleanText || `[${mediaKind}]`).slice(0, 90),
         lastMessageAt: now,
         updatedAt: now,
         version: activeChat.version + 1,
-      });
+      };
+      sqliteStore.upsertChat(updatedChat);
+      if (isPendingDm) {
+        setPendingDmChat(null);
+        await outboxSync.enqueueAndMaybeSync({
+          op: 'CREATE_CHAT',
+          entityId: updatedChat.id,
+          clientId: updatedChat.clientId,
+          payload: updatedChat,
+        });
+      }
 
       setMsgInput('');
       setMsgFile(null);
@@ -2293,13 +2411,24 @@ export const SocialApp: React.FC = () => {
       syncStatus: isOnline ? 'synced' : 'queued',
     };
     sqliteStore.upsertMessage(quickMsg);
-    sqliteStore.upsertChat({
+    const isPendingDm = Boolean(pendingDmChat && pendingDmChat.id === activeChat.id);
+    const updatedChat: SocialChat = {
       ...activeChat,
       lastMessagePreview: quickText.trim().slice(0, 90),
       lastMessageAt: now,
       updatedAt: now,
       version: activeChat.version + 1,
-    });
+    };
+    sqliteStore.upsertChat(updatedChat);
+    if (isPendingDm) {
+      setPendingDmChat(null);
+      await outboxSync.enqueueAndMaybeSync({
+        op: 'CREATE_CHAT',
+        entityId: updatedChat.id,
+        clientId: updatedChat.clientId,
+        payload: updatedChat,
+      });
+    }
     await outboxSync.enqueueAndMaybeSync({
       op: 'SEND_MESSAGE',
       entityId: quickMsg.id,
@@ -2398,7 +2527,8 @@ export const SocialApp: React.FC = () => {
 
     const clientId = generateClientId('aud');
     const now = Date.now();
-    const targetChat = sqliteStore.getChatById(chatId);
+    const targetChat =
+      sqliteStore.getChatById(chatId) || (pendingDmChat?.id === chatId ? pendingDmChat : null);
     const voiceMsg: SocialMessage = {
       id: clientId,
       clientId,
@@ -2419,13 +2549,24 @@ export const SocialApp: React.FC = () => {
     };
     sqliteStore.upsertMessage(voiceMsg);
     if (targetChat) {
-      sqliteStore.upsertChat({
+      const isPendingDm = Boolean(pendingDmChat && pendingDmChat.id === targetChat.id);
+      const updatedChat: SocialChat = {
         ...targetChat,
         lastMessagePreview: '🎙️ پەیامی دەنگی',
         lastMessageAt: now,
         updatedAt: now,
         version: targetChat.version + 1,
-      });
+      };
+      sqliteStore.upsertChat(updatedChat);
+      if (isPendingDm) {
+        setPendingDmChat(null);
+        await outboxSync.enqueueAndMaybeSync({
+          op: 'CREATE_CHAT',
+          entityId: updatedChat.id,
+          clientId: updatedChat.clientId,
+          payload: updatedChat,
+        });
+      }
     }
 
     await outboxSync.enqueueAndMaybeSync({
@@ -3695,22 +3836,21 @@ export const SocialApp: React.FC = () => {
                         );
                       });
 
-                      const matchingFollowedToStart = followedUsersList.filter((u) => {
-                        const hasDm = chats.some(
-                          (ch) =>
-                            ch.kind === 'dm' &&
-                            ch.memberUids.includes(u.uid) &&
-                            ch.memberUids.includes(currentUser.uid)
-                        );
-                        if (hasDm) return false;
-                        if (q) {
-                          return (
-                            u.displayName.toLowerCase().includes(q) ||
-                            u.username.toLowerCase().includes(q)
-                          );
-                        }
-                        return true;
-                      });
+                      const matchingFollowedToStart = q
+                        ? followedUsersList.filter((u) => {
+                            const hasDm = chats.some(
+                              (ch) =>
+                                ch.kind === 'dm' &&
+                                ch.memberUids.includes(u.uid) &&
+                                ch.memberUids.includes(currentUser.uid)
+                            );
+                            if (hasDm) return false;
+                            return (
+                              u.displayName.toLowerCase().includes(q) ||
+                              u.username.toLowerCase().includes(q)
+                            );
+                          })
+                        : [];
 
                       return (
                         <>
@@ -3726,6 +3866,11 @@ export const SocialApp: React.FC = () => {
                                 : ch.title;
                             const avatarSrc = peer ? peer.avatarUrl : ch.avatarUrl;
                             const muted = mutedChats.includes(ch.id);
+                            const pendingCount =
+                              ch.kind !== 'dm' &&
+                              (ch.createdBy === currentUser.uid || (ch.adminUids || []).includes(currentUser.uid))
+                                ? (ch.pendingJoinUids || []).length
+                                : 0;
                             const formattedClock = (() => {
                               try {
                                 const d = new Date(ch.lastMessageAt);
@@ -3761,10 +3906,19 @@ export const SocialApp: React.FC = () => {
                                     <span className="kc-msgr-list-title-wrap">
                                       <strong>{title}</strong>
                                       {ch.kind !== 'dm' && (
-                                        <Users size={14} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                                        ch.isPrivate ? (
+                                          <Lock size={13} style={{ color: 'var(--kc-warn)', flexShrink: 0 }} />
+                                        ) : (
+                                          <Users size={14} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                                        )
                                       )}
                                       {muted && (
                                         <BellOff size={13} style={{ color: 'var(--kc-muted)', flexShrink: 0 }} />
+                                      )}
+                                      {pendingCount > 0 && (
+                                        <span className="kc-badge-dot" style={{ position: 'static', marginInlineStart: 4 }}>
+                                          {pendingCount}
+                                        </span>
                                       )}
                                     </span>
                                     <span className="kc-msgr-list-time">{formattedClock}</span>
@@ -3778,7 +3932,7 @@ export const SocialApp: React.FC = () => {
                                             : lang === 'en'
                                               ? 'Direct message'
                                               : 'نامە بنێرە'
-                                          : `@${ch.handle}`)}
+                                          : `@${ch.handle}${ch.isPrivate ? ' · تایبەت' : ''}`)}
                                     </span>
                                   </div>
                                 </div>
@@ -3786,13 +3940,13 @@ export const SocialApp: React.FC = () => {
                             );
                           })}
 
-                          {/* Quick Start Chat with Followed Users */}
+                          {/* Quick Start Chat when user explicitly searches */}
                           {matchingFollowedToStart.length > 0 && (
                             <div className="kc-msgr-followed-section">
                               <span className="kc-msgr-list-divider-label">
                                 {lang === 'en'
-                                  ? 'People you follow · Tap to chat'
-                                  : 'ئەوانەی فۆڵۆت کردوون · نامەیان بۆ بنێرە'}
+                                  ? 'Search results · Start chat'
+                                  : 'ئەنجامی گەڕان · نامە بنێرە'}
                               </span>
                               {matchingFollowedToStart.map((u) => (
                                 <button
@@ -3819,8 +3973,27 @@ export const SocialApp: React.FC = () => {
                           )}
 
                           {matchingChats.length === 0 && matchingFollowedToStart.length === 0 && (
-                            <div style={{ padding: 24, textAlign: 'center' }}>
-                              <span className="kc-meta-line">{t.noResults}</span>
+                            <div style={{ padding: 28, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
+                              <MessageSquare size={28} style={{ color: 'var(--kc-muted)' }} />
+                              <span className="kc-meta-line">
+                                {q
+                                  ? t.noResults
+                                  : lang === 'en'
+                                    ? 'Only active chats and joined groups appear here. Search @username or create a group.'
+                                    : lang === 'ar'
+                                      ? 'تظهر هنا فقط المحادثات النشطة والمجموعات التي انضممت إليها.'
+                                      : 'لێرە تەنها چاتەکانی خۆت و ئەو گروپانە دەردەکەون کە تێیدایت. بۆ دەستپێکردنی چات بگەڕێ یان گروپ دروست بکە.'}
+                              </span>
+                              {!q && (
+                                <button
+                                  type="button"
+                                  className="kc-btn primary"
+                                  style={{ minHeight: 36, padding: '4px 14px', fontSize: '0.84rem' }}
+                                  onClick={() => setShowCreateChat(true)}
+                                >
+                                  <Plus size={15} /> {lang === 'en' ? 'New group' : 'گروپی نوێ'}
+                                </button>
+                              )}
                             </div>
                           )}
                         </>

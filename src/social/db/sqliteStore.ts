@@ -11,8 +11,10 @@ import {
   type SocialUser,
   type StorageQuotaState,
   QUOTA_LOCK_BYTES,
+  isChatMember,
   isPhantomDmChat,
   isPhantomGuestUser,
+  isValidRealUid,
   normalizeUsername,
   resolveLwwConflict,
 } from '../core/socialCore';
@@ -1000,6 +1002,7 @@ export class KuchatSqliteStore {
     const chatExtra = JSON.stringify({
       adminUids: clean.adminUids || [],
       bannedUids: clean.bannedUids || [],
+      pendingJoinUids: clean.pendingJoinUids || [],
       isPrivate: Boolean(clean.isPrivate),
       inviteCode: clean.inviteCode || '',
       pinnedMessageId: clean.pinnedMessageId || '',
@@ -1078,9 +1081,28 @@ export class KuchatSqliteStore {
     return matches[0];
   }
 
+  public clearSessionDataOnLogout(): void {
+    if (!this.db) {
+      this.memChats.clear();
+      this.memMessages.clear();
+      this.memNotifs.clear();
+      this.memFollows.clear();
+      this.memOutbox.clear();
+      this.emitChange();
+      return;
+    }
+    this.runSql('DELETE FROM messages');
+    this.runSql('DELETE FROM chats');
+    this.runSql('DELETE FROM notifications');
+    this.runSql('DELETE FROM follows');
+    this.runSql('DELETE FROM outbox_queue');
+    this.runSql('DELETE FROM meta WHERE key = ?', ['active_uid']);
+    this.schedulePersist();
+  }
+
   public purgePhantomAndDuplicateData(currentUid?: string): number {
     let removed = 0;
-    const activeUid = currentUid && currentUid !== 'boot_user' && !currentUid.startsWith('usr_') ? currentUid : '';
+    const activeUid = isValidRealUid(currentUid) ? currentUid! : '';
 
     if (!this.db) {
       for (const [uid, u] of this.memUsers.entries()) {
@@ -1090,17 +1112,30 @@ export class KuchatSqliteStore {
         }
       }
       const dmGroups = new Map<string, SocialChat[]>();
+      const validChatIds = new Set<string>();
       for (const [id, c] of this.memChats.entries()) {
-        if (isPhantomDmChat(c) || (activeUid && c.kind === 'dm' && !c.memberUids.includes(activeUid))) {
+        const shouldDropDm = c.kind === 'dm' && (!activeUid || !c.memberUids.includes(activeUid));
+        const shouldDropGroup = c.kind !== 'dm' && activeUid && !isChatMember(c, activeUid);
+        if (isPhantomDmChat(c) || shouldDropDm || shouldDropGroup) {
           this.memChats.delete(id);
+          for (const [mk, m] of this.memMessages.entries()) {
+            if (m.chatId === id) this.memMessages.delete(mk);
+          }
           removed++;
           continue;
         }
+        validChatIds.add(id);
         if (c.kind === 'dm') {
           const key = [...c.memberUids].sort().join('__');
           const arr = dmGroups.get(key) || [];
           arr.push(c);
           dmGroups.set(key, arr);
+        }
+      }
+      for (const [mk, m] of this.memMessages.entries()) {
+        if (!validChatIds.has(m.chatId)) {
+          this.memMessages.delete(mk);
+          removed++;
         }
       }
       dmGroups.forEach((arr) => {
@@ -1137,13 +1172,17 @@ export class KuchatSqliteStore {
 
     const allChats = this.queryAll<Record<string, SqlValue>>('SELECT * FROM chats').map((r) => this.mapChatRow(r));
     const dmGroups = new Map<string, SocialChat[]>();
+    const validChatIds = new Set<string>();
     allChats.forEach((c) => {
-      if (isPhantomDmChat(c) || (activeUid && c.kind === 'dm' && !c.memberUids.includes(activeUid))) {
+      const shouldDropDm = c.kind === 'dm' && (!activeUid || !c.memberUids.includes(activeUid));
+      const shouldDropGroup = c.kind !== 'dm' && activeUid && !isChatMember(c, activeUid);
+      if (isPhantomDmChat(c) || shouldDropDm || shouldDropGroup) {
         this.runSql('DELETE FROM messages WHERE chat_id = ?', [c.id]);
         this.runSql('DELETE FROM chats WHERE id = ?', [c.id]);
         removed++;
         return;
       }
+      validChatIds.add(c.id);
       if (c.kind === 'dm') {
         const key = [...c.memberUids].sort().join('__');
         const arr = dmGroups.get(key) || [];
@@ -1151,6 +1190,18 @@ export class KuchatSqliteStore {
         dmGroups.set(key, arr);
       }
     });
+
+    if (validChatIds.size === 0) {
+      this.runSql('DELETE FROM messages');
+    } else {
+      const msgChats = this.queryAll<{ chat_id: string }>('SELECT DISTINCT chat_id FROM messages');
+      msgChats.forEach((row) => {
+        if (!validChatIds.has(String(row.chat_id))) {
+          this.runSql('DELETE FROM messages WHERE chat_id = ?', [String(row.chat_id)]);
+          removed++;
+        }
+      });
+    }
 
     dmGroups.forEach((arr) => {
       if (arr.length <= 1) return;
@@ -1201,6 +1252,7 @@ export class KuchatSqliteStore {
       memberUids: safeParseJson<string[]>(r.member_uids_json, []),
       adminUids: Array.isArray(extra.adminUids) ? extra.adminUids : [],
       bannedUids: Array.isArray(extra.bannedUids) ? extra.bannedUids : [],
+      pendingJoinUids: Array.isArray(extra.pendingJoinUids) ? extra.pendingJoinUids : [],
       isPrivate: Boolean(extra.isPrivate),
       inviteCode: extra.inviteCode || undefined,
       pinnedMessageId: extra.pinnedMessageId || undefined,
