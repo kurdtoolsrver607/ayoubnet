@@ -2,14 +2,16 @@
    Hisaby Wallet (com.my.fvipwallet) — Modern Web Migration
    Target URL: https://ayoubi.site/hisaby/
    Preserves exact Sketchware Pro Firebase RTDB schema:
-     - andam/{uid}           -> { uid, name, para, kamkrdn, zyadkrn }
+     - andam/{uid}           -> { uid, band, name, number, para, kamkrdn, zyadkrn, key, PIN }
      - casher/{key}          -> { key, uid, name, para, wasf, tarex, color }
-     - dollar/{id}           -> { dollar }
-     - challeng/{uid}        -> { uid, uidchallenger, name, para, paraall }
+     - dollar/dollar         -> { dollar }
+     - challeng/{key}        -> { key, uid, uidchallenger, name, para, paraall }
      - zyadkraw/{key}        -> { uid, para, name, nama, color, tarex }
      - zyadkraw2/{uid}       -> { uid, name, nama }
-     - daxella/{uid}/{id}    -> { id, uid, name, amount, type, note, tarex }
-     - aqsat/{uid}/{id}      -> { id, uid, name, total, paid, note, tarex }
+     - daxela/{uid}          -> { key, uid, name, para, wasf, tarex, color }
+     - qst/{keyOrUid}        -> { key, uid, name, para, wasf, tarex, color }
+     - coygshti              -> { para }
+     - notify                -> { version, title, message, link }
    ========================================================================== */
 
 (function () {
@@ -76,7 +78,24 @@
       email: 'ئیمێڵ',
       password: 'وشەی نهێنی',
       fullName: 'ناوی تەواو',
-      enterLocalMode: 'تاقیکردنەوە لە دۆخی ناوخۆیی',
+      enterLocalMode: 'تاقیکردنەوە وەک میوان (ناوخۆیی)',
+      forgotPassword: 'وشەی نهێنیت لەبیرچووە؟',
+      resetBtn: 'ناردنی لینکی گۆڕین',
+      resetSent: 'ئیمێڵی گۆڕینی وشەی نهێنی نێردرا ✓',
+      resetLocalNotice: 'گۆڕینی وشەی نهێنی لە دۆخی ڕاستەوخۆی Firebase کاردەکات. بۆ تاقیکردنەوە، هەژماری ناوخۆیی نوێ دروستبکە یان وەک میوان بچۆژوورەوە.',
+      resetCooldown: 'چاوەڕێبە',
+      backToLogin: 'گەڕانەوە بۆ چوونەژوورەوە',
+      authNeedFields: 'تکایە ئیمێڵ و وشەی نهێنی بنووسە',
+      authBadEmail: 'تکایە ئیمێڵێکی دروست بنووسە',
+      authBadPass: 'وشەی نهێنی دەبێت لانیکەم 6 پیت بێت',
+      authWrongCreds: 'ئیمێڵ یان وشەی نهێنی هەڵەیە',
+      authEmailExists: 'ئەم ئیمێڵە پێشتر تۆمارکراوە',
+      authWelcome: 'بەخێربێیت بۆ حسابی ✓',
+      authCreated: 'هەژمارەکەت بە سەرکەوتوویی دروستکرا ✓',
+      authOffline: 'پەیوەندی ئینتەرنێت نییە — کاردەکات بە دۆخی ناوخۆیی',
+      updateAvailable: 'وەشانی نوێ بەردەستە',
+      updateBtn: 'نوێکردنەوە',
+      dismissBtn: 'داخستن',
       localModeBadge: 'دۆخی ناوخۆیی (چاوەڕێی کلیلەکانی Firebaseـی fvipwallet)',
       liveModeBadge: 'پەیوەستە بە داتابەیسی Firebase',
       balanceLabel: 'باڵانسی بەردەست (دینار)',
@@ -174,6 +193,47 @@
       toastReqSent: 'داواکارییەکە نێردرا ✓',
       toastLogoutConfirm: 'دڵنیایت لە چوونەدەرەوە لە هەژمارەکەت؟',
       toastResetConfirm: 'دڵنیایت لە سڕینەوەی هەموو داتای ناوخۆیی؟',
+      phoneNumber: 'ژمارەی مۆبایل',
+      phonePlaceholder: '0750xxxxxxx',
+      walletPin: 'کۆدی نهێنی واڵێت (PIN)',
+      pinPlaceholder: 'نموونە: 1234',
+      pinTitle: 'قفڵی واڵێت (PIN)',
+      pinDesc: 'کۆدی نهێنی هەژمارەکەت بنووسە بۆ کردنەوەی حسابی',
+      pinUnlockBtn: 'کردنەوەی واڵێت',
+      pinWrong: 'کۆدی نهێنی (PIN) هەڵەیە',
+      pinUnlocked: 'واڵێتەکە کرایەوە ✓',
+      pinSaveBtn: 'پاشەکەوتکردنی PIN',
+      pinSaved: 'کۆدی نهێنی نوێکرایەوە ✓',
+      pinLockNow: 'قفڵکردنی واڵێت ئێستا',
+      pinNotSet: 'هیچ کۆدێک دانەنراوە',
+      accountStoppedTitle: 'هەژمارەکەت ڕاگیراوە',
+      accountStoppedDesc: 'ئەم هەژمارە لە ئێستادا ناچالاککراوە. تکایە پەیوەندی بە بەڕێوەبەرەوە بکە.',
+      contactAdmin: 'پەیوەندی بە تێلێگرام',
+      yearFilterAll: 'هەموو ساڵەکان',
+      membersTitle: 'لیستی ئەندامان و حەواڵە (Addcoins)',
+      membersSearchPlaceholder: 'گەڕان بە ناو یان ژمارە...',
+      selectMemberHint: 'ئەندامێک هەڵبژێرە بۆ ناردن، سەحب یان داواکردنی پارە',
+      selectedMember: 'ئەندامی هەڵبژێردراو',
+      sendTransferBtn: 'ناردنی پارە (تحويل)',
+      withdrawMemberBtn: 'سەحب لە ئەندام',
+      transferNote: 'تێبینی حەواڵە',
+      transferSearchPlaceholder: 'گەڕان بە ناو یان بەروار...',
+      copyUid: 'کۆپیکردنی UID',
+      copyDate: 'کۆپی',
+      copiedToast: 'کۆپیکرا ✓',
+      transferSentOk: 'حەواڵەکە بە سەرکەوتوویی نێردرا ✓',
+      memberWithdrawOk: 'سەحبەکە لە هەژماری ئەندام ئەنجامدرا ✓',
+      memberZeroBal: 'باڵانسی ئەم ئەندامە سفرە یان بەش ناکات',
+      qstAddBtn: 'زیادکردن بۆ قیست (دفع)',
+      qstSubBtn: 'کەمکردنەوە لە قیست',
+      qstBalanceLabel: 'کۆی قیستی تۆمارکراو (Qst)',
+      qstGlobalLabel: 'کۆی گشتی (Coygshti)',
+      daxelaSetHint: 'باڵانسی دەخیلە ڕاستەوخۆ لە گرێی daxela/{uid} دەپارێزرێت',
+      clearBtn: 'سڕینەوە',
+      profileTitle: 'زانیاری هەژمار و پشتگیری',
+      profileStatus: 'دۆخی هەژمار',
+      profileActive: 'چالاک',
+      developerLabel: 'گەشەپێدەر',
       footerText: 'حسابی · واڵێت و ژمێریاری',
       light: 'ڕووناک',
       dark: 'تاریک',
@@ -202,7 +262,24 @@
       email: 'البريد الإلكتروني',
       password: 'كلمة المرور',
       fullName: 'الاسم الكامل',
-      enterLocalMode: 'تجربة في الوضع المحلي',
+      enterLocalMode: 'الدخول كضيف (محلي)',
+      forgotPassword: 'نسيت كلمة المرور؟',
+      resetBtn: 'إرسال رابط إعادة التعيين',
+      resetSent: 'تم إرسال رابط إعادة التعيين ✓',
+      resetLocalNotice: 'إعادة تعيين كلمة المرور تعمل مع Firebase المباشر. للتجربة يمكنك إنشاء حساب محلي أو الدخول كضيف.',
+      resetCooldown: 'انتظر',
+      backToLogin: 'العودة لتسجيل الدخول',
+      authNeedFields: 'يرجى إدخال البريد الإلكتروني وكلمة المرور',
+      authBadEmail: 'يرجى إدخال بريد إلكتروني صحيح',
+      authBadPass: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
+      authWrongCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+      authEmailExists: 'هذا البريد الإلكتروني مسجل مسبقاً',
+      authWelcome: 'مرحباً بك في حسابي ✓',
+      authCreated: 'تم إنشاء حسابك بنجاح ✓',
+      authOffline: 'لا يوجد اتصال بالإنترنت — وضع محلي',
+      updateAvailable: 'يتوفر تحديث جديد',
+      updateBtn: 'تحديث',
+      dismissBtn: 'لاحقاً',
       localModeBadge: 'الوضع المحلي (بانتظار مفاتيح Firebase لمشروع fvipwallet)',
       liveModeBadge: 'متصل بقاعدة بيانات Firebase',
       balanceLabel: 'الرصيد المتاح (دينار)',
@@ -300,6 +377,47 @@
       toastReqSent: 'تم إرسال الطلب ✓',
       toastLogoutConfirm: 'هل تريد تسجيل الخروج؟',
       toastResetConfirm: 'هل أنت متأكد من مسح جميع البيانات المحلية؟',
+      phoneNumber: 'رقم الهاتف',
+      phonePlaceholder: '0750xxxxxxx',
+      walletPin: 'رمز PIN للمحفظة',
+      pinPlaceholder: 'مثال: 1234',
+      pinTitle: 'قفل المحفظة (PIN)',
+      pinDesc: 'اكتب الرمز السري لحسابك لفتح المحفظة',
+      pinUnlockBtn: 'فتح المحفظة',
+      pinWrong: 'رمز PIN غير صحيح',
+      pinUnlocked: 'تم فتح المحفظة ✓',
+      pinSaveBtn: 'حفظ رمز PIN',
+      pinSaved: 'تم تحديث رمز PIN ✓',
+      pinLockNow: 'قفل المحفظة الآن',
+      pinNotSet: 'غير مضبوط',
+      accountStoppedTitle: 'الحساب موقوف',
+      accountStoppedDesc: 'تم إيقاف هذا الحساب مؤقتاً. يرجى التواصل مع الإدارة.',
+      contactAdmin: 'تواصل عبر تيليجرام',
+      yearFilterAll: 'كل السنوات',
+      membersTitle: 'الأعضاء والتحويل (Addcoins)',
+      membersSearchPlaceholder: 'بحث بالاسم أو الرقم...',
+      selectMemberHint: 'اختر عضواً للتحويل أو السحب أو طلب المال',
+      selectedMember: 'العضو المختار',
+      sendTransferBtn: 'تحويل المبلغ',
+      withdrawMemberBtn: 'سحب من العضو',
+      transferNote: 'ملاحظة التحويل',
+      transferSearchPlaceholder: 'بحث بالاسم أو التاريخ...',
+      copyUid: 'نسخ UID',
+      copyDate: 'نسخ',
+      copiedToast: 'تم النسخ ✓',
+      transferSentOk: 'تم التحويل بنجاح ✓',
+      memberWithdrawOk: 'تم السحب من حساب العضو ✓',
+      memberZeroBal: 'رصيد العضو صفر أو غير كافٍ',
+      qstAddBtn: 'إضافة للقسط (دفع)',
+      qstSubBtn: 'خصم من القسط',
+      qstBalanceLabel: 'رصيد الأقساط (Qst)',
+      qstGlobalLabel: 'المجموع العام (Coygshti)',
+      daxelaSetHint: 'يتم حفظ الحصالة مباشرة في daxela/{uid}',
+      clearBtn: 'مسح',
+      profileTitle: 'معلومات الحساب والدعم',
+      profileStatus: 'حالة الحساب',
+      profileActive: 'نشط',
+      developerLabel: 'المطور',
       footerText: 'حسابي · المحفظة والمحاسبة',
       light: 'فاتح',
       dark: 'داكن',
@@ -328,7 +446,24 @@
       email: 'Email',
       password: 'Password',
       fullName: 'Full Name',
-      enterLocalMode: 'Open Local Workspace',
+      enterLocalMode: 'Enter Local Guest Mode',
+      forgotPassword: 'Forgot password?',
+      resetBtn: 'Send Reset Link',
+      resetSent: 'Password reset email sent ✓',
+      resetLocalNotice: 'Password reset emails require live Firebase. For local testing, create a local account or enter guest mode.',
+      resetCooldown: 'Wait',
+      backToLogin: 'Back to Sign In',
+      authNeedFields: 'Please enter both email and password',
+      authBadEmail: 'Please enter a valid email address',
+      authBadPass: 'Password must be at least 6 characters',
+      authWrongCreds: 'Invalid email or password',
+      authEmailExists: 'An account with this email already exists',
+      authWelcome: 'Welcome back to Hisaby ✓',
+      authCreated: 'Account created successfully ✓',
+      authOffline: 'Offline — running in local mode',
+      updateAvailable: 'Update available',
+      updateBtn: 'Update',
+      dismissBtn: 'Not now',
       localModeBadge: 'Local Mode (ready for fvipwallet Firebase config)',
       liveModeBadge: 'Connected to Firebase RTDB',
       balanceLabel: 'Available Balance (IQD)',
@@ -426,6 +561,47 @@
       toastReqSent: 'Request sent ✓',
       toastLogoutConfirm: 'Sign out of your wallet?',
       toastResetConfirm: 'Erase all local wallet data?',
+      phoneNumber: 'Phone Number',
+      phonePlaceholder: '0750xxxxxxx',
+      walletPin: 'Wallet PIN',
+      pinPlaceholder: 'e.g. 1234',
+      pinTitle: 'Wallet Lock (PIN)',
+      pinDesc: 'Enter your wallet PIN to unlock Hisaby',
+      pinUnlockBtn: 'Unlock Wallet',
+      pinWrong: 'Incorrect PIN',
+      pinUnlocked: 'Wallet unlocked ✓',
+      pinSaveBtn: 'Save PIN',
+      pinSaved: 'PIN updated ✓',
+      pinLockNow: 'Lock Wallet Now',
+      pinNotSet: 'Not set',
+      accountStoppedTitle: 'Account Suspended',
+      accountStoppedDesc: 'This account is currently disabled. Please contact support.',
+      contactAdmin: 'Contact on Telegram',
+      yearFilterAll: 'All Years',
+      membersTitle: 'Members & Transfers (Addcoins)',
+      membersSearchPlaceholder: 'Search by name or phone...',
+      selectMemberHint: 'Select a member to transfer, withdraw, or request money',
+      selectedMember: 'Selected Member',
+      sendTransferBtn: 'Transfer (تحويل)',
+      withdrawMemberBtn: 'Withdraw from Member',
+      transferNote: 'Transfer Note',
+      transferSearchPlaceholder: 'Search by name or date...',
+      copyUid: 'Copy UID',
+      copyDate: 'Copy',
+      copiedToast: 'Copied ✓',
+      transferSentOk: 'Transfer sent successfully ✓',
+      memberWithdrawOk: 'Withdrawal recorded for member ✓',
+      memberZeroBal: 'Member balance is zero or insufficient',
+      qstAddBtn: 'Add to Plan (دفع)',
+      qstSubBtn: 'Deduct from Plan',
+      qstBalanceLabel: 'Installment Balance (Qst)',
+      qstGlobalLabel: 'Global Total (Coygshti)',
+      daxelaSetHint: 'Saved directly to daxela/{uid}',
+      clearBtn: 'Clear',
+      profileTitle: 'Account Profile & Support',
+      profileStatus: 'Account Status',
+      profileActive: 'Active',
+      developerLabel: 'Developer',
       footerText: 'Hisaby · Wallet & Ledger',
       light: 'Light',
       dark: 'Dark',
@@ -449,6 +625,9 @@
     dollar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
     percent: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
     check: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    user: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
   };
 
   // ---------- SAFE HELPERS ----------
@@ -525,32 +704,30 @@
   // ---------- LOCAL STORE (for immediate use before fvipwallet keys are pasted) ----------
   function defaultLocalDb() {
     return {
-      user: {
-        uid: 'local_wallet_owner',
-        name: 'خاوەنی واڵێت',
-        email: 'local@hisaby',
-      },
+      user: null,
+      accounts: {},
       andam: {
         local_wallet_owner: {
           uid: 'local_wallet_owner',
+          band: 'Disable',
           name: 'خاوەنی واڵێت',
+          number: '',
           para: '0',
           kamkrdn: '0',
           zyadkrn: '0',
+          key: 'local_wallet_owner',
+          PIN: '',
         },
       },
       dollar: {
-        main: { dollar: '1500' },
+        dollar: { dollar: '1500' },
       },
       casher: {},
       challeng: {},
       zyadkraw: {},
-      daxella: {
-        local_wallet_owner: {},
-      },
-      aqsat: {
-        local_wallet_owner: {},
-      },
+      daxela: {},
+      qst: {},
+      coygshti: { main: { para: '0' } },
     };
   }
 
@@ -569,6 +746,33 @@
     writeStorage(LS_LOCAL_DB, JSON.stringify(db));
   }
 
+  function simplePassDigest(str) {
+    let h = 2166136261;
+    const s = 'hisaby_v1:' + String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'h_' + (h >>> 0).toString(16);
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+  }
+
+  function translateAuthError(err) {
+    const t = T();
+    const code = (err && err.code) || '';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return t.authWrongCreds;
+    }
+    if (code === 'auth/email-already-in-use') return t.authEmailExists;
+    if (code === 'auth/invalid-email') return t.authBadEmail;
+    if (code === 'auth/weak-password') return t.authBadPass;
+    if (code === 'auth/network-request-failed') return t.authOffline;
+    return err && err.message ? err.message : String(err);
+  }
+
   // ---------- APPLICATION STATE ----------
   const state = {
     mode: HAS_FIREBASE_CONFIG ? 'firebase' : 'local',
@@ -577,17 +781,33 @@
     theme: readStorage(LS_THEME, 'dark'),
     hideBalance: readStorage(LS_HIDE_BAL, '0') === '1',
     tab: 'overview', // overview | requests | savings | rate | tools
-    authMode: 'signin', // signin | signup
+    authMode: 'signin', // signin | signup | reset
     authError: '',
+    authSuccess: '',
+    authBusy: false,
+    showPassword: false,
+    resetCooldownSec: 0,
+    updateNotice: null, // { version, title, message, link } from RTDB `notify`
+    updateDismissed: false,
     user: null, // { uid, email, name }
-    profile: { uid: '', name: '', para: 0, kamkrdn: 0, zyadkrn: 0 },
+    profile: { uid: '', name: '', number: '', band: 'Disable', PIN: '', para: 0, kamkrdn: 0, zyadkrn: 0 },
+    pinLocked: false,
+    pinError: '',
+    members: [], // all `andam` entries for AddcoinsActivity directory & P2P transfers
+    memberSearch: '',
+    selectedMemberUid: '',
     dollarRate: 1500,
-    dollarKey: 'main',
+    dollarKey: 'dollar',
     transactions: [], // filtered to current user, sorted newest-first
+    yearFilter: 'all', // all | '2026' | '2025' | ...
     requests: [], // incoming challeng items
     transfers: [], // zyadkraw items for current user
-    savingsItems: [], // daxella items
-    aqsatItems: [], // aqsat plans
+    transferSearch: '',
+    daxelaBalance: 0, // single `l` daxela/{uid}.para
+    daxelaMeta: null, // { name, para, wasf, tarex, color, key }
+    qstItems: [], // qst records filtered to current user
+    qstBalance: 0, // current user's latest qst para
+    coygshtiTotal: 0, // coygshti para
     searchQuery: '',
     typeFilter: 'all', // all | مضاف | سحب | دفع
     receipt: null, // { amount, to, date } -> SendedActivity view
@@ -596,6 +816,22 @@
     discPrice: '100000',
     discPct: '10',
   };
+
+  let resetTimerId = null;
+  function startResetCooldown(seconds) {
+    if (resetTimerId) clearInterval(resetTimerId);
+    state.resetCooldownSec = seconds;
+    render();
+    resetTimerId = setInterval(() => {
+      state.resetCooldownSec -= 1;
+      if (state.resetCooldownSec <= 0) {
+        state.resetCooldownSec = 0;
+        clearInterval(resetTimerId);
+        resetTimerId = null;
+      }
+      render();
+    }, 1000);
+  }
 
   if (!I18N[state.lang]) state.lang = 'ckb';
   let fbApp = null;
@@ -698,28 +934,65 @@
     fbUnsubs = [];
   }
 
+  function extractYear(tarex) {
+    const m = String(tarex || '').match(/\d{2}-\d{2}-(\d{4})/);
+    return m ? m[1] : '';
+  }
+
+  function copyText(text) {
+    const val = String(text || '');
+    if (!val) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(() => showToast(T().copiedToast, 'ok')).catch(() => {});
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(T().copiedToast, 'ok'); } catch {}
+      ta.remove();
+    }
+  }
+
+  function normalizeProfile(uid, raw) {
+    const v = raw || {};
+    return {
+      uid,
+      name: v.name || (state.user && state.user.name) || (state.user && state.user.email) || 'User',
+      number: String(v.number || ''),
+      band: String(v.band || 'Disable'),
+      PIN: String(v.PIN || ''),
+      para: parseNum(v.para, 0),
+      kamkrdn: parseNum(v.kamkrdn, 0),
+      zyadkrn: parseNum(v.zyadkrn, 0),
+    };
+  }
+
   function syncLocalIntoState() {
     if (!state.user) return;
     const uid = state.user.uid;
     const p = (localDb.andam && localDb.andam[uid]) || {
       uid,
+      band: 'Disable',
       name: state.user.name,
+      number: '',
+      PIN: '',
       para: '0',
       kamkrdn: '0',
       zyadkrn: '0',
     };
-    state.profile = {
-      uid,
-      name: p.name || state.user.name,
-      para: parseNum(p.para, 0),
-      kamkrdn: parseNum(p.kamkrdn, 0),
-      zyadkrn: parseNum(p.zyadkrn, 0),
-    };
-    const dKeys = Object.keys(localDb.dollar || {});
-    state.dollarKey = dKeys[0] || 'main';
-    state.dollarRate = Math.max(1, parseNum(localDb.dollar?.[state.dollarKey]?.dollar, 1500));
+    state.profile = normalizeProfile(uid, p);
+    state.members = Object.entries(localDb.andam || {})
+      .map(([k, v]) => Object.assign({ uid: v?.uid || k }, v))
+      .filter((m) => m && m.uid);
 
-    state.transactions = Object.values(localDb.casher || {})
+    const dObj = localDb.dollar || {};
+    const dKeys = Object.keys(dObj);
+    state.dollarKey = dObj.dollar ? 'dollar' : (dKeys[0] || 'dollar');
+    state.dollarRate = Math.max(1, parseNum(dObj[state.dollarKey]?.dollar, 1500));
+
+    state.transactions = Object.entries(localDb.casher || {})
+      .map(([k, item]) => Object.assign({}, item, { key: item?.key || k }))
       .filter((item) => item && item.uid === uid)
       .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0) || String(b.key || '').localeCompare(String(a.key || '')));
 
@@ -731,13 +1004,26 @@
       .filter((tr) => tr && (tr.uid === uid || tr.senderUid === uid))
       .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0));
 
-    state.savingsItems = Object.values(localDb.daxella?.[uid] || {})
-      .filter(Boolean)
-      .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0));
+    // Exact single-l `daxela/{uid}`
+    const dax = (localDb.daxela && localDb.daxela[uid]) || null;
+    if (dax && typeof dax === 'object') {
+      state.daxelaMeta = dax;
+      state.daxelaBalance = parseNum(dax.para, 0);
+    } else {
+      state.daxelaMeta = null;
+      state.daxelaBalance = 0;
+    }
 
-    state.aqsatItems = Object.values(localDb.aqsat?.[uid] || {})
-      .filter(Boolean)
+    // Exact `qst` and `coygshti`
+    state.qstItems = Object.entries(localDb.qst || {})
+      .map(([k, item]) => Object.assign({}, item, { key: item?.key || k, _nodeKey: k }))
+      .filter((item) => item && item.uid === uid)
       .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0));
+    state.qstBalance = state.qstItems.length ? parseNum(state.qstItems[0].para, 0) : 0;
+
+    const cObj = localDb.coygshti || {};
+    const cVals = Object.values(cObj).filter((x) => x && typeof x === 'object');
+    state.coygshtiTotal = cVals.length ? parseNum(cVals[0].para ?? cVals[0].Para, 0) : parseNum(cObj.para ?? cObj.Para, 0);
   }
 
   function attachFirebaseListeners(uid) {
@@ -750,25 +1036,39 @@
       fbUnsubs.push(() => ref.off('value', handler));
     };
 
-    bind(`andam/${uid}`, (snap) => {
-      const v = snap.val() || {};
-      state.profile = {
-        uid,
-        name: v.name || state.user?.name || state.user?.email || 'User',
-        para: parseNum(v.para, 0),
-        kamkrdn: parseNum(v.kamkrdn, 0),
-        zyadkrn: parseNum(v.zyadkrn, 0),
-      };
+    // Load all members from `andam` (for profile + AddcoinsActivity directory & P2P transfers)
+    let firstProfileCheck = true;
+    bind('andam', (snap) => {
+      const val = snap.val() || {};
+      state.members = Object.entries(val)
+        .map(([k, v]) => Object.assign({ uid: (v && v.uid) || k }, v))
+        .filter((m) => m && m.uid);
+      const mine = val[uid] || state.members.find((m) => m.uid === uid) || {};
+      state.profile = normalizeProfile(uid, mine);
+      // SetscreennActivity: require PIN unlock once on initial sign-in if account has a PIN
+      if (firstProfileCheck) {
+        firstProfileCheck = false;
+        if (state.profile.PIN && state.profile.PIN.trim() !== '') {
+          state.pinLocked = true;
+          state.pinError = '';
+        }
+      }
       render();
     });
 
     bind('dollar', (snap) => {
       const val = snap.val() || {};
-      const keys = Object.keys(val);
-      if (keys.length > 0) {
-        state.dollarKey = keys[0];
-        const r = parseNum(val[keys[0]]?.dollar, 1500);
+      if (val.dollar && typeof val.dollar === 'object') {
+        state.dollarKey = 'dollar';
+        const r = parseNum(val.dollar.dollar, 1500);
         if (r > 0) state.dollarRate = r;
+      } else {
+        const keys = Object.keys(val);
+        if (keys.length > 0) {
+          state.dollarKey = keys[0];
+          const r = parseNum(val[keys[0]]?.dollar ?? val.dollar, 1500);
+          if (r > 0) state.dollarRate = r;
+        }
       }
       render();
     });
@@ -807,19 +1107,51 @@
       }
     });
 
-    bind(`daxella/${uid}`, (snap) => {
-      const val = snap.val() || {};
-      state.savingsItems = Object.values(val)
-        .filter(Boolean)
-        .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0));
+    // Exact DaxellaActivity node: `daxela/{uid}` (single 'l', flat object)
+    bind(`daxela/${uid}`, (snap) => {
+      const v = snap.val();
+      if (v && typeof v === 'object') {
+        state.daxelaMeta = v;
+        state.daxelaBalance = parseNum(v.para, 0);
+      } else {
+        state.daxelaMeta = null;
+        state.daxelaBalance = 0;
+      }
       render();
     });
 
-    bind(`aqsat/${uid}`, (snap) => {
+    // Exact AqsatActivity nodes: `qst` and `coygshti`
+    bind('qst', (snap) => {
       const val = snap.val() || {};
-      state.aqsatItems = Object.values(val)
-        .filter(Boolean)
+      state.qstItems = Object.entries(val)
+        .map(([k, item]) => Object.assign({}, item, { key: item?.key || k, _nodeKey: k }))
+        .filter((item) => item && item.uid === uid)
         .sort((a, b) => (parseTarexMs(b.tarex) || 0) - (parseTarexMs(a.tarex) || 0));
+      state.qstBalance = state.qstItems.length ? parseNum(state.qstItems[0].para, 0) : 0;
+      render();
+    });
+
+    bind('coygshti', (snap) => {
+      const val = snap.val();
+      if (!val || typeof val !== 'object') return;
+      const entries = Object.values(val).filter((x) => x && typeof x === 'object');
+      state.coygshtiTotal = entries.length ? parseNum(entries[0].para ?? entries[0].Para, 0) : parseNum(val.para ?? val.Para, 0);
+      render();
+    });
+
+    // Listen to RTDB `notify` node from MainActivity.java (non-blocking banner)
+    bind('notify', (snap) => {
+      const val = snap.val();
+      if (!val || typeof val !== 'object') return;
+      const entries = Object.values(val).filter((x) => x && typeof x === 'object' && (x.title || x.message));
+      if (!entries.length) return;
+      const latest = entries[entries.length - 1];
+      state.updateNotice = {
+        version: String(latest.version || ''),
+        title: String(latest.title || ''),
+        message: String(latest.message || ''),
+        link: String(latest.link || ''),
+      };
       render();
     });
   }
@@ -941,7 +1273,8 @@
     const targetUid = req.uidchallenger || nodeKey;
     const tarex = nowTarex();
     const nextSenderBalance = Math.round(state.profile.para - amount);
-    const receiverCurrent = parseNum(req.paraall, 0);
+    const liveMember = state.members.find((m) => m.uid === targetUid);
+    const receiverCurrent = liveMember ? parseNum(liveMember.para, 0) : parseNum(req.paraall, 0);
     const nextReceiverBalance = Math.round(receiverCurrent + amount);
 
     const logObj = {
@@ -999,20 +1332,27 @@
 
   async function createChallengeRequest(targetUid, reqName, amountRaw) {
     const amount = parseNum(amountRaw, 0);
-    if (!reqName.trim() || amount <= 0) {
+    if (!String(reqName || '').trim() || amount <= 0) {
       showToast(T().toastInvalidAmount, 'err');
       return false;
     }
-    const key = state.mode === 'firebase' ? state.user.uid : genId('req');
+    // Fix legacy AddcoinsActivity bug: generate ONE key for both node path and `key` field
+    const key = state.mode === 'firebase' ? fbDb.ref('challeng').push().key : genId('req');
     const obj = {
-      uid: targetUid.trim() || state.user.uid,
-      uidchallenger: key,
-      name: reqName.trim(),
+      key,
+      uid: String(targetUid || '').trim() || state.user.uid,
+      uidchallenger: state.user.uid,
+      name: state.profile.name || String(reqName).trim(),
       para: String(Math.round(amount)),
       paraall: String(Math.round(state.profile.para)),
     };
     if (state.mode === 'firebase') {
-      await fbDb.ref(`challeng/${key}`).set(obj);
+      await fbDb.ref(`challeng/${key}`).update(obj);
+      await fbDb.ref(`zyadkraw2/${obj.uid}`).set({
+        uid: obj.uid,
+        name: obj.name,
+        nama: 'الآن يطلب منك المال...!',
+      });
     } else {
       localDb.challeng[key] = obj;
       saveLocalDb(localDb);
@@ -1020,6 +1360,95 @@
       render();
     }
     showToast(T().toastReqSent, 'ok');
+    return true;
+  }
+
+  async function transferToMember(targetUid, amountRaw, noteRaw) {
+    const t = T();
+    const amount = parseNum(amountRaw, 0);
+    const note = String(noteRaw || '').trim() || 'تحويل';
+    const member = state.members.find((m) => m.uid === targetUid);
+    if (!member || amount <= 0) {
+      showToast(t.toastInvalidAmount, 'err');
+      return false;
+    }
+    if (state.profile.para < amount) {
+      showToast(t.toastNotEnough, 'err');
+      return false;
+    }
+    const tarex = nowTarex();
+    const myNext = Math.round(state.profile.para - amount);
+    const theirCurr = parseNum(member.para, 0);
+    const theirNext = Math.round(theirCurr + amount);
+    const logObj = {
+      uid: targetUid,
+      senderUid: state.user.uid,
+      para: String(Math.round(amount)),
+      name: state.profile.name,
+      nama: note,
+      color: TX_TRANSFER,
+      tarex,
+    };
+    if (state.mode === 'firebase') {
+      const key = fbDb.ref('zyadkraw').push().key;
+      await fbDb.ref(`andam/${state.user.uid}`).update({ para: String(myNext) });
+      await fbDb.ref(`andam/${targetUid}`).update({ para: String(theirNext) });
+      await fbDb.ref(`zyadkraw/${key}`).update(logObj);
+      await fbDb.ref(`zyadkraw2/${targetUid}`).set({ uid: targetUid, name: state.profile.name, nama: note });
+    } else {
+      const key = genId('tr');
+      localDb.andam[state.user.uid].para = String(myNext);
+      localDb.andam[targetUid] = Object.assign({}, localDb.andam[targetUid], { para: String(theirNext) });
+      localDb.zyadkraw[key] = logObj;
+      saveLocalDb(localDb);
+      syncLocalIntoState();
+      render();
+    }
+    showToast(t.transferSentOk, 'ok');
+    showReceiptModal({ amount, to: member.name || targetUid, date: tarex });
+    return true;
+  }
+
+  async function withdrawFromMember(targetUid, amountRaw, noteRaw) {
+    const t = T();
+    const amount = parseNum(amountRaw, 0);
+    const note = String(noteRaw || '').trim() || 'سحب';
+    const member = state.members.find((m) => m.uid === targetUid);
+    if (!member || amount <= 0) {
+      showToast(t.toastInvalidAmount, 'err');
+      return false;
+    }
+    const theirCurr = parseNum(member.para, 0);
+    if (theirCurr <= 0 || theirCurr < amount) {
+      showToast(t.memberZeroBal, 'err');
+      return false;
+    }
+    const tarex = nowTarex();
+    const theirNext = Math.round(theirCurr - amount);
+    const logObj = {
+      uid: targetUid,
+      senderUid: state.user.uid,
+      para: String(Math.round(amount)),
+      name: member.name || targetUid,
+      nama: note,
+      color: TX_WITHDRAW,
+      tarex,
+    };
+    if (state.mode === 'firebase') {
+      const key = fbDb.ref('zyadkraw').push().key;
+      await fbDb.ref(`andam/${targetUid}`).update({ para: String(theirNext) });
+      await fbDb.ref(`zyadkraw/${key}`).update(logObj);
+      await fbDb.ref(`zyadkraw2/${targetUid}`).set({ uid: targetUid, name: state.profile.name, nama: note });
+    } else {
+      const key = genId('tr');
+      localDb.andam[targetUid] = Object.assign({}, localDb.andam[targetUid], { para: String(theirNext) });
+      localDb.zyadkraw[key] = logObj;
+      saveLocalDb(localDb);
+      syncLocalIntoState();
+      render();
+    }
+    showToast(t.memberWithdrawOk, 'ok');
+    showReceiptModal({ amount, to: member.name || targetUid, date: tarex });
     return true;
   }
 
@@ -1031,10 +1460,11 @@
     }
     state.dollarRate = r;
     if (state.mode === 'firebase') {
-      await fbDb.ref(`dollar/${state.dollarKey || 'main'}`).update({ dollar: String(r) });
+      // Exact AddcoinsActivity.java path: dollar.child("dollar").updateChildren({ dollar: ... })
+      await fbDb.ref('dollar/dollar').update({ dollar: String(r) });
     } else {
       localDb.dollar = localDb.dollar || {};
-      localDb.dollar[state.dollarKey || 'main'] = { dollar: String(r) };
+      localDb.dollar.dollar = { dollar: String(r) };
       saveLocalDb(localDb);
       syncLocalIntoState();
       render();
@@ -1042,94 +1472,87 @@
     showToast(T().toastRateUpdated, 'ok');
   }
 
-  async function addSavingsEntry(type, amountRaw, note) {
+  // Exact DaxellaActivity.java schema: `daxela/{uid}` (single 'l', flat object)
+  async function mutateDaxela(mode, amountRaw) {
+    const t = T();
     const amount = parseNum(amountRaw, 0);
-    if (amount <= 0) {
-      showToast(T().toastInvalidAmount, 'err');
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast(t.toastInvalidAmount, 'err');
       return false;
     }
     const uid = state.user.uid;
-    const id = genId('sav');
-    const item = { id, uid, type, amount: Math.round(amount), note: String(note || '').trim(), tarex: nowTarex() };
+    const curr = parseNum(state.daxelaBalance, 0);
+    const nextBal = mode === 'out' ? Math.max(0, curr - amount) : curr + amount;
+    const key = state.mode === 'firebase' ? fbDb.ref('daxela').push().key : genId('dax');
+    const obj = {
+      name: state.profile.name,
+      para: String(Math.round(nextBal)),
+      wasf: 'پارەی دەخیلە',
+      tarex: nowTarex(),
+      color: TX_ADD,
+      uid,
+      key,
+    };
     if (state.mode === 'firebase') {
-      await fbDb.ref(`daxella/${uid}/${id}`).set(item);
+      await fbDb.ref(`daxela/${uid}`).update(obj);
     } else {
-      localDb.daxella = localDb.daxella || {};
-      localDb.daxella[uid] = localDb.daxella[uid] || {};
-      localDb.daxella[uid][id] = item;
+      localDb.daxela = localDb.daxela || {};
+      localDb.daxela[uid] = obj;
       saveLocalDb(localDb);
       syncLocalIntoState();
       render();
     }
-    showToast(type === 'in' ? T().toastAdded : T().toastWithdrawn, 'ok');
+    showToast(mode === 'out' ? t.toastWithdrawn : t.toastAdded, 'ok');
     return true;
   }
 
-  async function deleteSavingsEntry(id) {
-    const uid = state.user.uid;
-    if (state.mode === 'firebase') {
-      await fbDb.ref(`daxella/${uid}/${id}`).remove();
-    } else {
-      delete localDb.daxella?.[uid]?.[id];
-      saveLocalDb(localDb);
-      syncLocalIntoState();
-      render();
-    }
-  }
-
-  async function addAqsatPlan(name, totalRaw, note) {
-    const total = parseNum(totalRaw, 0);
-    if (!name.trim() || total <= 0) {
-      showToast(T().toastMissingFields, 'err');
+  // Exact AqsatActivity.java schema: `qst/{uid}` (`color`: 'دفع' adds, 'Enable' subtracts)
+  async function mutateQst(mode, amountRaw, wasfRaw) {
+    const t = T();
+    const amount = parseNum(amountRaw, 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast(t.toastInvalidAmount, 'err');
       return false;
     }
     const uid = state.user.uid;
-    const id = genId('aq');
-    const item = { id, uid, name: name.trim(), total: Math.round(total), paid: 0, note: String(note || '').trim(), tarex: nowTarex() };
+    const curr = parseNum(state.qstBalance, 0);
+    const nextBal = mode === 'add' ? curr + amount : curr - amount;
+    const key = state.mode === 'firebase' ? fbDb.ref('qst').push().key : genId('qst');
+    const obj = {
+      name: state.profile.name,
+      para: String(Math.round(nextBal)),
+      wasf: String(wasfRaw || '').trim() || (mode === 'add' ? 'دفع' : 'قيست'),
+      color: mode === 'add' ? TX_PAY : 'Enable',
+      tarex: nowTarex(),
+      uid,
+      key,
+    };
     if (state.mode === 'firebase') {
-      await fbDb.ref(`aqsat/${uid}/${id}`).set(item);
+      await fbDb.ref(`qst/${uid}`).update(obj);
     } else {
-      localDb.aqsat = localDb.aqsat || {};
-      localDb.aqsat[uid] = localDb.aqsat[uid] || {};
-      localDb.aqsat[uid][id] = item;
+      localDb.qst = localDb.qst || {};
+      localDb.qst[uid] = obj;
       saveLocalDb(localDb);
       syncLocalIntoState();
       render();
     }
-    showToast(T().toastAdded, 'ok');
+    showToast(mode === 'add' ? t.toastAdded : t.toastPaid, 'ok');
     return true;
   }
 
-  async function payAqsatPlan(id, payAmountRaw) {
-    const pay = parseNum(payAmountRaw, 0);
-    const plan = state.aqsatItems.find((x) => x.id === id);
-    if (!plan || pay <= 0) {
-      showToast(T().toastInvalidAmount, 'err');
-      return;
-    }
-    const nextPaid = Math.min(plan.total, plan.paid + Math.round(pay));
+  async function saveWalletPin(newPinRaw) {
+    const clean = String(newPinRaw || '').trim();
     const uid = state.user.uid;
     if (state.mode === 'firebase') {
-      await fbDb.ref(`aqsat/${uid}/${id}`).update({ paid: nextPaid });
+      await fbDb.ref(`andam/${uid}`).update({ PIN: clean });
     } else {
-      localDb.aqsat[uid][id].paid = nextPaid;
+      localDb.andam[uid] = Object.assign({}, localDb.andam[uid], { PIN: clean });
       saveLocalDb(localDb);
       syncLocalIntoState();
       render();
     }
-    showToast(T().toastPaid, 'ok');
-  }
-
-  async function deleteAqsatPlan(id) {
-    const uid = state.user.uid;
-    if (state.mode === 'firebase') {
-      await fbDb.ref(`aqsat/${uid}/${id}`).remove();
-    } else {
-      delete localDb.aqsat?.[uid]?.[id];
-      saveLocalDb(localDb);
-      syncLocalIntoState();
-      render();
-    }
+    state.profile.PIN = clean;
+    showToast(T().pinSaved, 'ok');
   }
 
   // ---------- EXPORT / PRINT ----------
@@ -1165,8 +1588,9 @@
       transactions: state.transactions,
       requests: state.requests,
       transfers: state.transfers,
-      savingsItems: state.savingsItems,
-      aqsatItems: state.aqsatItems,
+      daxela: state.daxelaMeta,
+      qst: state.qstItems,
+      coygshtiTotal: state.coygshtiTotal,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1212,6 +1636,8 @@
   // ---------- RENDERERS ----------
   function renderAuthScreen() {
     const t = T();
+    const isReset = state.authMode === 'reset';
+    const isSignup = state.authMode === 'signup';
     return `
       <div class="hw-auth-wrap">
         <div class="hw-auth-grid">
@@ -1241,40 +1667,75 @@
               <button type="button" class="hw-icon-btn" id="btn-theme">${state.theme === 'dark' ? ICON.sun : ICON.moon}</button>
             </div>
 
-            ${state.mode === 'firebase' ? `
+            ${state.mode !== 'firebase' ? `
+              <div class="hw-meta-line" style="padding:10px 12px;border-radius:12px;background:var(--accent-amber-soft);border:1px solid rgba(245,158,11,0.3);color:var(--text-primary)">
+                ${esc(t.localModeBadge)}
+              </div>
+            ` : ''}
+
+            ${!isReset ? `
               <div class="hw-auth-tabs">
                 <button type="button" class="hw-auth-tab ${state.authMode === 'signin' ? 'active' : ''}" data-auth-mode="signin">${esc(t.signIn)}</button>
                 <button type="button" class="hw-auth-tab ${state.authMode === 'signup' ? 'active' : ''}" data-auth-mode="signup">${esc(t.signUp)}</button>
               </div>
-              <form id="auth-form" style="display:flex;flex-direction:column;gap:14px">
-                ${state.authMode === 'signup' ? `
-                  <div class="hw-field">
-                    <label for="auth-name">${esc(t.fullName)}</label>
-                    <input class="hw-input" id="auth-name" type="text" required placeholder="${esc(t.personPlaceholder)}" />
-                  </div>` : ''}
+            ` : `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <strong style="font-size:1rem">${esc(t.forgotPassword)}</strong>
+                <button type="button" class="hw-btn ghost-link" data-auth-mode="signin">${esc(t.backToLogin)}</button>
+              </div>
+            `}
+
+            <form id="auth-form" style="display:flex;flex-direction:column;gap:14px" novalidate>
+              ${isSignup ? `
                 <div class="hw-field">
-                  <label for="auth-email">${esc(t.email)}</label>
-                  <input class="hw-input" id="auth-email" type="email" required dir="ltr" placeholder="name@example.com" />
+                  <label for="auth-name">${esc(t.fullName)}</label>
+                  <input class="hw-input" id="auth-name" type="text" required placeholder="${esc(t.personPlaceholder)}" />
                 </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <div class="hw-field">
+                    <label for="auth-phone">${esc(t.phoneNumber)}</label>
+                    <input class="hw-input tabular" id="auth-phone" type="tel" dir="ltr" placeholder="${esc(t.phonePlaceholder)}" />
+                  </div>
+                  <div class="hw-field">
+                    <label for="auth-pin">${esc(t.walletPin)}</label>
+                    <input class="hw-input tabular" id="auth-pin" type="password" inputmode="numeric" maxlength="10" dir="ltr" placeholder="${esc(t.pinPlaceholder)}" />
+                  </div>
+                </div>` : ''}
+              <div class="hw-field">
+                <label for="auth-email">${esc(t.email)}</label>
+                <input class="hw-input" id="auth-email" type="email" autocomplete="email" required dir="ltr" placeholder="name@example.com" />
+              </div>
+              ${!isReset ? `
                 <div class="hw-field">
                   <label for="auth-pass">${esc(t.password)}</label>
-                  <input class="hw-input" id="auth-pass" type="password" required minlength="6" dir="ltr" placeholder="••••••" />
-                </div>
-                ${state.authError ? `<div class="hw-meta-line" style="color:var(--accent-rose)">${esc(state.authError)}</div>` : ''}
-                <button type="submit" class="hw-btn primary">${esc(state.authMode === 'signin' ? t.signIn : t.signUp)}</button>
-              </form>
-            ` : `
-              <div class="hw-meta-line" style="padding:12px 14px;border-radius:12px;background:var(--accent-amber-soft);border:1px solid rgba(245,158,11,0.3);color:var(--text-primary)">
-                ${esc(t.localModeBadge)}
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <input class="hw-input" id="auth-pass" type="${state.showPassword ? 'text' : 'password'}" autocomplete="${isSignup ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr" placeholder="••••••" style="flex:1" />
+                    <button type="button" class="hw-icon-btn" id="btn-toggle-pass" aria-label="${esc(t.showBal)}">${state.showPassword ? ICON.eyeOff : ICON.eye}</button>
+                  </div>
+                </div>` : ''}
+
+              ${state.authError ? `<div class="hw-meta-line" style="color:var(--accent-rose);padding:8px 10px;border-radius:10px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.3)">${esc(state.authError)}</div>` : ''}
+              ${state.authSuccess ? `<div class="hw-meta-line" style="color:var(--accent-emerald);padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3)">${esc(state.authSuccess)}</div>` : ''}
+
+              <button type="submit" class="hw-btn primary" ${state.authBusy || (isReset && state.resetCooldownSec > 0) ? 'disabled' : ''}>
+                ${isReset
+                  ? esc(state.resetCooldownSec > 0 ? `${t.resetCooldown} (${state.resetCooldownSec}s)` : t.resetBtn)
+                  : esc(isSignup ? t.signUp : t.signIn)}
+              </button>
+
+              ${!isReset && !isSignup ? `
+                <button type="button" class="hw-btn ghost-link" id="btn-forgot-mode" style="justify-content:center;font-size:0.88rem">
+                  ${esc(t.forgotPassword)}
+                </button>` : ''}
+            </form>
+
+            ${state.mode !== 'firebase' ? `
+              <div style="border-top:1px solid var(--border-subtle);padding-top:12px;display:flex;flex-direction:column;gap:8px">
+                <button type="button" class="hw-btn" id="btn-local-guest" style="justify-content:center;width:100%">
+                  ${ICON.wallet} ${esc(t.enterLocalMode)}
+                </button>
               </div>
-              <form id="local-enter-form" style="display:flex;flex-direction:column;gap:14px">
-                <div class="hw-field">
-                  <label for="local-name">${esc(t.fullName)}</label>
-                  <input class="hw-input" id="local-name" type="text" value="${esc(localDb.user?.name || 'خاوەنی واڵێت')}" required />
-                </div>
-                <button type="submit" class="hw-btn primary">${ICON.wallet} ${esc(t.enterLocalMode)}</button>
-              </form>
-            `}
+            ` : ''}
           </section>
         </div>
       </div>
@@ -1286,8 +1747,10 @@
     const bal = state.profile.para;
     const usdEq = calcUsdFromIqd(bal, state.dollarRate);
     const q = state.searchQuery.trim().toLowerCase();
+    const availableYears = Array.from(new Set(state.transactions.map((tx) => extractYear(tx.tarex)).filter(Boolean))).sort().reverse();
     const filtered = state.transactions.filter((tx) => {
       if (state.typeFilter !== 'all' && tx.color !== state.typeFilter) return false;
+      if (state.yearFilter !== 'all' && extractYear(tx.tarex) !== state.yearFilter) return false;
       if (!q) return true;
       return (
         String(tx.name || '').toLowerCase().includes(q) ||
@@ -1405,6 +1868,11 @@
               ${ICON.search}
               <input class="hw-input" id="tx-search" type="search" value="${esc(state.searchQuery)}" placeholder="${esc(t.searchPlaceholder)}" />
             </div>
+            ${availableYears.length > 0 ? `
+              <select class="hw-input" id="tx-year-filter" style="max-width:140px;min-height:40px;padding:6px 10px">
+                <option value="all" ${state.yearFilter === 'all' ? 'selected' : ''}>${esc(t.yearFilterAll)}</option>
+                ${availableYears.map((yr) => `<option value="${esc(yr)}" ${state.yearFilter === yr ? 'selected' : ''}>${esc(yr)}</option>`).join('')}
+              </select>` : ''}
             <div class="hw-seg">
               ${[
                 ['all', t.filterAll],
@@ -1459,8 +1927,56 @@
     `;
   }
 
+  function renderPinLockScreen() {
+    const t = T();
+    return `
+      <div class="hw-auth-wrap">
+        <section class="hw-auth-card" style="max-width:420px;margin:0 auto">
+          <div style="display:flex;align-items:center;gap:10px;color:var(--accent-cyan)">
+            ${ICON.lock}
+            <strong style="font-size:1.1rem;color:var(--text-primary)">${esc(t.pinTitle)}</strong>
+          </div>
+          <p class="hw-meta-line">${esc(t.pinDesc)}</p>
+          <form id="pin-unlock-form" style="display:flex;flex-direction:column;gap:12px">
+            <input class="hw-input tabular" id="pin-unlock-input" type="password" inputmode="numeric" dir="ltr" required placeholder="••••" autofocus style="text-align:center;font-size:1.25rem;letter-spacing:0.25em" />
+            ${state.pinError ? `<div class="hw-meta-line" style="color:var(--accent-rose)">${esc(state.pinError)}</div>` : ''}
+            <button type="submit" class="hw-btn primary">${esc(t.pinUnlockBtn)}</button>
+            <button type="button" class="hw-btn danger" id="btn-pin-signout">${esc(t.signOut)}</button>
+          </form>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderAccountStoppedScreen() {
+    const t = T();
+    return `
+      <div class="hw-auth-wrap">
+        <section class="hw-auth-card" style="max-width:440px;margin:0 auto;text-align:center">
+          <h2 style="margin:0;color:var(--accent-rose)">${esc(t.accountStoppedTitle)}</h2>
+          <p class="hw-meta-line">${esc(t.accountStoppedDesc)}</p>
+          <div class="hw-inline-actions" style="justify-content:center">
+            <a class="hw-btn primary" href="https://t.me/Ayoub_Programmer" target="_blank" rel="noopener noreferrer">${esc(t.contactAdmin)}</a>
+            <button type="button" class="hw-btn danger" id="btn-pin-signout">${esc(t.signOut)}</button>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
   function renderRequests() {
     const t = T();
+    const trQ = state.transferSearch.trim().toLowerCase();
+    const filteredTransfers = state.transfers.filter((tr) => {
+      if (!trQ) return true;
+      return (
+        String(tr.name || '').toLowerCase().includes(trQ) ||
+        String(tr.nama || '').toLowerCase().includes(trQ) ||
+        String(tr.tarex || '').toLowerCase().includes(trQ) ||
+        String(tr.para || '').toLowerCase().includes(trQ)
+      );
+    });
+
     return `
       <div class="hw-modules-grid">
         <section class="hw-panel">
@@ -1492,11 +2008,11 @@
           <form id="req-form" style="display:flex;flex-direction:column;gap:14px">
             <div class="hw-field">
               <label for="req-uid">${esc(t.recipientUid)}</label>
-              <input class="hw-input tabular" id="req-uid" type="text" value="${esc(state.user.uid)}" required />
+              <input class="hw-input tabular" id="req-uid" type="text" value="${esc(state.selectedMemberUid || state.user.uid)}" required />
             </div>
             <div class="hw-field">
               <label for="req-name">${esc(t.personName)}</label>
-              <input class="hw-input" id="req-name" type="text" required placeholder="${esc(t.personPlaceholder)}" />
+              <input class="hw-input" id="req-name" type="text" value="${esc(state.profile.name)}" required placeholder="${esc(t.personPlaceholder)}" />
             </div>
             <div class="hw-field">
               <label for="req-amount">${esc(t.amount)}</label>
@@ -1510,18 +2026,25 @@
       <section class="hw-panel hw-section-gap">
         <div class="hw-panel-head">
           <h2>${esc(t.transfersTitle)}</h2>
-          <span class="hw-meta-line tabular">${state.transfers.length}</span>
+          <span class="hw-meta-line tabular">${filteredTransfers.length}</span>
         </div>
-        ${state.transfers.length === 0 ? `<div class="hw-empty"><span class="hw-meta-line">${esc(t.noTransfers)}</span></div>` : `
+        <div class="hw-search-wrap" style="margin-bottom:14px">
+          ${ICON.search}
+          <input class="hw-input" id="transfer-search" type="search" value="${esc(state.transferSearch)}" placeholder="${esc(t.transferSearchPlaceholder)}" />
+        </div>
+        ${filteredTransfers.length === 0 ? `<div class="hw-empty"><span class="hw-meta-line">${esc(t.noTransfers)}</span></div>` : `
           <div class="hw-list">
-            ${state.transfers.map((tr) => `
+            ${filteredTransfers.map((tr) => `
               <div class="hw-list-row">
                 <div>
                   <strong>${esc(tr.name || '-')}</strong>
                   <div class="hw-meta-line">${esc(tr.nama || '')}</div>
-                  <div class="hw-meta-line tabular">${esc(tr.tarex || '')}</div>
+                  <div class="hw-meta-line tabular" style="display:flex;align-items:center;gap:6px">
+                    <span>${esc(tr.tarex || '')}</span>
+                    ${tr.tarex ? `<button type="button" class="hw-btn ghost-link" style="padding:2px 6px;min-height:0;font-size:0.75rem" data-copy-text="${esc(tr.tarex)}">${esc(t.copyDate)}</button>` : ''}
+                  </div>
                 </div>
-                <span class="hw-tx-amount pos">${esc(formatIqd(tr.para))} IQD</span>
+                <span class="hw-tx-amount ${tr.color === TX_WITHDRAW ? 'neg' : 'pos'}">${esc(formatIqd(tr.para))} IQD</span>
               </div>
             `).join('')}
           </div>`}
@@ -1531,91 +2054,59 @@
 
   function renderSavings() {
     const t = T();
-    const savingsTotal = state.savingsItems.reduce((acc, it) => acc + (it.type === 'out' ? -parseNum(it.amount, 0) : parseNum(it.amount, 0)), 0);
-
     return `
       <div class="hw-modules-grid">
         <section class="hw-panel">
           <div class="hw-savings-hero" style="margin-bottom:18px">
             <span class="hw-kpi-label">${esc(t.savingsTitle)}</span>
-            <div class="hw-savings-amount">${esc(formatIqd(savingsTotal))} <span style="font-size:1rem;color:var(--text-muted)">IQD</span></div>
+            <div class="hw-savings-amount">${esc(formatIqd(state.daxelaBalance))} <span style="font-size:1rem;color:var(--text-muted)">IQD</span></div>
+            <div class="hw-meta-line" style="margin-top:6px">${esc(t.daxelaSetHint)}${state.daxelaMeta && state.daxelaMeta.tarex ? ` · ${esc(state.daxelaMeta.tarex)}` : ''}</div>
           </div>
-          <form id="sav-form" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px">
+          <form id="sav-form" style="display:flex;flex-direction:column;gap:12px">
             <div class="hw-field">
               <label for="sav-amt">${esc(t.amount)}</label>
               <input class="hw-input tabular" id="sav-amt" type="number" min="1" required placeholder="${esc(t.amountPlaceholder)}" />
             </div>
-            <div class="hw-field">
-              <label for="sav-note">${esc(t.description)}</label>
-              <input class="hw-input" id="sav-note" type="text" placeholder="${esc(t.descPlaceholder)}" />
-            </div>
             <div class="hw-inline-actions">
-              <button type="button" class="hw-btn cyan" data-sav-type="in">${esc(t.savingsDeposit)}</button>
-              <button type="button" class="hw-btn danger" data-sav-type="out">${esc(t.savingsWithdraw)}</button>
+              <button type="button" class="hw-btn cyan" data-dax-mode="in">${esc(t.savingsDeposit)}</button>
+              <button type="button" class="hw-btn danger" data-dax-mode="out">${esc(t.savingsWithdraw)}</button>
             </div>
           </form>
-          <div class="hw-list">
-            ${state.savingsItems.map((it) => `
-              <div class="hw-list-row">
-                <div>
-                  <strong>${esc(it.note || (it.type === 'in' ? t.savingsDeposit : t.savingsWithdraw))}</strong>
-                  <div class="hw-meta-line tabular">${esc(it.tarex || '')}</div>
-                </div>
-                <div class="hw-inline-actions">
-                  <span class="hw-tx-amount ${it.type === 'in' ? 'pos' : 'neg'}">${it.type === 'in' ? '+' : '-'}${esc(formatIqd(it.amount))}</span>
-                  <button type="button" class="hw-row-del" data-del-sav="${esc(it.id)}">${ICON.trash}</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
         </section>
 
         <section class="hw-panel">
-          <div class="hw-panel-head">
-            <h2>${esc(t.aqsatTitle)}</h2>
-            <span class="hw-meta-line tabular">${state.aqsatItems.length}</span>
+          <div class="hw-savings-hero" style="margin-bottom:18px">
+            <span class="hw-kpi-label">${esc(t.qstBalanceLabel)}</span>
+            <div class="hw-savings-amount">${esc(formatIqd(state.qstBalance))} <span style="font-size:1rem;color:var(--text-muted)">IQD</span></div>
+            <div class="hw-meta-line" style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span>${esc(t.qstGlobalLabel)}: <strong class="tabular">${esc(formatIqd(state.coygshtiTotal))} IQD</strong></span>
+              <button type="button" class="hw-btn ghost-link" style="padding:2px 6px;min-height:0;font-size:0.78rem" data-copy-text="${esc(state.user.uid)}">${ICON.copy} ${esc(t.copyUid)}</button>
+            </div>
           </div>
-          <form id="aq-form" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px">
+          <form id="qst-form" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px">
             <div class="hw-field">
-              <label for="aq-name">${esc(t.personName)}</label>
-              <input class="hw-input" id="aq-name" type="text" required placeholder="${esc(t.personPlaceholder)}" />
+              <label for="qst-amt">${esc(t.amount)}</label>
+              <input class="hw-input tabular" id="qst-amt" type="number" min="1" required placeholder="50000" />
             </div>
             <div class="hw-field">
-              <label for="aq-total">${esc(t.aqsatTotal)}</label>
-              <input class="hw-input tabular" id="aq-total" type="number" min="1" required placeholder="500000" />
+              <label for="qst-note">${esc(t.description)}</label>
+              <input class="hw-input" id="qst-note" type="text" placeholder="${esc(t.descPlaceholder)}" />
             </div>
-            <div class="hw-field">
-              <label for="aq-note">${esc(t.description)}</label>
-              <input class="hw-input" id="aq-note" type="text" placeholder="${esc(t.descPlaceholder)}" />
+            <div class="hw-inline-actions">
+              <button type="button" class="hw-btn primary" data-qst-mode="add">${esc(t.qstAddBtn)}</button>
+              <button type="button" class="hw-btn danger" data-qst-mode="sub">${esc(t.qstSubBtn)}</button>
             </div>
-            <button type="submit" class="hw-btn primary">${esc(t.aqsatAddBtn)}</button>
           </form>
           <div class="hw-list">
-            ${state.aqsatItems.map((pl) => {
-              const rem = Math.max(0, parseNum(pl.total, 0) - parseNum(pl.paid, 0));
-              const done = rem === 0;
-              return `
-                <div class="hw-list-row" style="flex-direction:column;align-items:stretch;gap:8px">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                    <div>
-                      <strong>${esc(pl.name)}</strong>
-                      <div class="hw-meta-line">${esc(pl.note || pl.tarex || '')}</div>
-                    </div>
-                    <span class="hw-status-text ${done ? '' : 'pending'}">${esc(done ? t.aqsatComplete : t.aqsatActive)}</span>
-                  </div>
-                  <div class="hw-meta-line tabular">
-                    ${esc(t.aqsatTotal)}: ${esc(formatIqd(pl.total))} · ${esc(t.aqsatPaid)}: ${esc(formatIqd(pl.paid))} · ${esc(t.aqsatRemaining)}: ${esc(formatIqd(rem))}
-                  </div>
-                  <div class="hw-inline-actions">
-                    ${!done ? `
-                      <input class="hw-input tabular" style="max-width:140px;min-height:36px;padding:4px 10px" type="number" min="1" max="${rem}" placeholder="50000" data-aq-pay-input="${esc(pl.id)}" />
-                      <button type="button" class="hw-btn blue" style="min-height:36px;padding:4px 12px" data-aq-pay-btn="${esc(pl.id)}">${esc(t.aqsatPayBtn)}</button>
-                    ` : ''}
-                    <button type="button" class="hw-row-del" data-del-aq="${esc(pl.id)}">${ICON.trash}</button>
-                  </div>
+            ${state.qstItems.map((pl) => `
+              <div class="hw-list-row">
+                <div>
+                  <strong>${esc(pl.wasf || pl.name || '-')}</strong>
+                  <div class="hw-meta-line tabular">${esc(pl.tarex || '')}</div>
                 </div>
-              `;
-            }).join('')}
+                <span class="hw-tx-amount ${pl.color === TX_WITHDRAW ? 'neg' : 'pos'}">${esc(formatIqd(pl.para))} IQD</span>
+              </div>
+            `).join('')}
           </div>
         </section>
       </div>
@@ -1624,8 +2115,66 @@
 
   function renderRateAndCoins() {
     const t = T();
+    const mq = state.memberSearch.trim().toLowerCase();
+    const filteredMembers = state.members.filter((m) => {
+      if (!mq) return true;
+      return (
+        String(m.name || '').toLowerCase().includes(mq) ||
+        String(m.number || '').toLowerCase().includes(mq) ||
+        String(m.uid || '').toLowerCase().includes(mq)
+      );
+    });
+    const selected = state.members.find((m) => m.uid === state.selectedMemberUid) || null;
+
     return `
       <div class="hw-modules-grid">
+        <section class="hw-panel">
+          <div class="hw-panel-head">
+            <h2>${esc(t.membersTitle)}</h2>
+            <span class="hw-meta-line tabular">${filteredMembers.length}</span>
+          </div>
+          <div class="hw-search-wrap" style="margin-bottom:12px">
+            ${ICON.search}
+            <input class="hw-input" id="member-search" type="search" value="${esc(state.memberSearch)}" placeholder="${esc(t.membersSearchPlaceholder)}" />
+          </div>
+          <div class="hw-list" style="max-height:320px;overflow:auto;margin-bottom:16px">
+            ${filteredMembers.map((m) => `
+              <div class="hw-list-row" style="cursor:pointer;${state.selectedMemberUid === m.uid ? 'border-color:var(--accent-cyan);background:rgba(56,189,248,0.08)' : ''}" data-select-member="${esc(m.uid)}">
+                <div>
+                  <strong>${esc(m.name || m.uid)}</strong>
+                  <div class="hw-meta-line tabular">${esc(m.number || m.uid)}</div>
+                </div>
+                <div class="hw-inline-actions">
+                  <span class="hw-tx-amount pos">${esc(formatIqd(m.para))} IQD</span>
+                  <button type="button" class="hw-btn ghost-link" style="padding:2px 6px;min-height:0" data-copy-text="${esc(m.uid)}" title="${esc(t.copyUid)}">${ICON.copy}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="hw-receipt-grid" style="margin-bottom:12px">
+            <div class="hw-receipt-row">
+              <span>${esc(t.selectedMember)}</span>
+              <strong>${esc(selected ? (selected.name || selected.uid) : t.selectMemberHint)}</strong>
+            </div>
+          </div>
+          <form id="p2p-form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="hw-field">
+              <label for="p2p-amt">${esc(t.amount)}</label>
+              <input class="hw-input tabular" id="p2p-amt" type="number" min="1" placeholder="${esc(t.amountPlaceholder)}" />
+            </div>
+            <div class="hw-field">
+              <label for="p2p-note">${esc(t.transferNote)}</label>
+              <input class="hw-input" id="p2p-note" type="text" placeholder="${esc(t.descPlaceholder)}" />
+            </div>
+            <div class="hw-inline-actions" style="flex-wrap:wrap">
+              <button type="button" class="hw-btn primary" id="btn-p2p-send" ${!selected ? 'disabled' : ''}>${esc(t.sendTransferBtn)}</button>
+              <button type="button" class="hw-btn danger" id="btn-p2p-withdraw" ${!selected ? 'disabled' : ''}>${esc(t.withdrawMemberBtn)}</button>
+              <button type="button" class="hw-btn amber" id="btn-p2p-request" ${!selected ? 'disabled' : ''}>${esc(t.sendRequestBtn)}</button>
+            </div>
+          </form>
+        </section>
+
         <section class="hw-panel">
           <div class="hw-panel-head">
             <h2>${esc(t.rateTitle)}</h2>
@@ -1651,14 +2200,12 @@
               <input class="hw-input tabular" id="conv-usd" type="number" step="any" value="${esc(state.convUsd)}" />
             </div>
           </div>
-        </section>
 
-        <section class="hw-panel">
-          <div class="hw-panel-head">
-            <h2>${esc(t.quickTopupTitle)}</h2>
-          </div>
-          <p class="hw-meta-line" style="margin-bottom:14px">${esc(t.quickTopupDesc)}</p>
-          <form id="topup-form" style="display:flex;flex-direction:column;gap:14px">
+          <hr style="border:0;border-top:1px solid var(--border-subtle);margin:20px 0" />
+
+          <h3 style="margin:0 0 8px;font-size:1rem">${esc(t.quickTopupTitle)}</h3>
+          <p class="hw-meta-line" style="margin-bottom:12px">${esc(t.quickTopupDesc)}</p>
+          <form id="topup-form" style="display:flex;flex-direction:column;gap:12px">
             <div class="hw-field">
               <label for="topup-amt">${esc(t.amount)}</label>
               <input class="hw-input tabular" id="topup-amt" type="number" min="1" required placeholder="50000" />
@@ -1683,12 +2230,14 @@
     const txCount = state.transactions.length;
     const totalVolume = state.transactions.reduce((acc, tx) => acc + parseNum(tx.para, 0), 0);
     const avg = txCount > 0 ? totalVolume / txCount : 0;
+    const presetPcts = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70];
 
     return `
       <div class="hw-modules-grid">
         <section class="hw-panel">
           <div class="hw-panel-head">
             <h2>${esc(t.discountTitle)}</h2>
+            <button type="button" class="hw-btn ghost-link" id="btn-disc-clear">${esc(t.clearBtn)}</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="hw-field">
@@ -1699,6 +2248,9 @@
               <label for="disc-pct">${esc(t.discountPct)}</label>
               <input class="hw-input tabular" id="disc-pct" type="number" min="0" max="100" value="${esc(state.discPct)}" />
             </div>
+            <div class="hw-quick-amounts" style="flex-wrap:wrap">
+              ${presetPcts.map((p) => `<button type="button" class="hw-quick-btn ${Number(state.discPct) === p ? 'active' : ''}" data-disc-preset="${p}">${p}%</button>`).join('')}
+            </div>
             <div class="hw-receipt-grid">
               <div class="hw-receipt-row"><span>${esc(t.discountAmount)}</span><strong class="tabular" id="disc-out-amt" style="color:var(--accent-rose)">${esc(formatIqd(discAmt))} IQD</strong></div>
               <div class="hw-receipt-row"><span>${esc(t.finalPrice)}</span><strong class="tabular" id="disc-out-final" style="color:var(--accent-emerald)">${esc(formatIqd(finalAmt))} IQD</strong></div>
@@ -1708,15 +2260,34 @@
 
         <section class="hw-panel">
           <div class="hw-panel-head">
-            <h2>${esc(t.summaryTitle)}</h2>
+            <h2>${esc(t.profileTitle)}</h2>
           </div>
-          <div class="hw-receipt-grid" style="margin-bottom:16px">
+          <div class="hw-receipt-grid" style="margin-bottom:14px">
+            <div class="hw-receipt-row"><span>${esc(t.fullName)}</span><strong>${esc(state.profile.name)}</strong></div>
+            <div class="hw-receipt-row"><span>${esc(t.email)}</span><span class="tabular" dir="ltr">${esc(state.user.email || '-')}</span></div>
+            <div class="hw-receipt-row"><span>${esc(t.phoneNumber)}</span><span class="tabular" dir="ltr">${esc(state.profile.number || '-')}</span></div>
+            <div class="hw-receipt-row"><span>UID</span><span style="display:flex;align-items:center;gap:6px"><code class="tabular" style="font-size:0.78rem">${esc(state.user.uid)}</code><button type="button" class="hw-btn ghost-link" style="padding:2px 6px;min-height:0" data-copy-text="${esc(state.user.uid)}">${ICON.copy}</button></span></div>
+            <div class="hw-receipt-row"><span>${esc(t.profileStatus)}</span><span class="hw-status-text">${esc(t.profileActive)}</span></div>
+            <div class="hw-receipt-row"><span>${esc(t.developerLabel)}</span><a href="https://t.me/Ayoub_Programmer" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);text-decoration:none">@Ayoub_Programmer</a></div>
+          </div>
+
+          <form id="pin-save-form" style="display:flex;gap:8px;align-items:end;margin-bottom:16px">
+            <div class="hw-field" style="flex:1">
+              <label for="profile-pin-input">${esc(t.walletPin)}</label>
+              <input class="hw-input tabular" id="profile-pin-input" type="password" inputmode="numeric" dir="ltr" value="${esc(state.profile.PIN)}" placeholder="${esc(t.pinNotSet)}" />
+            </div>
+            <button type="submit" class="hw-btn blue">${esc(t.pinSaveBtn)}</button>
+            ${state.profile.PIN ? `<button type="button" class="hw-btn amber" id="btn-lock-now">${ICON.lock}</button>` : ''}
+          </form>
+
+          <hr style="border:0;border-top:1px solid var(--border-subtle);margin:14px 0" />
+
+          <div class="hw-receipt-grid" style="margin-bottom:14px">
             <div class="hw-receipt-row"><span>${esc(t.txCount)}</span><strong class="tabular">${txCount}</strong></div>
             <div class="hw-receipt-row"><span>${esc(t.avgTx)}</span><strong class="tabular">${esc(formatIqd(avg))} IQD</strong></div>
             <div class="hw-receipt-row"><span>${esc(t.netFlow)}</span><strong class="tabular">${esc(formatIqd(state.profile.zyadkrn - state.profile.kamkrdn))} IQD</strong></div>
-            <div class="hw-receipt-row"><span>Status</span><span class="hw-status-text">${esc(state.mode === 'firebase' ? t.liveModeBadge : t.localModeBadge)}</span></div>
           </div>
-          <div class="hw-inline-actions">
+          <div class="hw-inline-actions" style="flex-wrap:wrap">
             <button type="button" class="hw-btn blue" id="btn-export-json">${esc(t.exportJson)}</button>
             <button type="button" class="hw-btn" id="btn-print-tools">${ICON.printer} ${esc(t.print)}</button>
             ${state.mode === 'local' ? `<button type="button" class="hw-btn danger" id="btn-reset-local">${esc(t.resetLocal)}</button>` : ''}
@@ -1733,7 +2304,7 @@
       ['requests', t.navRequests, ICON.arrows, state.requests.length],
       ['savings', t.navSavings, ICON.piggy, 0],
       ['rate', t.navRate, ICON.dollar, 0],
-      ['tools', t.navTools, ICON.percent, 0],
+      ['tools', t.navTools, ICON.user, 0],
     ];
 
     const bodyHtml =
@@ -1780,6 +2351,20 @@
             </div>
           </div>
 
+          ${state.updateNotice && !state.updateDismissed ? `
+            <div class="hw-alert-strip" style="margin-bottom:16px">
+              <div>
+                <strong>${esc(state.updateNotice.title || t.updateAvailable)}${state.updateNotice.version ? ` (v${esc(state.updateNotice.version)})` : ''}</strong>
+                <div class="hw-meta-line">${esc(state.updateNotice.message)}</div>
+              </div>
+              <div class="hw-inline-actions">
+                ${state.updateNotice.link && /^https?:\/\//i.test(state.updateNotice.link)
+                  ? `<a class="hw-btn primary" href="${esc(state.updateNotice.link)}" target="_blank" rel="noopener noreferrer">${esc(t.updateBtn)}</a>`
+                  : ''}
+                <button type="button" class="hw-btn" id="btn-dismiss-notify">${esc(t.dismissBtn)}</button>
+              </div>
+            </div>` : ''}
+
           ${bodyHtml}
         </main>
 
@@ -1807,7 +2392,15 @@
       root.innerHTML = `<div class="hw-boot"><div class="hw-boot-title">${esc(T().brand)}</div><div class="hw-meta-line">${esc(T().loading)}</div></div>`;
       return;
     }
-    root.innerHTML = state.user ? renderApp() : renderAuthScreen();
+    if (!state.user) {
+      root.innerHTML = renderAuthScreen();
+    } else if (String(state.profile.band || '').toLowerCase() === 'enable') {
+      root.innerHTML = renderAccountStoppedScreen();
+    } else if (state.pinLocked && state.profile.PIN) {
+      root.innerHTML = renderPinLockScreen();
+    } else {
+      root.innerHTML = renderApp();
+    }
     bindEvents();
   }
 
@@ -1837,47 +2430,187 @@
       el.addEventListener('click', () => {
         state.authMode = el.getAttribute('data-auth-mode');
         state.authError = '';
+        state.authSuccess = '';
         render();
       });
     });
 
-    // Firebase Auth form
+    const btnForgotMode = document.getElementById('btn-forgot-mode');
+    if (btnForgotMode) {
+      btnForgotMode.addEventListener('click', () => {
+        state.authMode = 'reset';
+        state.authError = '';
+        state.authSuccess = '';
+        render();
+      });
+    }
+
+    const btnTogglePass = document.getElementById('btn-toggle-pass');
+    if (btnTogglePass) {
+      btnTogglePass.addEventListener('click', () => {
+        const emailVal = (document.getElementById('auth-email') || {}).value || '';
+        const passVal = (document.getElementById('auth-pass') || {}).value || '';
+        const nameVal = (document.getElementById('auth-name') || {}).value || '';
+        state.showPassword = !state.showPassword;
+        render();
+        const eEl = document.getElementById('auth-email');
+        const pEl = document.getElementById('auth-pass');
+        const nEl = document.getElementById('auth-name');
+        if (eEl) eEl.value = emailVal;
+        if (pEl) pEl.value = passVal;
+        if (nEl) nEl.value = nameVal;
+      });
+    }
+
+    const btnDismissNotify = document.getElementById('btn-dismiss-notify');
+    if (btnDismissNotify) {
+      btnDismissNotify.addEventListener('click', () => {
+        state.updateDismissed = true;
+        render();
+      });
+    }
+
+    // Unified Auth form (Firebase Auth live + Local Auth fallback)
     const authForm = document.getElementById('auth-form');
     if (authForm) {
       authForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const t = T();
         state.authError = '';
-        const email = document.getElementById('auth-email').value.trim();
-        const pass = document.getElementById('auth-pass').value;
-        try {
-          if (state.authMode === 'signup') {
-            const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
-            const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
-            await fbDb.ref(`andam/${cred.user.uid}`).set({
-              uid: cred.user.uid,
-              name,
-              para: '0',
-              kamkrdn: '0',
-              zyadkrn: '0',
-            });
-          } else {
-            await fbAuth.signInWithEmailAndPassword(email, pass);
+        state.authSuccess = '';
+
+        const emailEl = document.getElementById('auth-email');
+        const passEl = document.getElementById('auth-pass');
+        const nameEl = document.getElementById('auth-name');
+        const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+        const pass = passEl ? passEl.value : '';
+
+        // Bug fix from MainActivity.java: validate email properly before password reset
+        if (state.authMode === 'reset') {
+          if (!isValidEmail(email)) {
+            state.authError = t.authBadEmail;
+            render();
+            return;
           }
-        } catch (err) {
-          state.authError = err && err.message ? err.message : String(err);
+          if (state.mode !== 'firebase' || !fbAuth) {
+            state.authSuccess = t.resetLocalNotice;
+            render();
+            return;
+          }
+          state.authBusy = true;
           render();
+          try {
+            await fbAuth.sendPasswordResetEmail(email);
+            state.authSuccess = t.resetSent;
+            showToast(t.resetSent, 'ok');
+            startResetCooldown(10); // matches MainActivity.java 10s cooldown
+          } catch (err) {
+            state.authError = translateAuthError(err);
+          } finally {
+            state.authBusy = false;
+            render();
+          }
+          return;
+        }
+
+        // Bug fix from MainActivity.java: validate BOTH email and password
+        if (!email || !pass) {
+          state.authError = t.authNeedFields;
+          render();
+          return;
+        }
+        if (!isValidEmail(email)) {
+          state.authError = t.authBadEmail;
+          render();
+          return;
+        }
+        if (pass.length < 6) {
+          state.authError = t.authBadPass;
+          render();
+          return;
+        }
+
+        if (state.mode === 'firebase' && fbAuth) {
+          state.authBusy = true;
+          render();
+          try {
+            if (state.authMode === 'signup') {
+              const name = (nameEl && nameEl.value.trim()) || email.split('@')[0];
+              const number = ((document.getElementById('auth-phone') || {}).value || '').trim();
+              const pinVal = ((document.getElementById('auth-pin') || {}).value || '').trim();
+              const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
+              const key = fbDb.ref('andam').push().key;
+              // Exact CreateActivity.java fields!
+              await fbDb.ref(`andam/${cred.user.uid}`).update({
+                uid: cred.user.uid,
+                band: 'Disable',
+                name,
+                number,
+                para: '0',
+                kamkrdn: '0',
+                zyadkrn: '0',
+                key,
+                PIN: pinVal,
+              });
+              showToast(t.authCreated, 'ok');
+            } else {
+              await fbAuth.signInWithEmailAndPassword(email, pass);
+              showToast(t.authWelcome, 'ok');
+            }
+          } catch (err) {
+            state.authError = translateAuthError(err);
+          } finally {
+            state.authBusy = false;
+            render();
+          }
+        } else {
+          // Local mode account simulation
+          localDb.accounts = localDb.accounts || {};
+          localDb.andam = localDb.andam || {};
+          const digest = simplePassDigest(pass);
+          if (state.authMode === 'signup') {
+            if (localDb.accounts[email]) {
+              state.authError = t.authEmailExists;
+              render();
+              return;
+            }
+            const name = (nameEl && nameEl.value.trim()) || email.split('@')[0];
+            const number = ((document.getElementById('auth-phone') || {}).value || '').trim();
+            const pinVal = ((document.getElementById('auth-pin') || {}).value || '').trim();
+            const uid = genId('local_u');
+            localDb.accounts[email] = { uid, email, name, passHash: digest };
+            localDb.user = { uid, email, name };
+            localDb.andam[uid] = { uid, band: 'Disable', name, number, para: '0', kamkrdn: '0', zyadkrn: '0', key: uid, PIN: pinVal };
+            saveLocalDb(localDb);
+            state.user = localDb.user;
+            syncLocalIntoState();
+            showToast(t.authCreated, 'ok');
+            render();
+          } else {
+            const acc = localDb.accounts[email];
+            if (!acc || acc.passHash !== digest) {
+              state.authError = t.authWrongCreds;
+              render();
+              return;
+            }
+            localDb.user = { uid: acc.uid, email: acc.email, name: acc.name };
+            saveLocalDb(localDb);
+            state.user = localDb.user;
+            syncLocalIntoState();
+            showToast(t.authWelcome, 'ok');
+            render();
+          }
         }
       });
     }
 
-    // Local mode entry form
-    const localForm = document.getElementById('local-enter-form');
-    if (localForm) {
-      localForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = document.getElementById('local-name').value.trim() || 'خاوەنی واڵێت';
-        localDb.user = { uid: 'local_wallet_owner', name, email: 'local@hisaby' };
+    // One-click guest entry in local mode
+    const btnLocalGuest = document.getElementById('btn-local-guest');
+    if (btnLocalGuest) {
+      btnLocalGuest.addEventListener('click', () => {
         localDb.andam = localDb.andam || {};
+        const name = (localDb.andam.local_wallet_owner && localDb.andam.local_wallet_owner.name) || 'خاوەنی واڵێت';
+        localDb.user = { uid: 'local_wallet_owner', name, email: 'local@hisaby' };
         localDb.andam.local_wallet_owner = Object.assign(
           { uid: 'local_wallet_owner', para: '0', kamkrdn: '0', zyadkrn: '0' },
           localDb.andam.local_wallet_owner,
@@ -1914,7 +2647,12 @@
             if (state.mode === 'firebase' && fbAuth) {
               await fbAuth.signOut();
             } else {
+              localDb.user = null;
+              saveLocalDb(localDb);
               state.user = null;
+              state.authMode = 'signin';
+              state.authError = '';
+              state.authSuccess = '';
               render();
             }
           },
@@ -2036,51 +2774,183 @@
       });
     }
 
-    // Savings
-    document.querySelectorAll('[data-sav-type]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const type = btn.getAttribute('data-sav-type');
-        const amt = document.getElementById('sav-amt')?.value;
-        const note = document.getElementById('sav-note')?.value;
-        const ok = await addSavingsEntry(type, amt, note);
+    // Year filter on ledger
+    const yearSel = document.getElementById('tx-year-filter');
+    if (yearSel) {
+      yearSel.addEventListener('change', () => {
+        state.yearFilter = yearSel.value;
+        render();
+      });
+    }
+
+    // Copy buttons (UID, dates)
+    document.querySelectorAll('[data-copy-text]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        copyText(el.getAttribute('data-copy-text'));
+      });
+    });
+
+    // PIN unlock screen
+    const pinUnlockForm = document.getElementById('pin-unlock-form');
+    if (pinUnlockForm) {
+      pinUnlockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const entered = (document.getElementById('pin-unlock-input') || {}).value || '';
+        if (entered === String(state.profile.PIN)) {
+          state.pinLocked = false;
+          state.pinError = '';
+          showToast(T().pinUnlocked, 'ok');
+          render();
+        } else {
+          state.pinError = T().pinWrong;
+          render();
+        }
+      });
+    }
+
+    const btnPinSignout = document.getElementById('btn-pin-signout');
+    if (btnPinSignout) {
+      btnPinSignout.addEventListener('click', async () => {
+        detachFirebaseListeners();
+        state.pinLocked = false;
+        if (state.mode === 'firebase' && fbAuth) {
+          await fbAuth.signOut();
+        } else {
+          localDb.user = null;
+          saveLocalDb(localDb);
+          state.user = null;
+          render();
+        }
+      });
+    }
+
+    // Profile PIN save & lock now
+    const pinSaveForm = document.getElementById('pin-save-form');
+    if (pinSaveForm) {
+      pinSaveForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = (document.getElementById('profile-pin-input') || {}).value || '';
+        saveWalletPin(val);
+      });
+    }
+    const btnLockNow = document.getElementById('btn-lock-now');
+    if (btnLockNow) {
+      btnLockNow.addEventListener('click', () => {
+        state.pinLocked = true;
+        state.pinError = '';
+        render();
+      });
+    }
+
+    // Transfer history search (ParazyadkrawakanActivity)
+    const trSearch = document.getElementById('transfer-search');
+    if (trSearch) {
+      trSearch.addEventListener('input', () => {
+        state.transferSearch = trSearch.value;
+        const pos = trSearch.selectionStart;
+        render();
+        const next = document.getElementById('transfer-search');
+        if (next) {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch {}
+        }
+      });
+    }
+
+    // Members search & selection (AddcoinsActivity)
+    const mSearch = document.getElementById('member-search');
+    if (mSearch) {
+      mSearch.addEventListener('input', () => {
+        state.memberSearch = mSearch.value;
+        const pos = mSearch.selectionStart;
+        render();
+        const next = document.getElementById('member-search');
+        if (next) {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch {}
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-select-member]').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.selectedMemberUid = el.getAttribute('data-select-member');
+        render();
+      });
+    });
+
+    const btnP2pSend = document.getElementById('btn-p2p-send');
+    if (btnP2pSend) {
+      btnP2pSend.addEventListener('click', async () => {
+        const ok = await transferToMember(
+          state.selectedMemberUid,
+          document.getElementById('p2p-amt')?.value,
+          document.getElementById('p2p-note')?.value
+        );
         if (ok) {
-          document.getElementById('sav-amt').value = '';
-          document.getElementById('sav-note').value = '';
+          const a = document.getElementById('p2p-amt');
+          const n = document.getElementById('p2p-note');
+          if (a) a.value = '';
+          if (n) n.value = '';
+        }
+      });
+    }
+    const btnP2pWithdraw = document.getElementById('btn-p2p-withdraw');
+    if (btnP2pWithdraw) {
+      btnP2pWithdraw.addEventListener('click', async () => {
+        const ok = await withdrawFromMember(
+          state.selectedMemberUid,
+          document.getElementById('p2p-amt')?.value,
+          document.getElementById('p2p-note')?.value
+        );
+        if (ok) {
+          const a = document.getElementById('p2p-amt');
+          const n = document.getElementById('p2p-note');
+          if (a) a.value = '';
+          if (n) n.value = '';
+        }
+      });
+    }
+    const btnP2pReq = document.getElementById('btn-p2p-request');
+    if (btnP2pReq) {
+      btnP2pReq.addEventListener('click', async () => {
+        const ok = await createChallengeRequest(
+          state.selectedMemberUid,
+          state.profile.name,
+          document.getElementById('p2p-amt')?.value
+        );
+        if (ok) {
+          const a = document.getElementById('p2p-amt');
+          if (a) a.value = '';
+        }
+      });
+    }
+
+    // Daxela (single 'l')
+    document.querySelectorAll('[data-dax-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ok = await mutateDaxela(btn.getAttribute('data-dax-mode'), document.getElementById('sav-amt')?.value);
+        if (ok && document.getElementById('sav-amt')) document.getElementById('sav-amt').value = '';
+      });
+    });
+
+    // Qst (exact AqsatActivity node)
+    document.querySelectorAll('[data-qst-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ok = await mutateQst(
+          btn.getAttribute('data-qst-mode'),
+          document.getElementById('qst-amt')?.value,
+          document.getElementById('qst-note')?.value
+        );
+        if (ok) {
+          if (document.getElementById('qst-amt')) document.getElementById('qst-amt').value = '';
+          if (document.getElementById('qst-note')) document.getElementById('qst-note').value = '';
         }
       });
     });
 
-    document.querySelectorAll('[data-del-sav]').forEach((btn) => {
-      btn.addEventListener('click', () => deleteSavingsEntry(btn.getAttribute('data-del-sav')));
-    });
-
-    // Aqsat
-    const aqForm = document.getElementById('aq-form');
-    if (aqForm) {
-      aqForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const ok = await addAqsatPlan(
-          document.getElementById('aq-name').value,
-          document.getElementById('aq-total').value,
-          document.getElementById('aq-note').value
-        );
-        if (ok) aqForm.reset();
-      });
-    }
-
-    document.querySelectorAll('[data-aq-pay-btn]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-aq-pay-btn');
-        const inp = document.querySelector(`[data-aq-pay-input="${id}"]`);
-        payAqsatPlan(id, inp ? inp.value : 0);
-      });
-    });
-
-    document.querySelectorAll('[data-del-aq]').forEach((btn) => {
-      btn.addEventListener('click', () => deleteAqsatPlan(btn.getAttribute('data-del-aq')));
-    });
-
-    // Rate & Converter
+    // Rate & Converter (AddcoinsActivity dollar/dollar)
     const rateForm = document.getElementById('rate-form');
     if (rateForm) {
       rateForm.addEventListener('submit', (e) => {
@@ -2120,7 +2990,7 @@
       });
     }
 
-    // Discount calculator
+    // Discount calculator (DashkanActivity 5%..70% presets + clear)
     const discPrice = document.getElementById('disc-price');
     const discPct = document.getElementById('disc-pct');
     const updateDisc = () => {
@@ -2138,6 +3008,20 @@
     };
     if (discPrice) discPrice.addEventListener('input', updateDisc);
     if (discPct) discPct.addEventListener('input', updateDisc);
+    document.querySelectorAll('[data-disc-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.discPct = btn.getAttribute('data-disc-preset');
+        render();
+      });
+    });
+    const btnDiscClear = document.getElementById('btn-disc-clear');
+    if (btnDiscClear) {
+      btnDiscClear.addEventListener('click', () => {
+        state.discPrice = '0';
+        state.discPct = '0';
+        render();
+      });
+    }
 
     // Exports & print
     const btnCsv = document.getElementById('btn-export-csv');
