@@ -110,13 +110,23 @@ function usePWAInstall() {
       setIsInstalled(true);
       setDeferred(null);
     };
+    const mq = window.matchMedia('(display-mode: standalone)');
+    const onMqChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) {
+        win.__itemsDeferredInstallPrompt = null;
+        setIsInstalled(true);
+        setDeferred(null);
+      }
+    };
     window.addEventListener('items-install-ready', onReady);
     window.addEventListener('beforeinstallprompt', onBefore);
     window.addEventListener('appinstalled', onInstalled);
+    mq.addEventListener?.('change', onMqChange);
     return () => {
       window.removeEventListener('items-install-ready', onReady);
       window.removeEventListener('beforeinstallprompt', onBefore);
       window.removeEventListener('appinstalled', onInstalled);
+      mq.removeEventListener?.('change', onMqChange);
     };
   }, []);
 
@@ -222,9 +232,18 @@ export const App: React.FC = () => {
   const pwaInstall = usePWAInstall();
   const handleInstallClick = async () => {
     const prompted = await pwaInstall.install();
-    if (!prompted) {
+    if (prompted) return;
+    if (pwaInstall.isIOS) {
       setInstallGuideOpen(true);
+      return;
     }
+    const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+    notify(
+      inIframe
+        ? (lang === 'en' ? 'Open the link directly in Chrome to install.' : lang === 'ar' ? 'افتح الرابط مباشرة في Chrome للتثبيت.' : 'بۆ دامەزراندن، لینکەکە ڕاستەوخۆ لە Chrome بکەرەوە.')
+        : (lang === 'en' ? 'Refresh the page (Ctrl+F5) or check if already installed.' : lang === 'ar' ? 'أعد تحميل الصفحة (Ctrl+F5) أو تأكد أنه غير مثبّت مسبقاً.' : 'تکایە پەڕەکە نوێ بکەرەوە (Ctrl+F5) یان پێشتر دابەزێندراوە.'),
+      'warn'
+    );
   };
   const t = DICTS[lang];
 
@@ -969,7 +988,7 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="if-sidebar-foot">
-          {!pwaInstall.isInstalled && (
+          {!pwaInstall.isInstalled && (pwaInstall.isInstallable || pwaInstall.isIOS) && (
             <button type="button" className="if-btn if-btn-primary if-btn-sm" onClick={handleInstallClick} style={{ width: '100%' }}>
               <Download size={15} />
               {t.installApp}
@@ -1018,10 +1037,10 @@ export const App: React.FC = () => {
             <div className={`if-sync-meta show-mobile-only ${!isOnline || user.isOfflineCached ? 'offline' : 'online'}`}>
               {isOnline && !user.isOfflineCached ? <Wifi size={15} /> : <WifiOff size={15} />}
             </div>
-            {!pwaInstall.isInstalled && (
+            {!pwaInstall.isInstalled && (pwaInstall.isInstallable || pwaInstall.isIOS) && (
               <button
                 type="button"
-                className="if-btn if-btn-glass if-btn-sm"
+                className="if-btn if-btn-primary if-btn-sm"
                 onClick={handleInstallClick}
                 aria-label={t.installApp}
                 title={t.installApp}

@@ -513,14 +513,14 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
             )}
           </div>
 
-          {pwaInstall && !pwaInstall.isInstalled && (
+          {pwaInstall && !pwaInstall.isInstalled && (pwaInstall.isInstallable || pwaInstall.isIOS) && (
             <div style={{ paddingTop: 12, borderTop: '1px solid var(--divider)' }}>
               <button
                 type="button"
                 className="if-btn if-btn-primary"
                 onClick={async () => {
                   const ok = await pwaInstall.install();
-                  if (!ok) {
+                  if (!ok && pwaInstall.isIOS) {
                     if (onOpenInstallGuide) onOpenInstallGuide();
                     else setShowIosGuide(true);
                   }
