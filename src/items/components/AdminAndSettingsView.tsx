@@ -518,10 +518,12 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
               <button
                 type="button"
                 className="if-btn if-btn-primary"
-                onClick={() => {
-                  if (pwaInstall.isInstallable) pwaInstall.install();
-                  else if (onOpenInstallGuide) onOpenInstallGuide();
-                  else setShowIosGuide(true);
+                onClick={async () => {
+                  const ok = await pwaInstall.install();
+                  if (!ok) {
+                    if (onOpenInstallGuide) onOpenInstallGuide();
+                    else setShowIosGuide(true);
+                  }
                 }}
               >
                 <Smartphone size={17} />

@@ -7,6 +7,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/items/sw.js', { scope: '/items/' })
+      .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   });
 }

@@ -71,44 +71,70 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+type ItemsWindow = Window & {
+  __itemsDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+};
+
 function usePWAInstall() {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(() =>
+    typeof window !== 'undefined' ? (window as ItemsWindow).__itemsDeferredInstallPrompt || null : null
+  );
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    const win = window as ItemsWindow;
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(standalone);
     setIsIOS(/iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase()));
 
+    if (win.__itemsDeferredInstallPrompt) {
+      setDeferred(win.__itemsDeferredInstallPrompt);
+    }
+
+    const onReady = () => {
+      if (win.__itemsDeferredInstallPrompt) {
+        setDeferred(win.__itemsDeferredInstallPrompt);
+      }
+    };
     const onBefore = (e: Event) => {
       e.preventDefault();
-      setDeferred(e as BeforeInstallPromptEvent);
+      const promptEv = e as BeforeInstallPromptEvent;
+      win.__itemsDeferredInstallPrompt = promptEv;
+      setDeferred(promptEv);
     };
     const onInstalled = () => {
+      win.__itemsDeferredInstallPrompt = null;
       setIsInstalled(true);
       setDeferred(null);
     };
+    window.addEventListener('items-install-ready', onReady);
     window.addEventListener('beforeinstallprompt', onBefore);
     window.addEventListener('appinstalled', onInstalled);
     return () => {
+      window.removeEventListener('items-install-ready', onReady);
       window.removeEventListener('beforeinstallprompt', onBefore);
       window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
 
   const install = async () => {
-    if (!deferred) return false;
-    await deferred.prompt();
-    const { outcome } = await deferred.userChoice;
+    const win = window as ItemsWindow;
+    const promptEv = deferred || win.__itemsDeferredInstallPrompt || null;
+    if (!promptEv) return false;
+    await promptEv.prompt();
+    const { outcome } = await promptEv.userChoice;
     if (outcome === 'accepted') {
+      win.__itemsDeferredInstallPrompt = null;
       setIsInstalled(true);
       setDeferred(null);
-      return true;
+    } else {
+      win.__itemsDeferredInstallPrompt = null;
+      setDeferred(null);
     }
-    return false;
+    return true;
   };
 
   return { isInstallable: !!deferred, isInstalled, isIOS, install };
@@ -195,12 +221,10 @@ export const App: React.FC = () => {
 
   const pwaInstall = usePWAInstall();
   const handleInstallClick = async () => {
-    if (pwaInstall.isInstallable) {
-      const ok = await pwaInstall.install();
-      if (!ok) setInstallGuideOpen(true);
-      return;
+    const prompted = await pwaInstall.install();
+    if (!prompted) {
+      setInstallGuideOpen(true);
     }
-    setInstallGuideOpen(true);
   };
   const t = DICTS[lang];
 
