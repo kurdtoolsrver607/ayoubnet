@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ayoubi-items-v5';
+const CACHE_NAME = 'ayoubi-items-v6';
 const FONT_CACHE = 'ayoubi-items-fonts-v1';
 const CORE_ASSETS = [
   '/items/',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   '/items/icon.svg',
   '/items/pwa-192x192.png',
   '/items/pwa-512x512.png',
+  '/items/pwa-maskable-512x512.png',
   '/items/apple-touch-icon.png',
 ];
 
