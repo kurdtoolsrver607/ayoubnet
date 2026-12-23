@@ -34,7 +34,6 @@ import type {
 } from './types';
 import { DEFAULT_SETTINGS, DEFAULT_WAREHOUSES } from './types';
 import {
-  loadCachedAuthProfile,
   loadLocalSnapshot,
   saveCachedAuthProfile,
   saveLocalCompanyLocations,
@@ -133,7 +132,6 @@ export const App: React.FC = () => {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<AuthUserProfile | null>(null);
   const [unauthorizedUser, setUnauthorizedUser] = useState<{ uid: string; email: string } | null>(null);
-  const [cachedProfile] = useState<AuthUserProfile | null>(() => loadCachedAuthProfile());
 
   // Data stores
   const [items, setItems] = useState<ItemRecord[]>([]);
@@ -221,8 +219,9 @@ export const App: React.FC = () => {
     toastTimerRef.current = window.setTimeout(() => setToast(null), showUndo ? 4800 : 2800);
   }, []);
 
-  // Load IndexedDB cache immediately for instant 0ms startup
+  // Load IndexedDB cache only after authenticated user session is confirmed
   useEffect(() => {
+    if (!user) return;
     loadLocalSnapshot().then((snap) => {
       setItems(snap.records);
       setCompanyLocations(snap.companyLocations);
@@ -232,7 +231,7 @@ export const App: React.FC = () => {
       setSettings(snap.settings);
       setPendingSync(snap.queue.length);
     });
-  }, []);
+  }, [user]);
 
   // Auth listener
   useEffect(() => {
@@ -778,6 +777,11 @@ export const App: React.FC = () => {
     saveCachedAuthProfile(null);
     setUser(null);
     setUnauthorizedUser(null);
+    setItems([]);
+    setCompanyLocations([]);
+    setHistory([]);
+    setStaff([]);
+    setSelectedIds(new Set());
   };
 
   if (!authReady) {
@@ -803,8 +807,6 @@ export const App: React.FC = () => {
         toggleTheme={toggleTheme}
         unauthorizedUser={unauthorizedUser}
         onSignOut={handleSignOut}
-        cachedProfile={cachedProfile}
-        onContinueOffline={() => cachedProfile && setUser({ ...cachedProfile, isOfflineCached: true })}
       />
     );
   }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, LogOut, Moon, Sun, ShieldAlert, Copy, Check, WifiOff } from 'lucide-react';
+import { Eye, EyeOff, LogOut, Moon, Sun, ShieldAlert, Copy, Check } from 'lucide-react';
 import type { Dict } from '../i18n';
-import type { AuthUserProfile, Lang, ThemeMode } from '../types';
+import type { Lang, ThemeMode } from '../types';
 import { resetPassword, signInEmail, signInGoogle } from '../firebaseSync';
 import { copyText } from '../feedback';
 
@@ -13,8 +13,6 @@ interface AuthGateProps {
   toggleTheme: () => void;
   unauthorizedUser: { uid: string; email: string } | null;
   onSignOut: () => void;
-  cachedProfile: AuthUserProfile | null;
-  onContinueOffline: () => void;
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({
@@ -25,10 +23,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   toggleTheme,
   unauthorizedUser,
   onSignOut,
-  cachedProfile,
-  onContinueOffline,
 }) => {
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,19 +36,31 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     e.preventDefault();
     setError('');
     setInfo('');
-    if (!email.trim() || !password) {
+    if (!loginId.trim() || !password) {
       setError(t.requiredField);
       return;
     }
     setLoading(true);
     try {
-      await signInEmail(email, password);
+      await signInEmail(loginId, password);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
-        setError(lang === 'en' ? 'Incorrect email or password.' : lang === 'ar' ? 'البريد أو كلمة المرور غير صحيحة.' : 'ئیمەیڵ یان پاسۆرد هەڵەیە.');
+        setError(
+          lang === 'en'
+            ? 'Incorrect username, email, or password.'
+            : lang === 'ar'
+              ? 'اسم المستخدم أو كلمة المرور غير صحيحة.'
+              : 'یوزەرنەیم یان پاسۆرد هەڵەیە.'
+        );
       } else if (msg.includes('too-many-requests')) {
-        setError(lang === 'en' ? 'Too many attempts. Try again later.' : lang === 'ar' ? 'محاولات كثيرة، حاول لاحقاً.' : 'هەوڵدانەکان زۆر بوون، کەمێک دواتر هەوڵبدە.');
+        setError(
+          lang === 'en'
+            ? 'Too many attempts. Try again later.'
+            : lang === 'ar'
+              ? 'محاولات كثيرة، حاول لاحقاً.'
+              : 'هەوڵدانەکان زۆر بوون، کەمێک دواتر هەوڵبدە.'
+        );
       } else {
         setError(msg);
       }
@@ -80,12 +88,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const handleForgot = async () => {
     setError('');
     setInfo('');
-    if (!email.trim() || !email.includes('@')) {
-      setError(lang === 'en' ? 'Enter the Admin email first.' : lang === 'ar' ? 'أدخل بريد المدير أولاً.' : 'سەرەتا ئیمەیڵی ئەدمین بنووسە.');
+    if (!loginId.trim() || !loginId.includes('@')) {
+      setError(
+        lang === 'en'
+          ? 'Enter your email first.'
+          : lang === 'ar'
+            ? 'أدخل بريدك الإلكتروني أولاً.'
+            : 'سەرەتا ئیمەیڵەکەت بنووسە.'
+      );
       return;
     }
     try {
-      await resetPassword(email);
+      await resetPassword(loginId);
       setInfo(t.resetSent);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
@@ -176,12 +190,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <input
                 type="text"
                 className="if-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
                 autoComplete="username"
                 autoCapitalize="none"
                 dir="ltr"
-                placeholder="ahmad / admin@gmail.com"
+                placeholder="username"
                 required
               />
             </label>
@@ -221,13 +235,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <button type="button" className="if-btn if-btn-ghost" onClick={handleForgot} style={{ alignSelf: 'center', minHeight: 36, fontSize: '0.84rem' }}>
               {t.forgotPassword}
             </button>
-
-            {cachedProfile && (
-              <button type="button" className="if-btn if-btn-glass" onClick={onContinueOffline} style={{ width: '100%', marginTop: 4 }}>
-                <WifiOff size={16} />
-                {t.offlineContinue} ({cachedProfile.name})
-              </button>
-            )}
           </form>
         )}
       </div>

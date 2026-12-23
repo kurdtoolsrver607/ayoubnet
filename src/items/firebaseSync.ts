@@ -39,8 +39,6 @@ import { removeUndefined, uid } from './feedback';
 
 const ROOT_ADMIN_EMAILS = new Set([
   'tafteshok@gmail.com',
-  'abdulla.rengar3@gmail.com',
-  'kooora.taqana@gmail.com',
 ]);
 
 let app: FirebaseApp | null = null;
@@ -51,8 +49,7 @@ function ensureFirebase(): { app: FirebaseApp; auth: Auth; db: Database } | null
   if (app && auth && db) return { app, auth, db };
   try {
     app = getApps().find((a) => a.name === 'items_finder') ||
-          getApps()[0] ||
-          initializeApp(firebaseConfig);
+          initializeApp(firebaseConfig, 'items_finder');
     auth = getAuth(app);
     db = getDatabase(app);
     return { app, auth, db };
