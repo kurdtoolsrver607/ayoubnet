@@ -1,0 +1,42 @@
+{
+  "rules": {
+    "items": {
+      ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true)",
+      "settings": {
+        ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')"
+      },
+      "warehouses": {
+        "$warehouseId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 120)"
+        }
+      },
+      "records": {
+        "$itemId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && !data.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (newData.exists() && data.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEdit').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true)) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)) || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name', 'updatedAt']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 240)"
+        }
+      },
+      "company_locations": {
+        "$entryId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)) || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'company', 'locationType', 'number', 'warehouseId']) && newData.child('company').isString() && newData.child('company').val().length > 0 && newData.child('company').val().length <= 180)"
+        }
+      },
+      "history": {
+        "$logId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action', 'actorUid', 'timestamp']) && newData.child('actorUid').val() === auth.uid)"
+        }
+      },
+      "staff": {
+        ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')"
+      },
+      "staff_by_uid": {
+        "$uid": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || auth.token.email === 'abdulla.rengar3@gmail.com' || auth.token.email === 'kooora.taqana@gmail.com' || root.child('items/staff_by_uid').child(auth.uid).child('role').val() === 'admin')"
+        }
+      }
+    }
+  }
+}

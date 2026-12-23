@@ -1,0 +1,60 @@
+name: Build Item Finder Bundle
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'src/items/**'
+      - 'src/firebase.ts'
+      - 'items/index.html'
+      - 'items/sw.js'
+      - 'items/manifest.webmanifest'
+      - 'items/icon.svg'
+      - 'vite.items.config.ts'
+      - 'package.json'
+      - 'scripts/generate-items-icons.mjs'
+      - '.github/workflows/build-items.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-items:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate PWA icons
+        run: node scripts/generate-items-icons.mjs
+
+      - name: Build self-contained Item Finder bundle
+        run: |
+          npx vite build --config vite.items.config.ts
+          mkdir -p items public/items dist/items
+          cp dist-items/bundle.js items/bundle.js
+          cp dist-items/bundle.css items/bundle.css
+          cp items/* public/items/ 2>/dev/null || true
+
+      - name: Commit built Item Finder files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f items/bundle.js items/bundle.css items/pwa-192x192.png items/pwa-512x512.png items/pwa-maskable-512x512.png items/apple-touch-icon.png public/items/
+          if git diff --cached --quiet; then
+            echo "Item Finder bundle is already up to date."
+          else
+            git commit -m "chore: build self-contained items finder bundle [skip ci]"
+            git push
+          fi
