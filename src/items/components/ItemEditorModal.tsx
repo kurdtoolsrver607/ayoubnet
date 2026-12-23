@@ -12,7 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { Dict } from '../i18n';
-import type { ItemLocation, ItemRecord, Lang, LocationType, Warehouse } from '../types';
+import type { HistoryAction, HistoryChange, ItemLocation, ItemRecord, Lang, LocationType, Warehouse } from '../types';
 import { formatLocationLabel } from '../search';
 import { compressItemImage, copyText, formatDateTime, normalizeDigits, sanitizeBarcode, uid } from '../feedback';
 
@@ -25,7 +25,12 @@ interface ItemEditorModalProps {
   actorUid: string;
   actorName: string;
   onClose: () => void;
-  onSave: (updated: ItemRecord, actionNote: string, actionType: 'item_edit' | 'item_move' | 'location_add' | 'location_remove') => Promise<void>;
+  onSave: (
+    updated: ItemRecord,
+    actionNote: string,
+    actionType: HistoryAction,
+    changes?: HistoryChange[]
+  ) => Promise<void>;
   onDelete: (item: ItemRecord) => Promise<void>;
   onPrintLabel: (item: ItemRecord) => void;
 }
@@ -107,7 +112,35 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
         updatedBy: actorUid,
         updatedByName: actorName,
       };
-      await onSave(updated, `${name.trim()}`, 'item_edit');
+
+      const changes: HistoryChange[] = [];
+      const cmp = (label: string, before: unknown, after: unknown) => {
+        const b = before === null || before === undefined || before === '' ? '—' : String(before);
+        const a = after === null || after === undefined || after === '' ? '—' : String(after);
+        if (b !== a) changes.push({ field: label, from: b, to: a });
+      };
+      cmp(t.quantity, item.quantity, updated.quantity);
+      cmp(t.sellPrice, item.sellPrice, updated.sellPrice);
+      cmp(t.buyPrice, item.buyPrice, updated.buyPrice);
+      cmp(t.itemName, item.name, updated.name);
+      cmp(t.company, item.company, updated.company);
+      cmp(t.scientificName, item.scientificName, updated.scientificName);
+      cmp(t.barcode, item.barcode, updated.barcode);
+      cmp(t.expiryDate, item.expiryDate, updated.expiryDate);
+      cmp(t.batch, item.batch, updated.batch);
+      cmp(t.note, item.note, updated.note);
+      const oldLocs = (item.locations || []).map((l) => formatLocationLabel(l.type, l.number, lang)).join(', ');
+      const newLocs = (updated.locations || []).map((l) => formatLocationLabel(l.type, l.number, lang)).join(', ');
+      cmp(t.locations, oldLocs, newLocs);
+
+      const qtyChanged = (item.quantity ?? null) !== (updated.quantity ?? null);
+      const actionType: HistoryAction = qtyChanged && changes.length === 1 ? 'qty_edit' : 'item_edit';
+      const summary =
+        changes.length > 0
+          ? changes.map((c) => `${c.field}: ${c.from} → ${c.to}`).join(' · ')
+          : name.trim();
+
+      await onSave(updated, summary, actionType, changes);
       onClose();
     } finally {
       setSaving(false);
@@ -160,9 +193,10 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
       updatedBy: actorUid,
       updatedByName: actorName,
     };
-    const fromLabel = prevLoc ? formatLocationLabel(prevLoc.type, prevLoc.number, lang) : '';
+    const fromLabel = prevLoc ? formatLocationLabel(prevLoc.type, prevLoc.number, lang) : '—';
     const toLabel = formatLocationLabel(moveType, clean, lang);
-    await onSave(updated, `${fromLabel} -> ${toLabel}`, 'item_move');
+    const changes: HistoryChange[] = [{ field: t.locations, from: fromLabel, to: toLabel }];
+    await onSave(updated, `${fromLabel} → ${toLabel}`, 'item_move', changes);
   };
 
   const handleAddExtraBarcode = () => {

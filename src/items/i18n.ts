@@ -183,6 +183,20 @@ export interface Dict {
   permEdit: string;
   permPrint: string;
   permAlerts: string;
+  permHistory: string;
+  historyEnabledLabel: string;
+  clearAllHistory: string;
+  deleteSelected: string;
+  confirmClearHistory: string;
+  editCompanyLoc: string;
+  actionItemAdd: string;
+  actionItemEdit: string;
+  actionQtyEdit: string;
+  actionItemMove: string;
+  actionItemDelete: string;
+  actionCompanyAdd: string;
+  actionCompanyEdit: string;
+  actionCompanyDelete: string;
   presetViewer: string;
   presetEntry: string;
   presetCashier: string;
@@ -369,7 +383,7 @@ const ku: Dict = {
   staffName: 'ناوی کارمەند',
   staffUsername: 'یوزەرنەیم (بێ @)',
   staffEmail: 'ئیمەیڵی کارمەند',
-  staffPassword: 'پاسۆرد (لایکەم 6 پیت)',
+  staffPassword: 'پاسۆرد (بۆ نموونە: 123 یان زیاتر)',
   staffUid: 'Firebase UID (ئارەزوومەندانە)',
   canDelete: 'سڕینەوە',
   permSearch: 'گەڕان',
@@ -377,6 +391,20 @@ const ku: Dict = {
   permEdit: 'دەستکاری / گواستنەوە',
   permPrint: 'چاپ و Excel',
   permAlerts: 'ئاگادارکردنەوە',
+  permHistory: 'مێژووی گۆڕانکاری',
+  historyEnabledLabel: 'تۆمارکردنی مێژووی گۆڕانکارییەکان (اختیاری)',
+  clearAllHistory: 'سڕینەوەی هەمووی',
+  deleteSelected: 'سڕینەوەی هەڵبژێردراو',
+  confirmClearHistory: 'دڵنیایت لە سڕینەوەی هەموو سجلەکان؟',
+  editCompanyLoc: 'دەستکاری شوێنی شەریکە',
+  actionItemAdd: 'داخلکردنی ئایتم',
+  actionItemEdit: 'دەستکاری ئایتم',
+  actionQtyEdit: 'گۆڕینی عدد (بڕ)',
+  actionItemMove: 'گواستنەوەی شوێن',
+  actionItemDelete: 'سڕینەوەی ئایتم',
+  actionCompanyAdd: 'داخلکردنی شەریکە',
+  actionCompanyEdit: 'دەستکاری شەریکە',
+  actionCompanyDelete: 'سڕینەوەی شەریکە',
   presetViewer: 'تەنها گەڕان',
   presetEntry: 'داخلکردن + گەڕان',
   presetCashier: 'کاشێر',
@@ -385,7 +413,7 @@ const ku: Dict = {
   adminAccessTitle: 'چوونەژوورەوەی ئەدمین',
   active: 'چالاک',
   inactive: 'ڕاگیراو',
-  adminOnlyNote: 'بەڕێوەبردنی کارمەندان و مەخزەنەکان تەنها بۆ ئەدمین کراوەیە.',
+  adminOnlyNote: 'ئەم بەشە تەنها بە ئیمەیڵی ئەدمین دەکرێتەوە.',
   historyEmpty: 'هێشتا هیچ گۆڕانکارییەک تۆمار نەکراوە.',
   backupHint: 'هەموو داتاکانی ئایتم و شوێنەکان و مەخزەنەکان وەک فایل پاشەکەوت بکە یان لە Excel بیانهێنە.',
   importPreviewTitle: 'پێشبینینی هێنانی داتا لە Excel',
@@ -562,7 +590,7 @@ const ar: Dict = {
   staffName: 'اسم الموظف',
   staffUsername: 'اسم المستخدم (بدون @)',
   staffEmail: 'بريد الموظف',
-  staffPassword: 'كلمة المرور (6 أحرف على الأقل)',
+  staffPassword: 'كلمة المرور (مثلاً: 123 أو أكثر)',
   staffUid: 'Firebase UID (اختياري)',
   canDelete: 'حذف',
   permSearch: 'بحث',
@@ -570,6 +598,20 @@ const ar: Dict = {
   permEdit: 'تعديل / نقل',
   permPrint: 'طباعة و Excel',
   permAlerts: 'التنبيهات',
+  permHistory: 'سجل التغييرات',
+  historyEnabledLabel: 'تسجيل سجل التغييرات (اختياري)',
+  clearAllHistory: 'حذف الكل',
+  deleteSelected: 'حذف المحدد',
+  confirmClearHistory: 'هل أنت متأكد من حذف جميع السجلات؟',
+  editCompanyLoc: 'تعديل موقع الشركة',
+  actionItemAdd: 'إدخال صنف',
+  actionItemEdit: 'تعديل صنف',
+  actionQtyEdit: 'تعديل العدد',
+  actionItemMove: 'نقل موقع',
+  actionItemDelete: 'حذف صنف',
+  actionCompanyAdd: 'إدخال شركة',
+  actionCompanyEdit: 'تعديل شركة',
+  actionCompanyDelete: 'حذف شركة',
   presetViewer: 'بحث فقط',
   presetEntry: 'إدخال + بحث',
   presetCashier: 'كاشير',
@@ -578,7 +620,7 @@ const ar: Dict = {
   adminAccessTitle: 'دخول المدير',
   active: 'نشط',
   inactive: 'موقوف',
-  adminOnlyNote: 'إدارة الموظفين والمخازن متاحة للمدير فقط.',
+  adminOnlyNote: 'هذا القسم متاح فقط لبريد المدير.',
   historyEmpty: 'لم يتم تسجيل أي تغييرات بعد.',
   backupHint: 'احفظ نسخة احتياطية كاملة أو استورد البيانات من ملف Excel.',
   importPreviewTitle: 'معاينة الاستيراد من Excel',
@@ -755,7 +797,7 @@ const en: Dict = {
   staffName: 'Staff Name',
   staffUsername: 'Username (no @)',
   staffEmail: 'Staff Email',
-  staffPassword: 'Password (min 6 chars)',
+  staffPassword: 'Password (e.g. 123 or longer)',
   staffUid: 'Firebase UID (optional)',
   canDelete: 'Delete',
   permSearch: 'Search',
@@ -763,6 +805,20 @@ const en: Dict = {
   permEdit: 'Edit / Move',
   permPrint: 'Print & Excel',
   permAlerts: 'Alerts',
+  permHistory: 'Audit History',
+  historyEnabledLabel: 'Record Change History (Optional)',
+  clearAllHistory: 'Clear All',
+  deleteSelected: 'Delete Selected',
+  confirmClearHistory: 'Delete all history records?',
+  editCompanyLoc: 'Edit Company Location',
+  actionItemAdd: 'Item Added',
+  actionItemEdit: 'Item Edited',
+  actionQtyEdit: 'Quantity Changed',
+  actionItemMove: 'Location Moved',
+  actionItemDelete: 'Item Deleted',
+  actionCompanyAdd: 'Company Added',
+  actionCompanyEdit: 'Company Edited',
+  actionCompanyDelete: 'Company Deleted',
   presetViewer: 'Search Only',
   presetEntry: 'Entry + Search',
   presetCashier: 'Cashier',
@@ -771,7 +827,7 @@ const en: Dict = {
   adminAccessTitle: 'Admin Sign In',
   active: 'Active',
   inactive: 'Disabled',
-  adminOnlyNote: 'Staff and warehouse management require Admin access.',
+  adminOnlyNote: 'This section is restricted to the primary Admin email.',
   historyEmpty: 'No history entries yet.',
   backupHint: 'Download a full JSON backup or import/export Excel spreadsheets.',
   importPreviewTitle: 'Excel Import Preview',

@@ -35,6 +35,7 @@ interface SearchViewProps {
   onClearSelection: () => void;
   onOpenCamera: () => void;
   onOpenItem: (item: ItemRecord) => void;
+  onOpenCompanyLoc?: (cl: CompanyLocation) => void;
   onOpenPrint: (subset: ItemRecord[]) => void;
   onOpenLabels: (subset: ItemRecord[]) => void;
 }
@@ -53,6 +54,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onClearSelection,
   onOpenCamera,
   onOpenItem,
+  onOpenCompanyLoc,
   onOpenPrint,
   onOpenLabels,
 }) => {
@@ -273,6 +275,16 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     <span className="if-loc-type">{cl.locationType === 'skip' ? t.skip : t.shelf}</span>
                     <span className="if-loc-wh">{cl.warehouseName}</span>
                   </div>
+                  {onOpenCompanyLoc && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCompanyLoc(cl)}
+                      title={t.edit}
+                      style={{ color: 'inherit', opacity: 0.78, padding: 4, display: 'flex' }}
+                    >
+                      <Edit3 size={15} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -289,19 +301,33 @@ export const SearchView: React.FC<SearchViewProps> = ({
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             {matchedCompanyLocs.slice(0, 18).map((cl) => (
-              <button
+              <div
                 key={cl.id}
-                type="button"
-                onClick={() => setQuery(cl.company)}
                 className={`if-loc-card ${cl.locationType}`}
-                style={{ cursor: 'pointer', textAlign: 'start' }}
+                style={{ textAlign: 'start' }}
               >
-                <span className="if-loc-num">{cl.number}</span>
-                <div className="if-loc-meta">
-                  <span className="if-loc-type">{cl.company}</span>
-                  <span className="if-loc-wh">{formatLocationLabel(cl.locationType, cl.number, lang)} · {cl.warehouseName}</span>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setQuery(cl.company)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: 'inherit', textAlign: 'start' }}
+                >
+                  <span className="if-loc-num">{cl.number}</span>
+                  <div className="if-loc-meta">
+                    <span className="if-loc-type">{cl.company}</span>
+                    <span className="if-loc-wh">{formatLocationLabel(cl.locationType, cl.number, lang)} · {cl.warehouseName}</span>
+                  </div>
+                </button>
+                {onOpenCompanyLoc && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCompanyLoc(cl)}
+                    title={t.edit}
+                    style={{ color: 'inherit', opacity: 0.78, padding: 4, display: 'flex' }}
+                  >
+                    <Edit3 size={15} />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </div>

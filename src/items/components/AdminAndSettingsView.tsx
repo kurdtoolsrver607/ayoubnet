@@ -14,22 +14,26 @@ import {
   Moon,
   LogOut,
   Smartphone,
+  CheckSquare,
+  Square,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import type { Dict } from '../i18n';
 import type {
   AppSettings,
   AuthUserProfile,
   CompanyLocation,
+  HistoryAction,
   HistoryEntry,
   ItemRecord,
   Lang,
   StaffMember,
   StaffPermissions,
   ThemeMode,
-  UserRole,
   Warehouse,
 } from '../types';
-import { FULL_PERMISSIONS, PRESET_PERMISSIONS } from '../types';
+import { PRESET_PERMISSIONS } from '../types';
 import { createStaffAccount, normalizeUsername } from '../firebaseSync';
 import { formatDateTime, uid } from '../feedback';
 import {
@@ -57,6 +61,8 @@ interface AdminViewProps {
   onDeleteWarehouse: (id: string) => Promise<void>;
   onSaveStaff: (s: StaffMember) => Promise<void>;
   onDeleteStaff: (uid: string) => Promise<void>;
+  onDeleteHistoryEntries: (ids: string[]) => Promise<void>;
+  onClearAllHistory: () => Promise<void>;
   onImportItems: (newItems: ItemRecord[]) => Promise<void>;
   onRestoreBackup: (data: {
     records?: ItemRecord[];
@@ -68,6 +74,33 @@ interface AdminViewProps {
   onNotify: (msg: string, tone?: 'ok' | 'warn' | 'err') => void;
   pwaInstall?: { isInstallable: boolean; isInstalled: boolean; isIOS: boolean; install: () => Promise<boolean> };
   initialSubTab?: 'prefs' | 'warehouses' | 'staff' | 'history' | 'backup';
+}
+
+function getActionLabel(action: HistoryAction, t: Dict): string {
+  switch (action) {
+    case 'item_add': return t.actionItemAdd;
+    case 'qty_edit': return t.actionQtyEdit;
+    case 'item_edit': return t.actionItemEdit;
+    case 'item_move': return t.actionItemMove;
+    case 'item_delete': return t.actionItemDelete;
+    case 'company_loc_add': return t.actionCompanyAdd;
+    case 'company_loc_edit': return t.actionCompanyEdit;
+    case 'company_loc_delete': return t.actionCompanyDelete;
+    default: return action;
+  }
+}
+
+function getActionTone(action: HistoryAction): { bg: string; color: string } {
+  if (action === 'item_delete' || action === 'company_loc_delete') {
+    return { bg: 'var(--danger-soft)', color: 'var(--danger)' };
+  }
+  if (action === 'qty_edit' || action === 'item_move') {
+    return { bg: 'var(--warn-soft)', color: 'var(--warn)' };
+  }
+  if (action === 'item_add' || action === 'company_loc_add') {
+    return { bg: 'var(--ok-soft)', color: 'var(--ok)' };
+  }
+  return { bg: 'var(--accent-soft)', color: 'var(--accent-ink)' };
 }
 
 export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
@@ -88,6 +121,8 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
   onDeleteWarehouse,
   onSaveStaff,
   onDeleteStaff,
+  onDeleteHistoryEntries,
+  onClearAllHistory,
   onImportItems,
   onRestoreBackup,
   onSignOut,
@@ -95,21 +130,35 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
   pwaInstall,
   initialSubTab,
 }) => {
-  const [subTab, setSubTab] = useState<'prefs' | 'warehouses' | 'staff' | 'history' | 'backup'>(initialSubTab || 'prefs');
-  const isAdmin = user.role === 'admin';
+  const isRootAdmin = user.isRootAdmin === true;
+  const canViewHistory = isRootAdmin || user.permissions.canViewHistory === true;
+
+  const allowedInitial = (): 'prefs' | 'warehouses' | 'staff' | 'history' | 'backup' => {
+    const req = initialSubTab || 'prefs';
+    if ((req === 'staff' || req === 'warehouses') && !isRootAdmin) return 'prefs';
+    if (req === 'history' && !canViewHistory) return 'prefs';
+    return req;
+  };
+
+  const [subTab, setSubTab] = useState<'prefs' | 'warehouses' | 'staff' | 'history' | 'backup'>(allowedInitial);
 
   // Warehouses state
   const [whName, setWhName] = useState('');
   const [whCode, setWhCode] = useState('');
 
-  // Staff state (username + password only required!)
+  // Staff creation state (username + password — supports short passwords like "123"!)
   const [staffName, setStaffName] = useState('');
   const [staffUsername, setStaffUsername] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffUid, setStaffUid] = useState('');
-  const [staffRole, setStaffRole] = useState<UserRole>('staff');
   const [staffPerms, setStaffPerms] = useState<StaffPermissions>({ ...PRESET_PERMISSIONS.cashier });
   const [creatingStaff, setCreatingStaff] = useState(false);
+  const [staffFormError, setStaffFormError] = useState('');
+  const [staffFormSuccess, setStaffFormSuccess] = useState('');
+
+  // History selection / clear state
+  const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Import Excel preview
   const [excelPreview, setExcelPreview] = useState<ParsedImportRow[] | null>(null);
@@ -130,69 +179,118 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
   };
 
   const applyPreset = (preset: 'viewer' | 'entry' | 'cashier' | 'full') => {
-    setStaffRole(preset === 'full' ? 'admin' : 'staff');
     setStaffPerms({ ...PRESET_PERMISSIONS[preset] });
   };
 
-  const toggleMemberPerm = (m: StaffMember, key: keyof StaffPermissions) => {
-    const base: StaffPermissions = m.permissions
-      ? { ...m.permissions }
-      : { ...PRESET_PERMISSIONS.cashier, canDelete: m.canDelete === true };
+  const toggleMemberPerm = async (m: StaffMember, key: keyof StaffPermissions) => {
+    const base: StaffPermissions = {
+      ...PRESET_PERMISSIONS.cashier,
+      ...(m.permissions || {}),
+      canDelete: m.permissions?.canDelete ?? m.canDelete === true,
+      canViewHistory: m.permissions?.canViewHistory ?? false,
+    };
     const nextPerms: StaffPermissions = { ...base, [key]: !base[key] };
-    onSaveStaff({
-      ...m,
-      canDelete: nextPerms.canDelete,
-      permissions: nextPerms,
-    });
+    try {
+      await onSaveStaff({
+        ...m,
+        role: 'staff',
+        canDelete: nextPerms.canDelete,
+        permissions: nextPerms,
+      });
+      onNotify(t.saved, 'ok');
+    } catch (err: unknown) {
+      onNotify(err instanceof Error ? err.message : String(err), 'err');
+    }
   };
 
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStaffFormError('');
+    setStaffFormSuccess('');
     const cleanUser = normalizeUsername(staffUsername);
-    if (!cleanUser || cleanUser.length < 3) {
-      onNotify(lang === 'en' ? 'Username must be at least 3 English letters/digits.' : 'یوزەرنەیم دەبێت لایکەم 3 پیتی ئینگلیزی یان ژمارە بێت.', 'warn');
+    if (!cleanUser || cleanUser.length < 2) {
+      setStaffFormError(
+        lang === 'en'
+          ? 'Username must be at least 2 English letters or digits (e.g. choman or user1).'
+          : lang === 'ar'
+            ? 'اسم المستخدم يجب أن يكون حرفين إنجليزيين أو رقمين على الأقل (مثلاً: choman).'
+            : 'یوزەرنەیم دەبێت لایکەم ٢ پیتی ئینگلیزی یان ژمارە بێت (بۆ نموونە: choman). ناوی کوردی لە خانەی «ناوی کارمەند» بنووسە.'
+      );
       return;
     }
+    if (!staffUid.trim() && !staffPassword.trim()) {
+      setStaffFormError(
+        lang === 'en'
+          ? 'Enter a password for this account.'
+          : lang === 'ar'
+            ? 'أدخل كلمة المرور لهذا الحساب.'
+            : 'تکایە پاسۆردێک بۆ ئەم ئەکاونتە بنووسە (بۆ نموونە: 123 یان زیاتر).'
+      );
+      return;
+    }
+
     setCreatingStaff(true);
     try {
       let member: StaffMember;
-      const isAdminRole = staffRole === 'admin';
-      const perms = isAdminRole ? { ...FULL_PERMISSIONS } : { ...staffPerms };
+      const perms = { ...staffPerms };
       if (staffUid.trim()) {
         member = {
           uid: staffUid.trim(),
           username: cleanUser,
           email: `${cleanUser}@items.ayoubi.site`,
           name: staffName.trim() || cleanUser,
-          role: staffRole,
+          role: 'staff',
           active: true,
-          canDelete: isAdminRole || perms.canDelete,
+          canDelete: perms.canDelete,
           permissions: perms,
           createdAt: Date.now(),
         };
       } else {
-        if (staffPassword.length < 6) {
-          onNotify(t.staffPassword, 'warn');
-          return;
-        }
         member = await createStaffAccount({
           name: staffName.trim() || cleanUser,
           username: cleanUser,
           password: staffPassword,
-          role: staffRole,
+          role: 'staff',
           permissions: perms,
         });
       }
       await onSaveStaff(member);
+      setStaffFormSuccess(
+        lang === 'en'
+          ? `Account created! Login with username: ${cleanUser}`
+          : lang === 'ar'
+            ? `تم إنشاء الحساب! ادخل باسم المستخدم: ${cleanUser}`
+            : `ئەکاونتەکە بە سەرکەوتوویی دروستکرا! دەتوانێت بە یوزەرنەیم «${cleanUser}» و ئەو پاسۆردە بچێتە ژوورەوە.`
+      );
       setStaffName('');
       setStaffUsername('');
       setStaffPassword('');
       setStaffUid('');
-      setStaffRole('staff');
       setStaffPerms({ ...PRESET_PERMISSIONS.cashier });
       onNotify(t.saved, 'ok');
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : String(err), 'err');
+      const msg = err instanceof Error ? err.message : String(err);
+      let friendly = msg;
+      if (msg.includes('email-already-in-use')) {
+        friendly =
+          lang === 'en'
+            ? 'This username already exists. Choose a different username.'
+            : lang === 'ar'
+              ? 'اسم المستخدم موجود مسبقاً، اختر اسماً آخر.'
+              : 'ئەم یوزەرنەیمە پێشتر دروستکراوە، تکایە ناوێکی تر هەڵبژێرە.';
+      } else if (msg.includes('operation-not-allowed')) {
+        friendly =
+          lang === 'en'
+            ? 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.'
+            : 'تکایە لە Firebase Console → Authentication → Sign-in method بەشی Email/Password چالاک بکە.';
+      } else if (msg.toLowerCase().includes('permission') || msg.includes('PERMISSION_DENIED')) {
+        friendly =
+          lang === 'en'
+            ? 'Database rules denied writing staff. Publish items-database.rules.json in Firebase Console.'
+            : 'ڕێساکانی داتابەیس ڕێگەیان نەدا کارمەندەکە پاشەکەوت بکرێت. تکایە items-database.rules.json لە Firebase Console بڵاوبکەرەوە.';
+      }
+      setStaffFormError(friendly);
+      onNotify(friendly, 'err');
     } finally {
       setCreatingStaff(false);
     }
@@ -256,18 +354,39 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
     onNotify(`${newItems.length} ${t.saved}`, 'ok');
   };
 
+  const toggleLogSelect = (id: string) => {
+    setSelectedLogIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const permList: Array<[keyof StaffPermissions, string]> = [
+    ['canSearch', t.permSearch],
+    ['canEntry', t.permEntry],
+    ['canEdit', t.permEdit],
+    ['canDelete', t.canDelete],
+    ['canPrint', t.permPrint],
+    ['canViewAlerts', t.permAlerts],
+    ['canViewHistory', t.permHistory],
+  ];
+
+  const subTabs: Array<readonly ['prefs' | 'warehouses' | 'staff' | 'history' | 'backup', string, React.ComponentType<{ size?: string | number }>]> = [
+    ['prefs', t.tabPrefs, Settings],
+    ...(isRootAdmin ? [['warehouses', t.tabWarehouses, WarehouseIcon] as const] : []),
+    ...(isRootAdmin ? [['staff', t.tabStaff, Users] as const] : []),
+    ...(canViewHistory ? [['history', t.tabHistory, History] as const] : []),
+    ['backup', t.tabBackup, DatabaseBackup],
+  ];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Sub-navigation */}
       <div className="if-panel glass" style={{ padding: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {([
-            ['prefs', t.tabPrefs, Settings],
-            ['warehouses', t.tabWarehouses, WarehouseIcon],
-            ['staff', t.tabStaff, Users],
-            ['history', t.tabHistory, History],
-            ['backup', t.tabBackup, DatabaseBackup],
-          ] as const).map(([key, label, Icon]) => (
+          {subTabs.map(([key, label, Icon]) => (
             <button
               key={key}
               type="button"
@@ -288,9 +407,9 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
             <div>
               <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{user.name}</div>
               <div className="if-meta-line">
-                <span>{user.email}</span>
+                <span>{user.username ? `@${user.username}` : user.email}</span>
                 <span>·</span>
-                <span style={{ color: 'var(--accent-ink)', fontWeight: 700 }}>{isAdmin ? t.roleAdmin : t.roleStaff}</span>
+                <span style={{ color: 'var(--accent-ink)', fontWeight: 700 }}>{isRootAdmin ? t.roleAdmin : t.roleStaff}</span>
               </div>
             </div>
             <button type="button" className="if-btn if-btn-danger if-btn-sm" onClick={onSignOut}>
@@ -332,7 +451,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                 className="if-input"
                 value={settings.businessName}
                 onChange={(e) => onUpdateSettings({ ...settings, businessName: e.target.value })}
-                disabled={!isAdmin}
+                disabled={!isRootAdmin}
               />
             </label>
 
@@ -345,7 +464,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                 className="if-input tabular"
                 value={settings.expiryWarnDays}
                 onChange={(e) => onUpdateSettings({ ...settings, expiryWarnDays: Math.max(1, Number(e.target.value) || 90) })}
-                disabled={!isAdmin}
+                disabled={!isRootAdmin}
               />
             </label>
 
@@ -358,7 +477,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                 className="if-input tabular"
                 value={settings.lowStockThreshold}
                 onChange={(e) => onUpdateSettings({ ...settings, lowStockThreshold: Math.max(0, Number(e.target.value) || 0) })}
-                disabled={!isAdmin}
+                disabled={!isRootAdmin}
               />
             </label>
           </div>
@@ -380,6 +499,16 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                 onClick={() => onUpdateSettings({ ...settings, vibrateEnabled: !settings.vibrateEnabled })}
               />
             </div>
+            {isRootAdmin && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>{t.historyEnabledLabel}</span>
+                <button
+                  type="button"
+                  className={`if-toggle ${settings.historyEnabled !== false ? 'on' : ''}`}
+                  onClick={() => onUpdateSettings({ ...settings, historyEnabled: !(settings.historyEnabled !== false) })}
+                />
+              </div>
+            )}
           </div>
 
           {pwaInstall && !pwaInstall.isInstalled && (pwaInstall.isInstallable || pwaInstall.isIOS) && (
@@ -400,65 +529,80 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
         </div>
       )}
 
-      {/* Warehouses */}
+      {/* Warehouses (Primary Admin Email ONLY) */}
       {subTab === 'warehouses' && (
         <div className="if-panel glass" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {!isAdmin && <div style={{ color: 'var(--warn)', fontSize: '0.86rem', fontWeight: 600 }}>{t.adminOnlyNote}</div>}
+          {!isRootAdmin ? (
+            <div style={{ color: 'var(--warn)', fontSize: '0.86rem', fontWeight: 600 }}>{t.adminOnlyNote}</div>
+          ) : (
+            <>
+              <form onSubmit={handleAddWarehouse} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
+                <label className="if-field" style={{ flex: '1 1 200px' }}>
+                  <span className="if-label">{t.warehouseName}</span>
+                  <input type="text" className="if-input" value={whName} onChange={(e) => setWhName(e.target.value)} required />
+                </label>
+                <label className="if-field" style={{ width: 110 }}>
+                  <span className="if-label">{t.warehouseCode}</span>
+                  <input type="text" className="if-input tabular" value={whCode} onChange={(e) => setWhCode(e.target.value)} dir="ltr" />
+                </label>
+                <button type="submit" className="if-btn if-btn-primary">
+                  <Plus size={16} />
+                  {t.addWarehouse}
+                </button>
+              </form>
 
-          {isAdmin && (
-            <form onSubmit={handleAddWarehouse} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
-              <label className="if-field" style={{ flex: '1 1 200px' }}>
-                <span className="if-label">{t.warehouseName}</span>
-                <input type="text" className="if-input" value={whName} onChange={(e) => setWhName(e.target.value)} required />
-              </label>
-              <label className="if-field" style={{ width: 110 }}>
-                <span className="if-label">{t.warehouseCode}</span>
-                <input type="text" className="if-input tabular" value={whCode} onChange={(e) => setWhCode(e.target.value)} dir="ltr" />
-              </label>
-              <button type="submit" className="if-btn if-btn-primary">
-                <Plus size={16} />
-                {t.addWarehouse}
-              </button>
-            </form>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {warehouses.map((w) => (
-              <div
-                key={w.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: 12,
-                  background: 'var(--glass-bg-subtle)',
-                  border: '1px solid var(--glass-border)',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 800 }}>{w.name}</div>
-                  {w.code && <div className="if-meta-line tabular">{w.code}</div>}
-                </div>
-                {isAdmin && warehouses.length > 1 && (
-                  <button type="button" className="if-btn if-btn-danger if-btn-sm" onClick={() => onDeleteWarehouse(w.id)}>
-                    <Trash2 size={14} />
-                  </button>
-                )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {warehouses.map((w) => (
+                  <div
+                    key={w.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'var(--glass-bg-subtle)',
+                      border: '1px solid var(--glass-border)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 800 }}>{w.name}</div>
+                      {w.code && <div className="if-meta-line tabular">{w.code}</div>}
+                    </div>
+                    {warehouses.length > 1 && (
+                      <button type="button" className="if-btn if-btn-danger if-btn-sm" onClick={() => onDeleteWarehouse(w.id)}>
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       )}
 
-      {/* Staff & RBAC */}
+      {/* Staff & Roles (Primary Admin Email ONLY) */}
       {subTab === 'staff' && (
         <div className="if-panel glass" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {!isAdmin ? (
+          {!isRootAdmin ? (
             <div style={{ color: 'var(--warn)', fontSize: '0.88rem', fontWeight: 600 }}>{t.adminOnlyNote}</div>
           ) : (
             <>
               <form onSubmit={handleAddStaff} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {staffFormError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '0.85rem', fontWeight: 700, lineHeight: 1.5 }}>
+                    <AlertTriangle size={17} style={{ flexShrink: 0 }} />
+                    <span>{staffFormError}</span>
+                  </div>
+                )}
+                {staffFormSuccess && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, background: 'var(--ok-soft)', color: 'var(--ok)', fontSize: '0.85rem', fontWeight: 700, lineHeight: 1.5 }}>
+                    <CheckCircle2 size={17} style={{ flexShrink: 0 }} />
+                    <span>{staffFormSuccess}</span>
+                  </div>
+                )}
+
                 <div className="if-grid-2">
                   <label className="if-field">
                     <span className="if-label">{t.staffUsername}</span>
@@ -467,7 +611,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                       className="if-input tabular"
                       value={staffUsername}
                       onChange={(e) => setStaffUsername(e.target.value)}
-                      placeholder="ahmad"
+                      placeholder="choman"
                       autoCapitalize="none"
                       dir="ltr"
                       required
@@ -476,10 +620,12 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                   <label className="if-field">
                     <span className="if-label">{t.staffPassword}</span>
                     <input
-                      type="password"
-                      className="if-input"
+                      type="text"
+                      className="if-input tabular"
                       value={staffPassword}
                       onChange={(e) => setStaffPassword(e.target.value)}
+                      placeholder="123"
+                      autoComplete="new-password"
                       dir="ltr"
                     />
                   </label>
@@ -490,7 +636,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                       className="if-input"
                       value={staffName}
                       onChange={(e) => setStaffName(e.target.value)}
-                      placeholder={staffUsername || ''}
+                      placeholder="چۆمان"
                     />
                   </label>
                   <label className="if-field">
@@ -515,33 +661,19 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
 
                 {/* Granular Permission Switches */}
                 <div className="if-switch-row">
-                  {([
-                    ['canSearch', t.permSearch],
-                    ['canEntry', t.permEntry],
-                    ['canEdit', t.permEdit],
-                    ['canDelete', t.canDelete],
-                    ['canPrint', t.permPrint],
-                    ['canViewAlerts', t.permAlerts],
-                  ] as Array<[keyof StaffPermissions, string]>).map(([pk, pl]) => (
+                  {permList.map(([pk, pl]) => (
                     <button
                       key={pk}
                       type="button"
-                      className={`if-switch-btn ${staffRole === 'admin' || staffPerms[pk] ? 'on' : ''}`}
-                      onClick={() => {
-                        if (staffRole === 'admin') return;
-                        setStaffPerms((prev) => ({ ...prev, [pk]: !prev[pk] }));
-                      }}
+                      className={`if-switch-btn ${staffPerms[pk] ? 'on' : ''}`}
+                      onClick={() => setStaffPerms((prev) => ({ ...prev, [pk]: !prev[pk] }))}
                     >
                       {pl}
                     </button>
                   ))}
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                  <div className="if-segmented cols-2" style={{ width: 210 }}>
-                    <button type="button" className={`if-seg-btn ${staffRole === 'staff' ? 'active' : ''}`} onClick={() => setStaffRole('staff')}>{t.roleStaff}</button>
-                    <button type="button" className={`if-seg-btn ${staffRole === 'admin' ? 'active' : ''}`} onClick={() => { setStaffRole('admin'); setStaffPerms({ ...FULL_PERMISSIONS }); }}>{t.roleAdmin}</button>
-                  </div>
+                <div>
                   <button type="submit" className="if-btn if-btn-primary" disabled={creatingStaff}>
                     <Plus size={16} />
                     {creatingStaff ? '...' : t.addStaff}
@@ -551,9 +683,12 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {staff.map((m) => {
-                  const mp: StaffPermissions = m.role === 'admin'
-                    ? FULL_PERMISSIONS
-                    : { ...PRESET_PERMISSIONS.cashier, ...(m.permissions || {}), canDelete: m.permissions?.canDelete ?? m.canDelete === true };
+                  const mp: StaffPermissions = {
+                    ...PRESET_PERMISSIONS.cashier,
+                    ...(m.permissions || {}),
+                    canDelete: m.permissions?.canDelete ?? m.canDelete === true,
+                    canViewHistory: m.permissions?.canViewHistory ?? false,
+                  };
                   return (
                     <div
                       key={m.uid}
@@ -575,8 +710,6 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                               @{m.username || m.email.replace('@items.ayoubi.site', '')}
                             </span>
                             <span>·</span>
-                            <span>{m.role === 'admin' ? t.roleAdmin : t.roleStaff}</span>
-                            <span>·</span>
                             <span className={m.active ? 'if-state-ok' : 'if-state-expired'}>{m.active ? t.active : t.inactive}</span>
                           </div>
                         </div>
@@ -594,28 +727,19 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
                         </div>
                       </div>
 
-                      {m.role !== 'admin' && (
-                        <div className="if-switch-row">
-                          {([
-                            ['canSearch', t.permSearch],
-                            ['canEntry', t.permEntry],
-                            ['canEdit', t.permEdit],
-                            ['canDelete', t.canDelete],
-                            ['canPrint', t.permPrint],
-                            ['canViewAlerts', t.permAlerts],
-                          ] as Array<[keyof StaffPermissions, string]>).map(([pk, pl]) => (
-                            <button
-                              key={pk}
-                              type="button"
-                              className={`if-switch-btn ${mp[pk] ? 'on' : ''}`}
-                              style={{ minHeight: 30, padding: '4px 10px', fontSize: '0.75rem' }}
-                              onClick={() => toggleMemberPerm(m, pk)}
-                            >
-                              {pl}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                      <div className="if-switch-row">
+                        {permList.map(([pk, pl]) => (
+                          <button
+                            key={pk}
+                            type="button"
+                            className={`if-switch-btn ${mp[pk] ? 'on' : ''}`}
+                            style={{ minHeight: 30, padding: '4px 10px', fontSize: '0.75rem' }}
+                            onClick={() => toggleMemberPerm(m, pk)}
+                          >
+                            {pl}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   );
                 })}
@@ -625,42 +749,180 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
         </div>
       )}
 
-      {/* History */}
-      {subTab === 'history' && (
-        <div className="if-panel glass" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* Smart Audit History (Root Admin & Full-Role users with canViewHistory) */}
+      {subTab === 'history' && canViewHistory && (
+        <div className="if-panel glass" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {isRootAdmin && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingBottom: 12, borderBottom: '1px solid var(--divider)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  className={`if-toggle ${settings.historyEnabled !== false ? 'on' : ''}`}
+                  onClick={() => onUpdateSettings({ ...settings, historyEnabled: !(settings.historyEnabled !== false) })}
+                  aria-label={t.historyEnabledLabel}
+                />
+                <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{t.historyEnabledLabel}</span>
+              </div>
+
+              {history.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="if-btn if-btn-glass if-btn-sm"
+                    onClick={() => {
+                      if (selectedLogIds.size === history.length) setSelectedLogIds(new Set());
+                      else setSelectedLogIds(new Set(history.map((h) => h.id)));
+                    }}
+                  >
+                    <CheckSquare size={14} />
+                    {selectedLogIds.size > 0 ? `${selectedLogIds.size} ${t.selected}` : t.selectAll}
+                  </button>
+
+                  {selectedLogIds.size > 0 && (
+                    <button
+                      type="button"
+                      className="if-btn if-btn-danger if-btn-sm"
+                      onClick={async () => {
+                        await onDeleteHistoryEntries(Array.from(selectedLogIds));
+                        setSelectedLogIds(new Set());
+                        onNotify(t.delete, 'warn');
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      {t.deleteSelected} ({selectedLogIds.size})
+                    </button>
+                  )}
+
+                  {confirmClearAll ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="if-btn if-btn-danger if-btn-sm"
+                        onClick={async () => {
+                          await onClearAllHistory();
+                          setSelectedLogIds(new Set());
+                          setConfirmClearAll(false);
+                          onNotify(t.delete, 'warn');
+                        }}
+                      >
+                        {t.clearAllHistory}
+                      </button>
+                      <button type="button" className="if-btn if-btn-ghost if-btn-sm" onClick={() => setConfirmClearAll(false)}>
+                        {t.cancel}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="if-btn if-btn-danger if-btn-sm"
+                      onClick={() => setConfirmClearAll(true)}
+                    >
+                      <Trash2 size={14} />
+                      {t.clearAllHistory}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {history.length === 0 ? (
             <div style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>{t.historyEmpty}</div>
           ) : (
-            history.slice(0, 120).map((h) => (
-              <div
-                key={h.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  background: 'var(--glass-bg-subtle)',
-                  border: '1px solid var(--glass-border)',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{h.targetName}</div>
-                  <div className="if-meta-line">
-                    <span>{h.action}</span>
-                    <span>·</span>
-                    <span>{h.summary}</span>
+            history.slice(0, 200).map((h) => {
+              const tone = getActionTone(h.action);
+              const isSel = selectedLogIds.has(h.id);
+              return (
+                <div
+                  key={h.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: isSel ? 'var(--accent-soft)' : 'var(--glass-bg-subtle)',
+                    border: `1px solid ${isSel ? 'var(--accent-bright)' : 'var(--glass-border)'}`,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      {isRootAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => toggleLogSelect(h.id)}
+                          style={{ color: isSel ? 'var(--accent)' : 'var(--text-muted)', display: 'flex', padding: 2 }}
+                        >
+                          {isSel ? <CheckSquare size={18} /> : <Square size={18} />}
+                        </button>
+                      )}
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          background: tone.bg,
+                          color: tone.color,
+                        }}
+                      >
+                        {getActionLabel(h.action, t)}
+                      </span>
+                      <span style={{ fontWeight: 800, fontSize: '0.92rem' }}>{h.targetName}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div className="if-meta-line">
+                        <span style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+                          {h.actorName}
+                          {h.actorUsername ? ` (@${h.actorUsername})` : ''}
+                        </span>
+                        <span>·</span>
+                        <span className="tabular">{formatDateTime(h.timestamp, lang)}</span>
+                      </div>
+                      {isRootAdmin && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onDeleteHistoryEntries([h.id]);
+                            setSelectedLogIds((prev) => {
+                              const next = new Set(prev);
+                              next.delete(h.id);
+                              return next;
+                            });
+                          }}
+                          style={{ color: 'var(--danger)', display: 'flex', padding: 4 }}
+                          title={t.delete}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {h.changes && h.changes.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                      {h.changes.map((c, idx) => (
+                        <span
+                          key={idx}
+                          style={{
+                            fontSize: '0.8rem',
+                            padding: '3px 9px',
+                            borderRadius: 8,
+                            background: 'var(--input-bg)',
+                            border: '1px solid var(--glass-border)',
+                          }}
+                        >
+                          <strong>{c.field}:</strong> <span style={{ color: 'var(--danger)', opacity: 0.9 }}>{c.from}</span> → <span style={{ color: 'var(--ok)', fontWeight: 800 }}>{c.to}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : h.summary ? (
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{h.summary}</div>
+                  ) : null}
                 </div>
-                <div className="if-meta-line">
-                  <span>{h.actorName}</span>
-                  <span>·</span>
-                  <span className="tabular">{formatDateTime(h.timestamp, lang)}</span>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -683,7 +945,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
               <Download size={17} />
               {t.exportBackup}
             </button>
-            {isAdmin && (
+            {isRootAdmin && (
               <label className="if-btn if-btn-glass" style={{ cursor: 'pointer' }}>
                 <Upload size={17} />
                 {t.importBackup}

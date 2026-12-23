@@ -23,6 +23,7 @@ import type {
   CompanyLocation,
   FieldToggles,
   HistoryAction,
+  HistoryChange,
   HistoryEntry,
   ItemRecord,
   Lang,
@@ -47,7 +48,9 @@ import {
   flushSyncQueue,
   logoutItems,
   pushMutation,
+  removeStrict,
   resolveUserProfile,
+  setStrict,
   subscribeAuth,
   subscribeItemsData,
 } from './firebaseSync';
@@ -60,6 +63,7 @@ import { ListsView, AlertsView } from './components/ListsAndAlertsView';
 import { AdminAndSettingsView } from './components/AdminAndSettingsView';
 import { BarcodeScannerModal, useLaserBarcodeListener } from './components/BarcodeScanner';
 import { ItemEditorModal } from './components/ItemEditorModal';
+import { CompanyLocationEditorModal } from './components/CompanyLocationEditorModal';
 import { PrintCenterModal } from './components/PrintCenter';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -152,6 +156,7 @@ export const App: React.FC = () => {
   const [lastUndo, setLastUndo] = useState<UndoSnapshot | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItemRecord | null>(null);
+  const [editingCompanyLoc, setEditingCompanyLoc] = useState<CompanyLocation | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [printState, setPrintState] = useState<{
     open: boolean;
@@ -177,7 +182,7 @@ export const App: React.FC = () => {
     tap2027Ref.current = recent;
     if (recent.length >= 3) {
       tap2027Ref.current = [];
-      if (user?.role === 'admin') {
+      if (user?.isRootAdmin) {
         setAdminSubTabSeed('staff');
         setTab('settings');
       } else {
@@ -319,22 +324,29 @@ export const App: React.FC = () => {
     return unsub;
   }, [user, triggerFlush]);
 
-  // Helper to log change history locally + cloud
+  // Helper to log change history locally + cloud (optional via settings.historyEnabled)
   const logHistory = useCallback(
-    async (action: HistoryAction, targetName: string, summary: string) => {
-      if (!user) return;
+    async (
+      action: HistoryAction,
+      targetName: string,
+      summary: string,
+      changes?: HistoryChange[]
+    ) => {
+      if (!user || settings.historyEnabled === false) return;
       const entry: HistoryEntry = {
         id: uid('log'),
         action,
         targetName,
         summary,
+        changes: changes && changes.length > 0 ? changes : undefined,
         actorUid: user.uid,
         actorName: user.name,
+        actorUsername: user.username,
         actorEmail: user.email,
         timestamp: Date.now(),
       };
       setHistory((prev) => {
-        const next = [entry, ...prev].slice(0, 300);
+        const next = [entry, ...prev].slice(0, 500);
         saveLocalHistory(next);
         return next;
       });
@@ -343,7 +355,7 @@ export const App: React.FC = () => {
         if (!ok) setPendingSync((c) => c + 1);
       }
     },
-    [user]
+    [user, settings.historyEnabled]
   );
 
   // Barcode handling (Camera + USB/OTG Laser)
@@ -631,7 +643,8 @@ export const App: React.FC = () => {
   const handleUpdateItem = async (
     updated: ItemRecord,
     actionNote: string,
-    actionType: 'item_edit' | 'item_move' | 'location_add' | 'location_remove'
+    actionType: HistoryAction,
+    changes?: HistoryChange[]
   ) => {
     if (!user) return;
     const next = [updated, ...items.filter((i) => i.id !== updated.id)];
@@ -641,7 +654,7 @@ export const App: React.FC = () => {
       const ok = await pushMutation('set', `records/${updated.id}`, updated);
       if (!ok) setPendingSync((c) => c + 1);
     }
-    logHistory(actionType, updated.name, actionNote);
+    logHistory(actionType, updated.name, actionNote, changes);
     playFeedback('success', settings.soundEnabled, settings.vibrateEnabled);
     notify(t.saved, 'ok');
   };
@@ -664,6 +677,37 @@ export const App: React.FC = () => {
     notify(t.delete, 'warn');
   };
 
+  const handleUpdateCompanyLoc = async (updated: CompanyLocation, prev: CompanyLocation) => {
+    if (!user) return;
+    const enriched: CompanyLocation = {
+      ...updated,
+      updatedAt: Date.now(),
+      updatedBy: user.uid,
+      updatedByName: user.name,
+    };
+    const next = [enriched, ...companyLocations.filter((c) => c.id !== enriched.id)];
+    setCompanyLocations(next);
+    saveLocalCompanyLocations(next);
+    if (!user.isOfflineCached) {
+      const ok = await pushMutation('set', `company_locations/${enriched.id}`, enriched);
+      if (!ok) setPendingSync((c) => c + 1);
+    }
+    const changes: HistoryChange[] = [];
+    if (prev.company !== enriched.company) changes.push({ field: t.company, from: prev.company, to: enriched.company });
+    const oldLoc = `${formatLocationLabel(prev.locationType, prev.number, lang)} (${prev.warehouseName})`;
+    const newLoc = `${formatLocationLabel(enriched.locationType, enriched.number, lang)} (${enriched.warehouseName})`;
+    if (oldLoc !== newLoc) changes.push({ field: t.locations, from: oldLoc, to: newLoc });
+    if ((prev.note || '') !== (enriched.note || '')) changes.push({ field: t.note, from: prev.note || '—', to: enriched.note || '—' });
+    logHistory(
+      'company_loc_edit',
+      enriched.company,
+      changes.map((c) => `${c.field}: ${c.from} → ${c.to}`).join(' · ') || newLoc,
+      changes
+    );
+    playFeedback('success', settings.soundEnabled, settings.vibrateEnabled);
+    notify(t.saved, 'ok');
+  };
+
   const handleDeleteCompanyLoc = async (cl: CompanyLocation) => {
     if (!user || !user.canDelete) return;
     const next = companyLocations.filter((x) => x.id !== cl.id);
@@ -673,6 +717,28 @@ export const App: React.FC = () => {
       await pushMutation('remove', `company_locations/${cl.id}`);
     }
     logHistory('company_loc_delete', cl.company, formatLocationLabel(cl.locationType, cl.number, lang));
+  };
+
+  const handleDeleteHistoryEntries = async (ids: string[]) => {
+    if (!user?.isRootAdmin || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const next = history.filter((h) => !idSet.has(h.id));
+    setHistory(next);
+    saveLocalHistory(next);
+    if (!user.isOfflineCached) {
+      for (const id of ids) {
+        await removeStrict(`history/${id}`).catch(() => {});
+      }
+    }
+  };
+
+  const handleClearAllHistory = async () => {
+    if (!user?.isRootAdmin) return;
+    setHistory([]);
+    saveLocalHistory([]);
+    if (!user.isOfflineCached) {
+      await removeStrict('history').catch(() => {});
+    }
   };
 
   const handleUpdateSettings = async (next: AppSettings) => {
@@ -704,17 +770,19 @@ export const App: React.FC = () => {
   };
 
   const handleSaveStaff = async (m: StaffMember) => {
+    if (!user?.isRootAdmin) throw new Error(t.adminOnlyNote);
+    await setStrict(`staff_by_uid/${m.uid}`, m);
     const next = [m, ...staff.filter((s) => s.uid !== m.uid)];
     setStaff(next);
     saveLocalStaff(next);
-    if (user && !user.isOfflineCached) await pushMutation('set', `staff_by_uid/${m.uid}`, m);
   };
 
   const handleDeleteStaff = async (targetUid: string) => {
+    if (!user?.isRootAdmin) return;
+    await removeStrict(`staff_by_uid/${targetUid}`).catch(() => {});
     const next = staff.filter((s) => s.uid !== targetUid);
     setStaff(next);
     saveLocalStaff(next);
-    if (user && !user.isOfflineCached) await pushMutation('remove', `staff_by_uid/${targetUid}`);
   };
 
   const handleImportItems = async (newItems: ItemRecord[]) => {
@@ -811,8 +879,8 @@ export const App: React.FC = () => {
     );
   }
 
-  const perms = user.role === 'admin'
-    ? { canSearch: true, canEntry: true, canEdit: true, canDelete: true, canPrint: true, canViewAlerts: true }
+  const perms = user.isRootAdmin
+    ? { canSearch: true, canEntry: true, canEdit: true, canDelete: true, canPrint: true, canViewAlerts: true, canViewHistory: true }
     : user.permissions;
 
   const navItems: Array<{ id: AppTab; label: string; icon: React.ComponentType<{ size?: string | number }>; badge?: number }> = [
@@ -840,7 +908,7 @@ export const App: React.FC = () => {
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="if-brand-title">{t.appName}</div>
-            <div className="if-brand-sub">{user.name} · {user.role === 'admin' ? t.roleAdmin : t.roleStaff}</div>
+            <div className="if-brand-sub">{user.name} · {user.isRootAdmin ? t.roleAdmin : t.roleStaff}</div>
           </div>
         </div>
 
@@ -989,6 +1057,7 @@ export const App: React.FC = () => {
               onClearSelection={() => setSelectedIds(new Set())}
               onOpenCamera={() => setScannerOpen(true)}
               onOpenItem={(it) => perms.canEdit && setEditingItem(it)}
+              onOpenCompanyLoc={(cl) => perms.canEdit && setEditingCompanyLoc(cl)}
               onOpenPrint={(subset) => perms.canPrint && setPrintState({ open: true, mode: 'a4', items: subset })}
               onOpenLabels={(subset) => perms.canPrint && setPrintState({ open: true, mode: 'labels', items: subset })}
             />
@@ -1002,7 +1071,9 @@ export const App: React.FC = () => {
               companyLocations={companyLocations}
               selectedIds={selectedIds}
               canDelete={perms.canDelete}
+              canEdit={perms.canEdit}
               onDeleteCompanyLoc={handleDeleteCompanyLoc}
+              onOpenCompanyLoc={(cl) => perms.canEdit && setEditingCompanyLoc(cl)}
               onOpenItem={(it) => perms.canEdit && setEditingItem(it)}
               onOpenPrint={(subset, title) => setPrintState({ open: true, mode: 'a4', items: subset, title })}
               onOpenLabels={(subset) => setPrintState({ open: true, mode: 'labels', items: subset })}
@@ -1041,6 +1112,8 @@ export const App: React.FC = () => {
               onDeleteWarehouse={handleDeleteWarehouse}
               onSaveStaff={handleSaveStaff}
               onDeleteStaff={handleDeleteStaff}
+              onDeleteHistoryEntries={handleDeleteHistoryEntries}
+              onClearAllHistory={handleClearAllHistory}
               onImportItems={handleImportItems}
               onRestoreBackup={handleRestoreBackup}
               onSignOut={handleSignOut}
@@ -1133,6 +1206,18 @@ export const App: React.FC = () => {
           setEditingItem(null);
           setPrintState({ open: true, mode: 'labels', items: [it] });
         }}
+      />
+
+      {/* Company Location Editor Modal */}
+      <CompanyLocationEditorModal
+        key={editingCompanyLoc?.id || 'cl-none'}
+        entry={perms.canEdit ? editingCompanyLoc : null}
+        t={t}
+        warehouses={warehouses}
+        canDelete={perms.canDelete}
+        onClose={() => setEditingCompanyLoc(null)}
+        onSave={handleUpdateCompanyLoc}
+        onDelete={handleDeleteCompanyLoc}
       />
 
       {/* Admin Sign-In Dialog triggered by triple-clicking "2027" */}

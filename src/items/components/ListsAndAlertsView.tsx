@@ -22,7 +22,9 @@ interface ListsViewProps {
   companyLocations: CompanyLocation[];
   selectedIds: Set<string>;
   canDelete: boolean;
+  canEdit?: boolean;
   onDeleteCompanyLoc: (cl: CompanyLocation) => void;
+  onOpenCompanyLoc?: (cl: CompanyLocation) => void;
   onOpenItem: (item: ItemRecord) => void;
   onOpenPrint: (subset: ItemRecord[], title?: string) => void;
   onOpenLabels: (subset: ItemRecord[]) => void;
@@ -35,7 +37,9 @@ export const ListsView: React.FC<ListsViewProps> = ({
   companyLocations,
   selectedIds,
   canDelete,
+  canEdit,
   onDeleteCompanyLoc,
+  onOpenCompanyLoc,
   onOpenItem,
   onOpenPrint,
   onOpenLabels,
@@ -275,6 +279,16 @@ export const ListsView: React.FC<ListsViewProps> = ({
                   {formatLocationLabel(cl.locationType, cl.number, lang)}
                 </span>
                 <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{cl.warehouseName}</span>
+                {canEdit && onOpenCompanyLoc && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCompanyLoc(cl)}
+                    style={{ color: 'var(--accent-ink)', display: 'flex', padding: 2 }}
+                    aria-label={t.edit}
+                  >
+                    <Edit3 size={14} />
+                  </button>
+                )}
                 {canDelete && (
                   <button
                     type="button"

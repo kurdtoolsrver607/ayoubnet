@@ -91,11 +91,25 @@ export function loginIdToEmail(loginId: string): string {
   return `${u || clean}@items.ayoubi.site`;
 }
 
+/**
+ * Firebase Auth enforces a 6-character minimum password. For simple staff
+ * username accounts (not Admin emails), allow shorter PIN/passwords like "123"
+ * by deriving a deterministic >= 6 char credential before calling Firebase Auth.
+ * No plaintext password is ever stored in Realtime Database.
+ */
+export function toStaffAuthPassword(cleanUsername: string, rawPassword: string): string {
+  if (rawPassword.length >= 6) return rawPassword;
+  return `ifp:${cleanUsername}:${rawPassword}`;
+}
+
 export async function signInEmail(loginIdOrEmail: string, password: string): Promise<User> {
   const fb = ensureFirebase();
   if (!fb) throw new Error('Firebase unavailable');
-  const mappedEmail = loginIdToEmail(loginIdOrEmail);
-  const res = await signInWithEmailAndPassword(fb.auth, mappedEmail, password);
+  const trimmed = loginIdOrEmail.trim().toLowerCase();
+  const isEmail = trimmed.includes('@');
+  const mappedEmail = loginIdToEmail(trimmed);
+  const authPw = isEmail ? password : toStaffAuthPassword(normalizeUsername(trimmed), password);
+  const res = await signInWithEmailAndPassword(fb.auth, mappedEmail, authPw);
   return res.user;
 }
 
@@ -128,6 +142,7 @@ export async function resolveUserProfile(user: User): Promise<AuthUserProfile | 
       email,
       name: user.displayName || email.split('@')[0] || 'Admin',
       role: 'admin',
+      isRootAdmin: true,
       canDelete: true,
       permissions: { ...FULL_PERMISSIONS },
     };
@@ -141,21 +156,20 @@ export async function resolveUserProfile(user: User): Promise<AuthUserProfile | 
     if (snap.exists()) {
       const data = snap.val() as StaffMember;
       if (data.active !== false) {
-        const isAdmin = data.role === 'admin';
-        const perms: StaffPermissions = isAdmin
-          ? { ...FULL_PERMISSIONS }
-          : {
-              ...PRESET_PERMISSIONS.cashier,
-              ...(data.permissions || {}),
-              canDelete: data.permissions?.canDelete ?? data.canDelete === true,
-            };
+        const perms: StaffPermissions = {
+          ...PRESET_PERMISSIONS.cashier,
+          ...(data.permissions || {}),
+          canDelete: data.permissions?.canDelete ?? data.canDelete === true,
+          canViewHistory: data.permissions?.canViewHistory ?? data.role === 'admin',
+        };
         return {
           uid: user.uid,
           username: data.username || (email.endsWith('@items.ayoubi.site') ? email.replace('@items.ayoubi.site', '') : undefined),
           email: data.email || email,
           name: data.name || data.username || user.displayName || email.split('@')[0] || 'Staff',
-          role: isAdmin ? 'admin' : 'staff',
-          canDelete: isAdmin || perms.canDelete,
+          role: 'staff',
+          isRootAdmin: false,
+          canDelete: perms.canDelete,
           permissions: perms,
         };
       }
@@ -176,29 +190,32 @@ export async function createStaffAccount(params: {
   name: string;
   username: string;
   password: string;
-  role: UserRole;
+  role?: UserRole;
   permissions: StaffPermissions;
 }): Promise<StaffMember> {
   const cleanUser = normalizeUsername(params.username);
-  if (!cleanUser || cleanUser.length < 3) {
-    throw new Error('Username must be at least 3 English letters or digits.');
+  if (!cleanUser || cleanUser.length < 2) {
+    throw new Error('Username must be at least 2 English letters or digits (a-z, 0-9).');
+  }
+  if (!params.password) {
+    throw new Error('Password is required.');
   }
   const authEmail = loginIdToEmail(cleanUser);
+  const authPassword = toStaffAuthPassword(cleanUser, params.password);
   const tempName = `items_staff_creator_${Date.now()}`;
   const tempApp = initializeApp(firebaseConfig, tempName);
   try {
     const tempAuth = getAuth(tempApp);
-    const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, params.password);
-    const isAdmin = params.role === 'admin';
-    const perms = isAdmin ? { ...FULL_PERMISSIONS } : { ...params.permissions };
+    const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, authPassword);
+    const perms: StaffPermissions = { ...params.permissions };
     const member: StaffMember = {
       uid: cred.user.uid,
       username: cleanUser,
       email: authEmail,
       name: params.name.trim() || cleanUser,
-      role: params.role,
+      role: 'staff',
       active: true,
-      canDelete: isAdmin || perms.canDelete,
+      canDelete: perms.canDelete,
       permissions: perms,
       createdAt: Date.now(),
     };
@@ -240,6 +257,22 @@ export async function pushMutation(op: 'set' | 'remove', path: string, data?: un
     await enqueueMutation(mut);
     return false;
   }
+}
+
+/**
+ * Direct RTDB write that throws immediately on failure (used for Admin operations
+ * like saving staff accounts so rule/permission errors surface clearly instead of failing silently).
+ */
+export async function setStrict(path: string, data: unknown): Promise<void> {
+  const fb = ensureFirebase();
+  if (!fb) throw new Error('Firebase unavailable');
+  await set(ref(fb.db, `items/${path}`), removeUndefined(data));
+}
+
+export async function removeStrict(path: string): Promise<void> {
+  const fb = ensureFirebase();
+  if (!fb) throw new Error('Firebase unavailable');
+  await remove(ref(fb.db, `items/${path}`));
 }
 
 export async function flushSyncQueue(): Promise<{ flushed: number; remaining: number }> {
@@ -330,7 +363,7 @@ export function subscribeItemsData(handlers: LiveHandlers): () => void {
         }
         const list = Object.values(val)
           .filter((v): v is CompanyLocation => !!v && typeof v === 'object' && !!v.id)
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
         handlers.onCompanyLocations(list);
       },
       handleErr
@@ -367,7 +400,7 @@ export function subscribeItemsData(handlers: LiveHandlers): () => void {
         const list = Object.values(val)
           .filter((v): v is HistoryEntry => !!v && typeof v === 'object' && !!v.id)
           .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-          .slice(0, 300);
+          .slice(0, 500);
         handlers.onHistory(list);
       },
       handleErr
@@ -401,6 +434,7 @@ export function subscribeItemsData(handlers: LiveHandlers): () => void {
           handlers.onSettings({
             ...DEFAULT_SETTINGS,
             ...remote,
+            historyEnabled: remote.historyEnabled !== false,
             fieldToggles: { ...DEFAULT_SETTINGS.fieldToggles, ...(remote.fieldToggles || {}) },
             printColumns: { ...DEFAULT_SETTINGS.printColumns, ...(remote.printColumns || {}) },
           });

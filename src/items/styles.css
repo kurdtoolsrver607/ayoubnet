@@ -382,7 +382,7 @@ textarea:focus-visible {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 16px 14px calc(var(--bottombar-h) + 92px);
+  padding: 16px 14px calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px) + 40px);
 }
 
 @media (min-width: 1024px) {
@@ -847,15 +847,12 @@ html[dir="ltr"] .if-toggle.on::after {
   transform: translateX(20px);
 }
 
-/* ==================== THUMB STICKY SAVE BAR (MOBILE) ==================== */
+/* ==================== THUMB-FRIENDLY SAVE BAR (NEVER OVERLAPS) ==================== */
 .if-quick-save-bar {
-  position: fixed;
-  bottom: var(--bottombar-h);
-  left: 0;
-  right: 0;
-  z-index: 26;
-  padding: 10px 14px;
-  background: linear-gradient(to top, var(--bg-canvas) 65%, transparent);
+  position: static;
+  width: 100%;
+  padding: 10px 0 4px;
+  margin-top: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -863,10 +860,8 @@ html[dir="ltr"] .if-toggle.on::after {
 
 @media (min-width: 1024px) {
   .if-quick-save-bar {
-    position: static;
     padding: 0;
-    margin-top: 16px;
-    background: none;
+    margin-top: 14px;
   }
 }
 

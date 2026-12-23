@@ -74,6 +74,9 @@ export interface CompanyLocation {
   createdAt: number;
   createdBy: string;
   createdByName: string;
+  updatedAt?: number;
+  updatedBy?: string;
+  updatedByName?: string;
 }
 
 export type HistoryAction =
@@ -81,21 +84,31 @@ export type HistoryAction =
   | 'item_edit'
   | 'item_delete'
   | 'item_move'
+  | 'qty_edit'
   | 'location_add'
   | 'location_remove'
   | 'company_loc_add'
+  | 'company_loc_edit'
   | 'company_loc_delete'
   | 'undo'
   | 'import'
   | 'restore';
+
+export interface HistoryChange {
+  field: string;
+  from: string;
+  to: string;
+}
 
 export interface HistoryEntry {
   id: string;
   action: HistoryAction;
   targetName: string;
   summary: string;
+  changes?: HistoryChange[];
   actorUid: string;
   actorName: string;
+  actorUsername?: string;
   actorEmail?: string;
   timestamp: number;
 }
@@ -107,6 +120,7 @@ export interface StaffPermissions {
   canDelete: boolean;
   canPrint: boolean;
   canViewAlerts: boolean;
+  canViewHistory: boolean;
 }
 
 export const FULL_PERMISSIONS: StaffPermissions = {
@@ -116,12 +130,13 @@ export const FULL_PERMISSIONS: StaffPermissions = {
   canDelete: true,
   canPrint: true,
   canViewAlerts: true,
+  canViewHistory: true,
 };
 
 export const PRESET_PERMISSIONS: Record<'viewer' | 'entry' | 'cashier' | 'full', StaffPermissions> = {
-  viewer: { canSearch: true, canEntry: false, canEdit: false, canDelete: false, canPrint: false, canViewAlerts: false },
-  entry: { canSearch: true, canEntry: true, canEdit: false, canDelete: false, canPrint: false, canViewAlerts: true },
-  cashier: { canSearch: true, canEntry: true, canEdit: true, canDelete: false, canPrint: true, canViewAlerts: true },
+  viewer: { canSearch: true, canEntry: false, canEdit: false, canDelete: false, canPrint: false, canViewAlerts: false, canViewHistory: false },
+  entry: { canSearch: true, canEntry: true, canEdit: false, canDelete: false, canPrint: false, canViewAlerts: true, canViewHistory: false },
+  cashier: { canSearch: true, canEntry: true, canEdit: true, canDelete: false, canPrint: true, canViewAlerts: true, canViewHistory: false },
   full: { ...FULL_PERMISSIONS },
 };
 
@@ -144,6 +159,7 @@ export interface AppSettings {
   defaultCurrency: 'IQD' | 'USD';
   soundEnabled: boolean;
   vibrateEnabled: boolean;
+  historyEnabled: boolean;
   defaultWarehouseId: string;
   printColumns: {
     scientificName: boolean;
@@ -183,6 +199,7 @@ export interface AuthUserProfile {
   email: string;
   name: string;
   role: UserRole;
+  isRootAdmin?: boolean;
   canDelete: boolean;
   permissions: StaffPermissions;
   isOfflineCached?: boolean;
@@ -207,6 +224,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultCurrency: 'IQD',
   soundEnabled: true,
   vibrateEnabled: true,
+  historyEnabled: true,
   defaultWarehouseId: 'wh_main',
   printColumns: {
     scientificName: false,
