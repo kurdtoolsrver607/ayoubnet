@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ayoubi-items-v3';
+const CACHE_NAME = 'ayoubi-items-v5';
 const FONT_CACHE = 'ayoubi-items-fonts-v1';
 const CORE_ASSETS = [
   '/items/',
