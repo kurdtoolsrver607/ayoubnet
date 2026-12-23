@@ -73,6 +73,7 @@ interface AdminViewProps {
   onSignOut: () => void;
   onNotify: (msg: string, tone?: 'ok' | 'warn' | 'err') => void;
   pwaInstall?: { isInstallable: boolean; isInstalled: boolean; isIOS: boolean; install: () => Promise<boolean> };
+  onOpenInstallGuide?: () => void;
   initialSubTab?: 'prefs' | 'warehouses' | 'staff' | 'history' | 'backup';
 }
 
@@ -128,6 +129,7 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
   onSignOut,
   onNotify,
   pwaInstall,
+  onOpenInstallGuide,
   initialSubTab,
 }) => {
   const isRootAdmin = user.isRootAdmin === true;
@@ -511,13 +513,14 @@ export const AdminAndSettingsView: React.FC<AdminViewProps> = ({
             )}
           </div>
 
-          {pwaInstall && !pwaInstall.isInstalled && (pwaInstall.isInstallable || pwaInstall.isIOS) && (
+          {pwaInstall && !pwaInstall.isInstalled && (
             <div style={{ paddingTop: 12, borderTop: '1px solid var(--divider)' }}>
               <button
                 type="button"
                 className="if-btn if-btn-primary"
                 onClick={() => {
                   if (pwaInstall.isInstallable) pwaInstall.install();
+                  else if (onOpenInstallGuide) onOpenInstallGuide();
                   else setShowIosGuide(true);
                 }}
               >

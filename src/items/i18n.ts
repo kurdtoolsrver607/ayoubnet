@@ -184,6 +184,12 @@ export interface Dict {
   permPrint: string;
   permAlerts: string;
   permHistory: string;
+  scopeAll: string;
+  scopeItems: string;
+  scopeSkips: string;
+  scopeShelves: string;
+  scopeCompanies: string;
+  showInSearch: string;
   historyEnabledLabel: string;
   clearAllHistory: string;
   deleteSelected: string;
@@ -390,8 +396,14 @@ const ku: Dict = {
   permEntry: 'داخلکردن',
   permEdit: 'دەستکاری / گواستنەوە',
   permPrint: 'چاپ و Excel',
-  permAlerts: 'ئاگادارکردنەوە',
+  permAlerts: 'بینینی ئاگاداری بەسەرچوون',
   permHistory: 'مێژووی گۆڕانکاری',
+  scopeAll: 'هەمووی',
+  scopeItems: 'تەنها ئایتم',
+  scopeSkips: 'تەنها سکێپ',
+  scopeShelves: 'تەنها ڕف',
+  scopeCompanies: 'تەنها شەریکە',
+  showInSearch: 'پیشاندان لە گەڕان',
   historyEnabledLabel: 'تۆمارکردنی مێژووی گۆڕانکارییەکان (اختیاری)',
   clearAllHistory: 'سڕینەوەی هەمووی',
   deleteSelected: 'سڕینەوەی هەڵبژێردراو',
@@ -597,8 +609,14 @@ const ar: Dict = {
   permEntry: 'إدخال',
   permEdit: 'تعديل / نقل',
   permPrint: 'طباعة و Excel',
-  permAlerts: 'التنبيهات',
+  permAlerts: 'تنبيهات انتهاء الصلاحية',
   permHistory: 'سجل التغييرات',
+  scopeAll: 'الكل',
+  scopeItems: 'الأصناف فقط',
+  scopeSkips: 'السكيب فقط',
+  scopeShelves: 'الرفوف فقط',
+  scopeCompanies: 'الشركات فقط',
+  showInSearch: 'عرض في البحث',
   historyEnabledLabel: 'تسجيل سجل التغييرات (اختياري)',
   clearAllHistory: 'حذف الكل',
   deleteSelected: 'حذف المحدد',
@@ -804,8 +822,14 @@ const en: Dict = {
   permEntry: 'Entry',
   permEdit: 'Edit / Move',
   permPrint: 'Print & Excel',
-  permAlerts: 'Alerts',
+  permAlerts: 'Expiry Alerts',
   permHistory: 'Audit History',
+  scopeAll: 'All',
+  scopeItems: 'Items Only',
+  scopeSkips: 'Skips Only',
+  scopeShelves: 'Shelves Only',
+  scopeCompanies: 'Companies Only',
+  showInSearch: 'Show in Search',
   historyEnabledLabel: 'Record Change History (Optional)',
   clearAllHistory: 'Clear All',
   deleteSelected: 'Delete Selected',

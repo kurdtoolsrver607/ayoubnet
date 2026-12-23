@@ -133,10 +133,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
   useEffect(() => {
     if (prefillBarcode) {
       setBarcode(prefillBarcode);
-      if (mode === 'company_only') setMode('item_full');
-      if (!settings.fieldToggles.barcode) {
-        onUpdateFieldToggles({ ...settings.fieldToggles, barcode: true });
-      }
+      if (mode === 'company_only') setMode('item_location');
       setTimeout(() => itemInputRef.current?.focus(), 60);
       onClearPrefillBarcode();
     }
@@ -144,7 +141,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
 
   useEffect(() => {
     if (prefillItem) {
-      if (mode === 'company_only') setMode('item_full');
+      if (mode === 'company_only') setMode('item_location');
       setItemName(prefillItem.name || '');
       setScientificName(prefillItem.scientificName || '');
       setCompany(prefillItem.company || '');
@@ -304,7 +301,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         warehouseId,
         locationType,
         number: cleanNum,
-        barcode: showExtra && toggles.barcode && barcode.trim() ? sanitizeBarcode(barcode) : undefined,
+        barcode: barcode.trim() ? sanitizeBarcode(barcode) : undefined,
         buyPrice: showExtra && toggles.buyPrice ? parseNum(buyPrice) : null,
         sellPrice: showExtra && toggles.sellPrice ? parseNum(sellPrice) : null,
         currency,
@@ -335,7 +332,6 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
 
   const fieldSwitchList: Array<{ key: keyof FieldToggles; label: string }> = [
     { key: 'scientificName', label: t.scientificName },
-    { key: 'barcode', label: t.barcode },
     { key: 'buyPrice', label: t.buyPrice },
     { key: 'sellPrice', label: t.sellPrice },
     { key: 'quantity', label: t.quantity },
@@ -483,28 +479,17 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
                 placeholder={t.companyPlaceholder}
                 autoFocus
               />
-              {companySuggestions.length > 0 && (
-                <div className="if-suggestions">
-                  {companySuggestions.map((s) => (
-                    <button key={s} type="button" className="if-sug-btn" onClick={() => setCompany(s)}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </label>
-
-            <label className="if-field">
-              <span className="if-label">{t.note}</span>
-              <input
-                type="text"
-                className="if-input"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t.note}
-              />
-            </label>
-          </div>
+            {companySuggestions.length > 0 && (
+              <div className="if-suggestions">
+                {companySuggestions.map((s) => (
+                  <button key={s} type="button" className="if-sug-btn" onClick={() => setCompany(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </label>
+        </div>
         ) : (
           /* Modes B & C: Item + Location / Full Details */
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -552,6 +537,32 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
                 )}
               </label>
             </div>
+
+            {/* Always visible Barcode input for item entries (Modes B & C) */}
+            <label className="if-field">
+              <span className="if-label">
+                <span>{t.barcode}</span>
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type="text"
+                  data-barcode-input="true"
+                  className="if-input tabular"
+                  value={barcode}
+                  onChange={(e) => setBarcode(e.target.value)}
+                  placeholder={t.barcodePlaceholder}
+                  dir="ltr"
+                />
+                <button
+                  type="button"
+                  className="if-btn if-btn-glass"
+                  onClick={onOpenCamera}
+                  title={t.scanCamera}
+                >
+                  <Camera size={18} />
+                </button>
+              </div>
+            </label>
 
             {mode === 'item_full' && (
               <>
@@ -602,33 +613,6 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
                           ))}
                         </div>
                       )}
-                    </label>
-                  )}
-
-                  {toggles.barcode && (
-                    <label className="if-field">
-                      <span className="if-label">
-                        <span>{t.barcode}</span>
-                      </span>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <input
-                          type="text"
-                          data-barcode-input="true"
-                          className="if-input tabular"
-                          value={barcode}
-                          onChange={(e) => setBarcode(e.target.value)}
-                          placeholder={t.barcodePlaceholder}
-                          dir="ltr"
-                        />
-                        <button
-                          type="button"
-                          className="if-btn if-btn-glass"
-                          onClick={onOpenCamera}
-                          title={t.scanCamera}
-                        >
-                          <Camera size={18} />
-                        </button>
-                      </div>
                     </label>
                   )}
 

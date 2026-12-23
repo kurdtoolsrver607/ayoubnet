@@ -78,10 +78,13 @@ function tokenMatchScore(queryToken: string, target: string, targetTokens: strin
   return best;
 }
 
+export type SearchScope = 'all' | 'items' | 'skips' | 'shelves' | 'companies';
+
 export interface SearchFilterOptions {
   warehouseId?: string;
   locationType?: 'all' | LocationType;
   company?: string;
+  scope?: SearchScope;
 }
 
 export interface ItemSearchResult {
@@ -97,17 +100,24 @@ export function searchItems(
 ): ItemSearchResult[] {
   const qNorm = normalizeText(rawQuery);
   const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
-  const qCompact = qNorm.replace(/\s+/g, '');
+  const qBarcodeNorm = normalizeDigits(rawQuery).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const scope = filters.scope || 'all';
 
   const results: ItemSearchResult[] = [];
+
+  if (scope === 'companies') {
+    return results;
+  }
 
   for (const item of items) {
     if (filters.warehouseId && filters.warehouseId !== 'all') {
       const hasWh = item.locations?.some((l) => l.warehouseId === filters.warehouseId);
       if (!hasWh) continue;
     }
-    if (filters.locationType && filters.locationType !== 'all') {
-      const hasType = item.locations?.some((l) => l.type === filters.locationType);
+    const effectiveLocType =
+      scope === 'skips' ? 'skip' : scope === 'shelves' ? 'shelf' : filters.locationType;
+    if (effectiveLocType && effectiveLocType !== 'all') {
+      const hasType = item.locations?.some((l) => l.type === effectiveLocType);
       if (!hasType) continue;
     }
     if (filters.company && filters.company !== 'all') {
@@ -123,17 +133,21 @@ export function searchItems(
     const sciN = normalizeText(item.scientificName || '');
     const compN = normalizeText(item.company || '');
     const bcAll = [item.barcode || '', ...(item.extraBarcodes || [])]
-      .map((b) => normalizeDigits(b).toLowerCase().trim())
+      .map((b) => normalizeDigits(b).toLowerCase().replace(/[^a-z0-9]/g, ''))
       .filter(Boolean);
     const locNumbers = (item.locations || []).map((l) => normalizeText(l.number));
+    const locNumStripped = locNumbers.map((n) => n.replace(/^0+/, '') || '0');
     const locWhNames = (item.locations || []).map((l) => normalizeText(l.warehouseName));
     const noteN = normalizeText(item.note || '');
 
-    // Direct barcode match is instant top priority
-    if (qCompact && bcAll.some((bc) => bc === qCompact || bc.includes(qCompact))) {
+    // Direct barcode match (ignores dashes, spaces, casing, Arabic/Kurdish digits)
+    if (
+      qBarcodeNorm.length >= 3 &&
+      bcAll.some((bc) => bc === qBarcodeNorm || bc.includes(qBarcodeNorm))
+    ) {
       results.push({
         item,
-        score: bcAll.includes(qCompact) ? 500 : 320,
+        score: bcAll.includes(qBarcodeNorm) ? 600 : 360,
         matchedFields: ['barcode'],
       });
       continue;
@@ -167,13 +181,14 @@ export function searchItems(
         }
       }
 
-      const sName = tokenMatchScore(qt, nameN, nameTokens) * 1.4;
-      const sSci = sciN ? tokenMatchScore(qt, sciN, sciTokens) * 1.15 : 0;
-      const sComp = compN ? tokenMatchScore(qt, compN, compTokens) * 1.25 : 0;
-      const sLocExact = locNumbers.some((n) => n === qt) ? 140 : 0;
-      const sLocPartial = !sLocExact && locNumbers.some((n) => n.includes(qt)) ? 65 : 0;
+      const qtStripped = /^\d+$/.test(qt) ? qt.replace(/^0+/, '') || '0' : qt;
+      const sName = scope === 'skips' || scope === 'shelves' ? 0 : tokenMatchScore(qt, nameN, nameTokens) * 1.4;
+      const sSci = scope === 'skips' || scope === 'shelves' ? 0 : sciN ? tokenMatchScore(qt, sciN, sciTokens) * 1.15 : 0;
+      const sComp = scope === 'skips' || scope === 'shelves' ? 0 : compN ? tokenMatchScore(qt, compN, compTokens) * 1.25 : 0;
+      const sLocExact = locNumbers.some((n, idx) => n === qt || locNumStripped[idx] === qtStripped) ? 180 : 0;
+      const sLocPartial = !sLocExact && locNumbers.some((n) => n.includes(qt)) ? 75 : 0;
       const sWh = locWhNames.some((w) => w.includes(qt)) ? 40 : 0;
-      const sNote = noteN ? tokenMatchScore(qt, noteN, noteTokens) * 0.55 : 0;
+      const sNote = scope === 'skips' || scope === 'shelves' ? 0 : noteN ? tokenMatchScore(qt, noteN, noteTokens) * 0.55 : 0;
 
       const best = Math.max(sName, sSci, sComp, sLocExact, sLocPartial, sWh, sNote);
       if (best <= 0) {
@@ -208,14 +223,19 @@ export function searchCompanyLocations(
   rawQuery: string,
   filters: SearchFilterOptions = {}
 ): CompanyLocation[] {
+  const scope = filters.scope || 'all';
+  if (scope === 'items') return [];
+
   const qNorm = normalizeText(rawQuery);
   const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
+  const effectiveLocType =
+    scope === 'skips' ? 'skip' : scope === 'shelves' ? 'shelf' : filters.locationType;
 
   return companyLocs.filter((cl) => {
     if (filters.warehouseId && filters.warehouseId !== 'all' && cl.warehouseId !== filters.warehouseId) {
       return false;
     }
-    if (filters.locationType && filters.locationType !== 'all' && cl.locationType !== filters.locationType) {
+    if (effectiveLocType && effectiveLocType !== 'all' && cl.locationType !== effectiveLocType) {
       return false;
     }
     if (filters.company && filters.company !== 'all') {
@@ -225,15 +245,18 @@ export function searchCompanyLocations(
 
     const compN = normalizeText(cl.company);
     const numN = normalizeText(cl.number);
+    const numStripped = numN.replace(/^0+/, '') || '0';
     const whN = normalizeText(cl.warehouseName);
     const compTokens = compN.split(' ').filter(Boolean);
 
     return qTokens.every((qt) => {
       if (/^(سکێپ|سکێپی|سكيب|سکیپ|skip|sk)$/.test(qt)) return cl.locationType === 'skip';
       if (/^(ڕف|ڕفی|رف|رفی|shelf|sh|rack)$/.test(qt)) return cl.locationType === 'shelf';
+      const qtStripped = /^\d+$/.test(qt) ? qt.replace(/^0+/, '') || '0' : qt;
       return (
         tokenMatchScore(qt, compN, compTokens) > 0 ||
         numN === qt ||
+        numStripped === qtStripped ||
         numN.includes(qt) ||
         whN.includes(qt)
       );
@@ -242,11 +265,11 @@ export function searchCompanyLocations(
 }
 
 export function findItemByBarcode(items: ItemRecord[], barcode: string): ItemRecord | null {
-  const clean = normalizeDigits(barcode).trim().toLowerCase();
+  const clean = normalizeDigits(barcode).toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!clean) return null;
   for (const item of items) {
-    if (item.barcode && normalizeDigits(item.barcode).trim().toLowerCase() === clean) return item;
-    if (item.extraBarcodes?.some((b) => normalizeDigits(b).trim().toLowerCase() === clean)) return item;
+    if (item.barcode && normalizeDigits(item.barcode).toLowerCase().replace(/[^a-z0-9]/g, '') === clean) return item;
+    if (item.extraBarcodes?.some((b) => normalizeDigits(b).toLowerCase().replace(/[^a-z0-9]/g, '') === clean)) return item;
   }
   return null;
 }

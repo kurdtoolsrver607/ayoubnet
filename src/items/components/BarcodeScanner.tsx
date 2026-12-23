@@ -64,9 +64,12 @@ interface BarcodeScannerModalProps {
   lang: Lang;
   items: ItemRecord[];
   continuousDefault?: boolean;
+  canEntry?: boolean;
+  canEdit?: boolean;
   onScanCode: (code: string, matched: ItemRecord | null) => void;
   onAddUnknown: (code: string) => void;
   onOpenItem: (item: ItemRecord) => void;
+  onShowInSearch?: (code: string) => void;
 }
 
 export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
@@ -76,9 +79,12 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   lang,
   items,
   continuousDefault = true,
+  canEntry = true,
+  canEdit = true,
   onScanCode,
   onAddUnknown,
   onOpenItem,
+  onShowInSearch,
 }) => {
   const [continuous, setContinuous] = useState(continuousDefault);
   const [camError, setCamError] = useState('');
@@ -241,14 +247,36 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                     </div>
                   </div>
                   {entry.item ? (
-                    <button type="button" className="if-btn if-btn-glass if-btn-sm" onClick={() => { onOpenItem(entry.item!); onClose(); }}>
-                      {t.openItem}
-                    </button>
-                  ) : (
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      {onShowInSearch && (
+                        <button
+                          type="button"
+                          className="if-btn if-btn-primary if-btn-sm"
+                          onClick={() => { onShowInSearch(entry.code); onClose(); }}
+                        >
+                          <Search size={14} />
+                          {t.showInSearch}
+                        </button>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="if-btn if-btn-glass if-btn-sm"
+                          onClick={() => { onOpenItem(entry.item!); onClose(); }}
+                        >
+                          {t.openItem}
+                        </button>
+                      )}
+                    </div>
+                  ) : canEntry ? (
                     <button type="button" className="if-btn if-btn-primary if-btn-sm" onClick={() => { onAddUnknown(entry.code); onClose(); }}>
                       <Plus size={14} />
                       {t.add}
                     </button>
+                  ) : (
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0 }}>
+                      {t.noResults}
+                    </span>
                   )}
                 </div>
               ))}

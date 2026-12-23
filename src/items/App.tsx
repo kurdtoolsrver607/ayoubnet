@@ -170,10 +170,12 @@ export const App: React.FC = () => {
   const [foundBarcodePrompt, setFoundBarcodePrompt] = useState<ItemRecord | null>(null);
   const [prefillBarcode, setPrefillBarcode] = useState('');
   const [prefillItem, setPrefillItem] = useState<ItemRecord | null>(null);
+  const [searchPrefillQuery, setSearchPrefillQuery] = useState('');
 
   // Hidden "2027" triple-click Admin trigger
   const [adminSubTabSeed, setAdminSubTabSeed] = useState<'prefs' | 'warehouses' | 'staff' | 'history' | 'backup'>('prefs');
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const tap2027Ref = useRef<number[]>([]);
 
   const handle2027Tap = () => {
@@ -192,6 +194,14 @@ export const App: React.FC = () => {
   };
 
   const pwaInstall = usePWAInstall();
+  const handleInstallClick = async () => {
+    if (pwaInstall.isInstallable) {
+      const ok = await pwaInstall.install();
+      if (!ok) setInstallGuideOpen(true);
+      return;
+    }
+    setInstallGuideOpen(true);
+  };
   const t = DICTS[lang];
 
   const setLang = (next: Lang) => {
@@ -361,10 +371,14 @@ export const App: React.FC = () => {
   // Barcode handling (Camera + USB/OTG Laser)
   const handleBarcodeResult = useCallback(
     (code: string, matched: ItemRecord | null) => {
+      const canEntryNow = user?.isRootAdmin || !!user?.permissions?.canEntry;
       if (matched) {
         playFeedback('scan', settings.soundEnabled, settings.vibrateEnabled);
-        if (tab === 'quick') {
+        if (tab === 'quick' && canEntryNow) {
           setPrefillItem(matched);
+          notify(`${t.barcodeFoundTitle}: ${matched.name}`, 'ok');
+        } else if (tab === 'search') {
+          setSearchPrefillQuery(code);
           notify(`${t.barcodeFoundTitle}: ${matched.name}`, 'ok');
         } else {
           setFoundBarcodePrompt(matched);
@@ -374,7 +388,7 @@ export const App: React.FC = () => {
         setUnknownBarcodePrompt(code);
       }
     },
-    [settings.soundEnabled, settings.vibrateEnabled, tab, t.barcodeFoundTitle, notify]
+    [user, settings.soundEnabled, settings.vibrateEnabled, tab, t.barcodeFoundTitle, notify]
   );
 
   useLaserBarcodeListener(
@@ -931,8 +945,8 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="if-sidebar-foot">
-          {pwaInstall.isInstallable && !pwaInstall.isInstalled && (
-            <button type="button" className="if-btn if-btn-glass if-btn-sm" onClick={pwaInstall.install} style={{ width: '100%' }}>
+          {!pwaInstall.isInstalled && (
+            <button type="button" className="if-btn if-btn-primary if-btn-sm" onClick={handleInstallClick} style={{ width: '100%' }}>
               <Download size={15} />
               {t.installApp}
             </button>
@@ -980,15 +994,17 @@ export const App: React.FC = () => {
             <div className={`if-sync-meta show-mobile-only ${!isOnline || user.isOfflineCached ? 'offline' : 'online'}`}>
               {isOnline && !user.isOfflineCached ? <Wifi size={15} /> : <WifiOff size={15} />}
             </div>
-            {pwaInstall.isInstallable && !pwaInstall.isInstalled && (
+            {!pwaInstall.isInstalled && (
               <button
                 type="button"
-                className="if-btn if-btn-glass if-btn-icon show-mobile-only"
-                onClick={pwaInstall.install}
+                className="if-btn if-btn-glass if-btn-sm"
+                onClick={handleInstallClick}
                 aria-label={t.installApp}
                 title={t.installApp}
+                style={{ minHeight: 40, padding: '0 10px' }}
               >
                 <Download size={17} />
+                <span className="hide-mobile">{t.installApp}</span>
               </button>
             )}
             <button
@@ -1045,6 +1061,10 @@ export const App: React.FC = () => {
               expiryWarnDays={settings.expiryWarnDays}
               lowStockThreshold={settings.lowStockThreshold}
               selectedIds={selectedIds}
+              canEdit={perms.canEdit}
+              canPrint={perms.canPrint}
+              externalQuery={searchPrefillQuery}
+              onClearExternalQuery={() => setSearchPrefillQuery('')}
               onToggleSelect={(id) =>
                 setSelectedIds((prev) => {
                   const next = new Set(prev);
@@ -1119,6 +1139,7 @@ export const App: React.FC = () => {
               onSignOut={handleSignOut}
               onNotify={notify}
               pwaInstall={pwaInstall}
+              onOpenInstallGuide={() => setInstallGuideOpen(true)}
             />
           )}
           <div style={{ textAlign: 'center', marginTop: 22 }}>
@@ -1181,12 +1202,19 @@ export const App: React.FC = () => {
         t={t}
         lang={lang}
         items={items}
+        canEntry={perms.canEntry}
+        canEdit={perms.canEdit}
         onScanCode={handleBarcodeResult}
         onAddUnknown={(code) => {
+          if (!perms.canEntry) return;
           setPrefillBarcode(code);
           setTab('quick');
         }}
-        onOpenItem={(it) => setEditingItem(it)}
+        onOpenItem={(it) => perms.canEdit && setEditingItem(it)}
+        onShowInSearch={(code) => {
+          setSearchPrefillQuery(code);
+          setTab('search');
+        }}
       />
 
       {/* Item Editor Modal */}
@@ -1219,6 +1247,71 @@ export const App: React.FC = () => {
         onSave={handleUpdateCompanyLoc}
         onDelete={handleDeleteCompanyLoc}
       />
+
+      {/* Install App Guide Modal (Desktop Chrome/Edge/Safari & Mobile) */}
+      {installGuideOpen && (
+        <div className="if-modal-backdrop" onClick={() => setInstallGuideOpen(false)}>
+          <div className="if-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+            <div className="if-modal-head">
+              <h2 className="if-modal-title">{t.installApp}</h2>
+              <button type="button" className="if-btn if-btn-ghost if-btn-icon" onClick={() => setInstallGuideOpen(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="if-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: '0.9rem', lineHeight: 1.7 }}>
+              {lang === 'en' ? (
+                <>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--accent-soft)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>Desktop (Chrome / Edge)</div>
+                    <div>Open the site directly in Chrome or Edge, then click the <strong>Install icon</strong> in the right side of the address bar (or Menu → <em>Save and share → Install app</em>).</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>Mac (Safari)</div>
+                    <div>Click <strong>File → Add to Dock…</strong> from the top menu bar.</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>Mobile (iPhone / Android)</div>
+                    <div>iPhone (Safari): <strong>Share → Add to Home Screen</strong>. Android (Chrome): <strong>Menu (⋮) → Install app</strong>.</div>
+                  </div>
+                </>
+              ) : lang === 'ar' ? (
+                <>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--accent-soft)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>الكمبيوتر (Chrome / Edge)</div>
+                    <div>افتح الموقع مباشرة في Chrome أو Edge، ثم اضغط على <strong>أيقونة التثبيت</strong> داخل شريط العنوان بالأعلى (أو القائمة ← <em>تثبيت التطبيق</em>).</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>ماك (Safari)</div>
+                    <div>اضغط من القائمة العلوية: <strong>File ← Add to Dock</strong>.</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>الهاتف (iPhone / Android)</div>
+                    <div>آيفون (Safari): <strong>مشاركة ← إضافة إلى الشاشة الرئيسية</strong>. أندرويد (Chrome): <strong>القائمة (⋮) ← تثبيت التطبيق</strong>.</div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--accent-soft)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>کۆمپیوتەر (Chrome / Edge)</div>
+                    <div>لینکەکە ڕاستەوخۆ لە <strong>Chrome</strong> یان <strong>Edge</strong> بکەرەوە، پاشان کلیک لە <strong>ئایکۆنی دامەزراندن</strong> لە لای ڕاستی سەرەوەی شوێنی لینکەکە بکە (یان سێ خاڵەکە ⋮ ← <strong>Install app / دامەزراندنی ئەپ</strong>).</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>ماک (Safari)</div>
+                    <div>لە سەرەوە کلیک لە <strong>File → Add to Dock</strong> بکە.</div>
+                  </div>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--glass-bg-subtle)', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 4 }}>مۆبایل (iPhone / Android)</div>
+                    <div>ئایفۆن (Safari): <strong>Share → Add to Home Screen</strong>. ئەندرۆید (Chrome): <strong>⋮ → Install app</strong>.</div>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="if-modal-foot">
+              <button type="button" className="if-btn if-btn-primary" onClick={() => setInstallGuideOpen(false)}>{t.close}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Admin Sign-In Dialog triggered by triple-clicking "2027" */}
       {adminModalOpen && (
@@ -1278,15 +1371,30 @@ export const App: React.FC = () => {
               <button type="button" className="if-btn if-btn-glass" onClick={() => setFoundBarcodePrompt(null)}>{t.close}</button>
               <button
                 type="button"
-                className="if-btn if-btn-primary"
+                className="if-btn if-btn-glass"
                 onClick={() => {
                   const target = foundBarcodePrompt;
                   setFoundBarcodePrompt(null);
-                  setEditingItem(target);
+                  setSearchPrefillQuery(target.barcode || target.name);
+                  setTab('search');
                 }}
               >
-                {t.openItem}
+                <Search size={15} />
+                {t.showInSearch}
               </button>
+              {perms.canEdit && (
+                <button
+                  type="button"
+                  className="if-btn if-btn-primary"
+                  onClick={() => {
+                    const target = foundBarcodePrompt;
+                    setFoundBarcodePrompt(null);
+                    setEditingItem(target);
+                  }}
+                >
+                  {t.openItem}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1303,26 +1411,30 @@ export const App: React.FC = () => {
               </button>
             </div>
             <div className="if-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{t.barcodeUnknownDesc}</p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                {perms.canEntry ? t.barcodeUnknownDesc : t.noResultsDesc}
+              </p>
               <code className="tabular" style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--input-bg)', border: '1px solid var(--glass-border)', fontWeight: 700, textAlign: 'center' }}>
                 {unknownBarcodePrompt}
               </code>
             </div>
             <div className="if-modal-foot">
-              <button type="button" className="if-btn if-btn-glass" onClick={() => setUnknownBarcodePrompt(null)}>{t.cancel}</button>
-              <button
-                type="button"
-                className="if-btn if-btn-primary"
-                onClick={() => {
-                  const code = unknownBarcodePrompt;
-                  setUnknownBarcodePrompt(null);
-                  setPrefillBarcode(code);
-                  setTab('quick');
-                }}
-              >
-                <Plus size={16} />
-                {t.addWithBarcode}
-              </button>
+              <button type="button" className="if-btn if-btn-glass" onClick={() => setUnknownBarcodePrompt(null)}>{t.close}</button>
+              {perms.canEntry && (
+                <button
+                  type="button"
+                  className="if-btn if-btn-primary"
+                  onClick={() => {
+                    const code = unknownBarcodePrompt;
+                    setUnknownBarcodePrompt(null);
+                    setPrefillBarcode(code);
+                    setTab('quick');
+                  }}
+                >
+                  <Plus size={16} />
+                  {t.addWithBarcode}
+                </button>
+              )}
             </div>
           </div>
         </div>
