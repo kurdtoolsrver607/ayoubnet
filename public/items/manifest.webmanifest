@@ -1,0 +1,41 @@
+{
+  "id": "/items/",
+  "name": "دۆزەرەوەی ئایتم — Item Finder",
+  "short_name": "ئایتم",
+  "description": "دۆزینەوە و تۆمارکردنی خێرای ئایتم لە مەخزەن، سکێپ و ڕفەکان لەسەر مۆبایل و کۆمپیوتەر — بە کوردی، عەرەبی و ئینگلیزی.",
+  "start_url": "/items/",
+  "scope": "/items/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f4ff",
+  "theme_color": "#6d28d9",
+  "dir": "rtl",
+  "lang": "ku",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/items/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/items/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/items/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/items/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
