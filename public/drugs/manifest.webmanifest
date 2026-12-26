@@ -1,0 +1,42 @@
+{
+  "id": "/drugs/",
+  "name": "درەگس — Drugs",
+  "short_name": "درەگس",
+  "description": "درەگس — چوونەژوورەوەی پارێزراو بۆ هەموو ئامێرەکان.",
+  "start_url": "/drugs/",
+  "scope": "/drugs/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7f7",
+  "theme_color": "#0f766e",
+  "dir": "rtl",
+  "lang": "ku",
+  "prefer_related_applications": false,
+  "categories": ["business", "medical", "productivity"],
+  "icons": [
+    {
+      "src": "/drugs/pwa-192x192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/drugs/pwa-512x512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/drugs/pwa-maskable-512x512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/drugs/icon.svg?v=2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
