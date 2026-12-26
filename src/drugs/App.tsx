@@ -71,10 +71,10 @@ function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
-    const mq = window.matchMedia('(display-mode: standalone)');
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(display-mode: standalone)') : null;
     const syncInstalled = () => {
       const navStandalone = (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-      setIsInstalled(mq.matches || navStandalone);
+      setIsInstalled(Boolean(mq?.matches) || navStandalone);
     };
     syncInstalled();
     setIsIOS(/iphone|ipad|ipod/i.test(window.navigator.userAgent));
@@ -94,12 +94,16 @@ function usePWAInstall() {
     window.addEventListener('drugs-install-ready', onReady);
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
-    mq.addEventListener?.('change', syncInstalled);
+    if (mq && typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncInstalled);
+    }
     return () => {
       window.removeEventListener('drugs-install-ready', onReady);
       window.removeEventListener('beforeinstallprompt', onPrompt);
       window.removeEventListener('appinstalled', onInstalled);
-      mq.removeEventListener?.('change', syncInstalled);
+      if (mq && typeof mq.removeEventListener === 'function') {
+        mq.removeEventListener('change', syncInstalled);
+      }
     };
   }, []);
 
@@ -199,6 +203,9 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
   // Auth listener with safety timeout so login screen always renders
   useEffect(() => {
     let active = true;
@@ -207,51 +214,65 @@ export const App: React.FC = () => {
       if (active && !settled) {
         setAuthReady(true);
       }
-    }, 4000);
+    }, 2000);
 
-    const unsub = subscribeAuth(async (user) => {
-      if (!active) return;
+    let unsub = () => {};
+    try {
+      unsub = subscribeAuth(async (user) => {
+        if (!active) return;
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        if (!user) {
+          setProfile(null);
+          setAuthReady(true);
+          return;
+        }
+
+        try {
+          const res = await resolveUserAccess(user);
+          if (!active) return;
+          if (!res.ok) {
+            const labels = tRef.current;
+            const msg =
+              res.reason === 'blocked'
+                ? labels.errBlockedAccount + (res.message ? ` (${res.message})` : '')
+                : res.reason === 'locked'
+                  ? (res.message || labels.errSystemLocked)
+                  : res.reason === 'shift'
+                    ? labels.errShiftClosed
+                    : labels.errNotAuthorized;
+            setAuthError(msg);
+            setProfile(null);
+            setAuthReady(true);
+            await signOutDrugs().catch(() => {});
+            return;
+          }
+
+          const nextSession = generateId('sess');
+          sessionIdRef.current = nextSession;
+          setAuthError(null);
+          setProfile(res.profile);
+          setAuthReady(true);
+          registerActiveSession(res.profile, nextSession).catch(() => {});
+          recordAudit(res.profile, 'login').catch(() => {});
+        } catch {
+          if (!active) return;
+          setProfile(null);
+          setAuthReady(true);
+        }
+      });
+    } catch {
       settled = true;
       window.clearTimeout(safetyTimer);
-      if (!user) {
-        setProfile(null);
-        setAuthReady(true);
-        return;
-      }
-
-      const res = await resolveUserAccess(user);
-      if (!active) return;
-      if (!res.ok) {
-        const msg =
-          res.reason === 'blocked'
-            ? t.errBlockedAccount + (res.message ? ` (${res.message})` : '')
-            : res.reason === 'locked'
-              ? (res.message || t.errSystemLocked)
-              : res.reason === 'shift'
-                ? t.errShiftClosed
-                : t.errNotAuthorized;
-        setAuthError(msg);
-        setProfile(null);
-        setAuthReady(true);
-        await signOutDrugs().catch(() => {});
-        return;
-      }
-
-      const nextSession = generateId('sess');
-      sessionIdRef.current = nextSession;
-      setAuthError(null);
-      setProfile(res.profile);
       setAuthReady(true);
-      registerActiveSession(res.profile, nextSession).catch(() => {});
-      recordAudit(res.profile, 'login').catch(() => {});
-    });
+    }
 
     return () => {
       active = false;
       window.clearTimeout(safetyTimer);
       unsub();
     };
-  }, [t.errBlockedAccount, t.errNotAuthorized, t.errShiftClosed, t.errSystemLocked]);
+  }, []);
 
   // Live security guard (instant block / kick / kill-switch enforcement)
   useEffect(() => {

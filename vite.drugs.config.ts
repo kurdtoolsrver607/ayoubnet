@@ -13,6 +13,7 @@ export default defineConfig({
     'process.env.NODE_ENV': JSON.stringify('production'),
   },
   build: {
+    target: 'es2018',
     outDir: 'dist-drugs',
     emptyOutDir: true,
     minify: 'esbuild',
@@ -20,7 +21,8 @@ export default defineConfig({
     rollupOptions: {
       input: './src/drugs/main.tsx',
       output: {
-        format: 'es',
+        format: 'iife',
+        name: 'DrugsApp',
         inlineDynamicImports: true,
         entryFileNames: 'bundle.js',
         assetFileNames: (info) => {

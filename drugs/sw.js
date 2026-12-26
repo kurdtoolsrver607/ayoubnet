@@ -1,22 +1,16 @@
-const CACHE_NAME = 'ayoubi-drugs-shell-v2';
+const CACHE_NAME = 'ayoubi-drugs-shell-v3';
 const FONT_CACHE = 'ayoubi-drugs-fonts-v1';
-const SHELL_ASSETS = [
-  '/drugs/',
-  '/drugs/index.html',
-  '/drugs/bundle.css',
-  '/drugs/bundle.js',
-  '/drugs/manifest.webmanifest',
-  '/drugs/icon.svg',
-  '/drugs/pwa-192x192.png',
-  '/drugs/pwa-512x512.png',
-  '/drugs/pwa-maskable-512x512.png',
-  '/drugs/apple-touch-icon.png',
+const STATIC_ICONS = [
+  '/drugs/icon.svg?v=3',
+  '/drugs/pwa-192x192.png?v=3',
+  '/drugs/apple-touch-icon.png?v=3',
+  '/drugs/manifest.webmanifest?v=3',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(SHELL_ASSETS.map((url) => cache.add(url)))
+      Promise.allSettled(STATIC_ICONS.map((url) => cache.add(url)))
     )
   );
   self.skipWaiting();
@@ -34,6 +28,16 @@ self.addEventListener('activate', (event) => {
   );
   self.clients.claim();
 });
+
+function isCacheableResponse(reqUrl, res) {
+  if (!res || res.status !== 200 || res.type !== 'basic') return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (reqUrl.pathname.endsWith('.js') && !ct.includes('javascript')) return false;
+  if (reqUrl.pathname.endsWith('.css') && !ct.includes('css')) return false;
+  if (reqUrl.pathname.endsWith('.png') && !ct.includes('image/png')) return false;
+  if (reqUrl.pathname.endsWith('.svg') && !ct.includes('svg')) return false;
+  return true;
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -65,18 +69,25 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith('/drugs')) return;
 
-  // Network-first for shell so security updates propagate instantly
+  // Always network-first with content-type validation so stale/404 responses are never cached
+  const isCodeOrDoc =
+    req.mode === 'navigate' ||
+    url.pathname === '/drugs/' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css');
+
   event.respondWith(
-    fetch(req)
+    fetch(isCodeOrDoc ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
+        if (isCacheableResponse(url, res)) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }
         return res;
       })
       .catch(async () => {
-        const exact = await caches.match(req, { ignoreSearch: true });
+        const exact = await caches.match(req);
         if (exact) return exact;
         if (req.mode === 'navigate') {
           const shell = await caches.match('/drugs/index.html');

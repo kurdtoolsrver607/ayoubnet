@@ -206,7 +206,7 @@ function staticTradingRoute(): Plugin {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
             res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
             res.end(fs.readFileSync(htmlPath, 'utf-8'));
             return;
           }
@@ -229,7 +229,7 @@ function staticTradingRoute(): Plugin {
             res.setHeader('Content-Type', mime);
             res.setHeader('Cache-Control', safeName === 'sw.js' || ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=3600');
             res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
             res.end(fs.readFileSync(assetPath));
             return;
           }

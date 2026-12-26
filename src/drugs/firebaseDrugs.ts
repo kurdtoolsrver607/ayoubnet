@@ -21,7 +21,6 @@ import {
   remove,
   type Database,
 } from 'firebase/database';
-import { firebaseConfig } from '../firebase';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_VAULT_CONFIG,
@@ -40,6 +39,21 @@ import {
 } from './types';
 
 /**
+ * Isolated public Firebase web configuration (same project, dedicated app name 'ayoubi_drugs').
+ * Inlined here so /drugs/ never triggers ../firebase's default app or Analytics initialization.
+ */
+const DRUGS_FIREBASE_CONFIG = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAfL6z1wyRAmI07-cDb11cLf1s-6hCSIvM',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'myapp-59c7a.firebaseapp.com',
+  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL || 'https://myapp-59c7a-default-rtdb.firebaseio.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'myapp-59c7a',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'myapp-59c7a.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '367383957201',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:367383957201:web:3d87ce87ffe814dcfffff0',
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-06Z7472FD7',
+};
+
+/**
  * Sole Root Administrator email for /drugs/ — matches drugs-database.rules.json.
  */
 const ROOT_ADMIN_EMAIL = 'tafteshok@gmail.com';
@@ -53,7 +67,7 @@ let db: Database | null = null;
 function ensureFirebase(): { app: FirebaseApp; auth: Auth; db: Database } | null {
   if (app && auth && db) return { app, auth, db };
   try {
-    app = getApps().find((a) => a.name === APP_NAME) || initializeApp(firebaseConfig, APP_NAME);
+    app = getApps().find((a) => a.name === APP_NAME) || initializeApp(DRUGS_FIREBASE_CONFIG, APP_NAME);
     auth = getAuth(app);
     db = getDatabase(app);
     return { app, auth, db };
@@ -646,7 +660,7 @@ export async function createStaffAccount(params: {
 
   const authEmail = loginIdToEmail(cleanUser);
   const authPw = toStaffAuthPassword(cleanUser, params.password);
-  const tempApp = initializeApp(firebaseConfig, `drugs_creator_${Date.now()}`);
+  const tempApp = initializeApp(DRUGS_FIREBASE_CONFIG, `drugs_creator_${Date.now()}`);
   try {
     const tempAuth = getAuth(tempApp);
     const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, authPw);

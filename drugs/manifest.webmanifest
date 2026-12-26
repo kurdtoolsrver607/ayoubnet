@@ -15,25 +15,25 @@
   "categories": ["business", "medical", "productivity"],
   "icons": [
     {
-      "src": "/drugs/pwa-192x192.png?v=2",
+      "src": "/drugs/pwa-192x192.png?v=3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/drugs/pwa-512x512.png?v=2",
+      "src": "/drugs/pwa-512x512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/drugs/pwa-maskable-512x512.png?v=2",
+      "src": "/drugs/pwa-maskable-512x512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/drugs/icon.svg?v=2",
+      "src": "/drugs/icon.svg?v=3",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
