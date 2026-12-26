@@ -8,26 +8,108 @@
   <meta property="og:title" content="درەگس — Drugs" />
   <meta property="og:description" content="درەگس — چوونەژوورەوەی پارێزراو بۆ هەموو ئامێرەکان." />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
-  <meta name="referrer" content="no-referrer" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="درەگس" />
-  <link rel="icon" type="image/svg+xml" href="/drugs/icon.svg?v=2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/drugs/apple-touch-icon.png?v=2" />
-  <link rel="manifest" href="/drugs/manifest.webmanifest?v=2" />
+  <link rel="icon" type="image/svg+xml" href="/drugs/icon.svg?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/drugs/apple-touch-icon.png?v=3" />
+  <link rel="manifest" href="/drugs/manifest.webmanifest?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" />
-  <link rel="stylesheet" href="/drugs/bundle.css?v=2" />
+  <link rel="stylesheet" href="/drugs/bundle.css?v=3" />
   <script>
+    window.__drugsMounted = false;
+    window.__drugsBootError = '';
     window.__drugsDeferredInstallPrompt = null;
+
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       window.__drugsDeferredInstallPrompt = e;
       window.dispatchEvent(new Event('drugs-install-ready'));
     });
+
+    window.__drugsClearCacheAndReload = function () {
+      var finish = function () {
+        var base = window.location.pathname;
+        window.location.replace(base + '?r=' + Date.now());
+      };
+      try {
+        var tasks = [];
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) {
+                return r.scope && r.scope.indexOf('/drugs') !== -1 ? r.unregister() : Promise.resolve();
+              }));
+            })
+          );
+        }
+        if ('caches' in window && window.caches.keys) {
+          tasks.push(
+            window.caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) {
+                return k.indexOf('ayoubi-drugs-') === 0 ? window.caches.delete(k) : Promise.resolve();
+              }));
+            })
+          );
+        }
+        if (tasks.length) {
+          Promise.all(tasks).then(finish, finish);
+          setTimeout(finish, 1800);
+          return;
+        }
+      } catch (e) {}
+      finish();
+    };
+
+    window.__drugsShowRecovery = function (msg) {
+      if (window.__drugsMounted) return;
+      var statusEl = document.getElementById('drugs-boot-status');
+      var errEl = document.getElementById('drugs-boot-error');
+      var btnEl = document.getElementById('drugs-boot-retry');
+      if (statusEl) {
+        statusEl.textContent = 'کێشەیەک هەیە لە کردنەوەی پەڕەکە، تکایە نوێکردنەوەی خێرا دابگرە.';
+      }
+      if (errEl && msg) {
+        errEl.style.display = 'block';
+        errEl.textContent = String(msg).slice(0, 220);
+      }
+      if (btnEl) {
+        btnEl.style.display = 'inline-flex';
+      }
+    };
+
+    window.__drugsScriptError = function () {
+      window.__drugsBootError = 'نەتوانرا فایلی بەرنامە (bundle.js) دابەزێنرێت.';
+      window.__drugsShowRecovery(window.__drugsBootError);
+    };
+
+    window.addEventListener('error', function (e) {
+      if (!window.__drugsMounted) {
+        var msg = (e && e.message) ? e.message : 'Script error';
+        window.__drugsBootError = msg;
+        window.__drugsShowRecovery(msg);
+      }
+    });
+
+    window.addEventListener('unhandledrejection', function (e) {
+      if (!window.__drugsMounted) {
+        var reason = e && e.reason;
+        var msg = reason && reason.message ? reason.message : String(reason || 'Promise error');
+        window.__drugsBootError = msg;
+        window.__drugsShowRecovery(msg);
+      }
+    });
+
+    setTimeout(function () {
+      if (!window.__drugsMounted) {
+        window.__drugsShowRecovery(window.__drugsBootError || '');
+      }
+    }, 4500);
   </script>
 </head>
 <body>
@@ -40,9 +122,16 @@
         </svg>
       </div>
       <div style="font-size:1.25rem;font-weight:700;">درەگس</div>
-      <div style="font-size:0.86rem;color:#475569;">چاوەڕێ بە...</div>
+      <div id="drugs-boot-status" style="font-size:0.86rem;color:#475569;max-width:320px;line-height:1.6;">چاوەڕێ بە...</div>
+      <div id="drugs-boot-error" style="display:none;font-size:0.76rem;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:8px 12px;border-radius:8px;max-width:340px;word-break:break-word;direction:ltr;"></div>
+      <button
+        id="drugs-boot-retry"
+        type="button"
+        onclick="window.__drugsClearCacheAndReload()"
+        style="display:none;align-items:center;justify-content:center;padding:10px 20px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-family:inherit;font-size:0.9rem;font-weight:600;cursor:pointer;"
+      >نوێکردنەوە و سڕینەوەی کاش</button>
     </div>
   </div>
-  <script type="module" src="/drugs/bundle.js?v=2"></script>
+  <script defer src="/drugs/bundle.js?v=3" onerror="window.__drugsScriptError()"></script>
 </body>
 </html>
