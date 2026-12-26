@@ -199,11 +199,20 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
-  // Auth listener
+  // Auth listener with safety timeout so login screen always renders
   useEffect(() => {
     let active = true;
+    let settled = false;
+    const safetyTimer = window.setTimeout(() => {
+      if (active && !settled) {
+        setAuthReady(true);
+      }
+    }, 4000);
+
     const unsub = subscribeAuth(async (user) => {
       if (!active) return;
+      settled = true;
+      window.clearTimeout(safetyTimer);
       if (!user) {
         setProfile(null);
         setAuthReady(true);
@@ -239,6 +248,7 @@ export const App: React.FC = () => {
 
     return () => {
       active = false;
+      window.clearTimeout(safetyTimer);
       unsub();
     };
   }, [t.errBlockedAccount, t.errNotAuthorized, t.errShiftClosed, t.errSystemLocked]);
@@ -430,7 +440,9 @@ export const App: React.FC = () => {
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="dg-sidebar-brand-name">{settings.portalName}</div>
-            <div className="dg-sidebar-brand-sub">{settings.organizationName}</div>
+            {settings.organizationName && settings.organizationName !== settings.portalName && (
+              <div className="dg-sidebar-brand-sub">{settings.organizationName}</div>
+            )}
           </div>
         </div>
 

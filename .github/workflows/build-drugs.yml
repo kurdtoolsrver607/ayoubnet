@@ -20,6 +20,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-drugs-bundle
+  cancel-in-progress: false
+
 jobs:
   build-drugs:
     runs-on: ubuntu-latest
@@ -40,7 +44,7 @@ jobs:
       - name: Generate PWA icons
         run: node scripts/generate-drugs-icons.mjs
 
-      - name: Build self-contained Drugs Gateway bundle
+      - name: Build self-contained Drugs bundle
         run: |
           npx vite build --config vite.drugs.config.ts
           mkdir -p drugs public/drugs dist/drugs
@@ -48,14 +52,15 @@ jobs:
           cp dist-drugs/bundle.css drugs/bundle.css
           cp drugs/* public/drugs/ 2>/dev/null || true
 
-      - name: Commit built Drugs Gateway files
+      - name: Commit built Drugs files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f drugs/bundle.js drugs/bundle.css drugs/pwa-192x192.png drugs/pwa-512x512.png drugs/pwa-maskable-512x512.png drugs/apple-touch-icon.png public/drugs/
           if git diff --cached --quiet; then
-            echo "Drugs Gateway bundle is already up to date."
+            echo "Drugs bundle is already up to date."
           else
-            git commit -m "chore: build self-contained drugs gateway bundle [skip ci]"
+            git commit -m "chore: build self-contained drugs bundle [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
             git push
           fi

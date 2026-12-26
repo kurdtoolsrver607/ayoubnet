@@ -16,6 +16,10 @@ public/assets/aistudio/
 !public/cashier/*.png
 !social/*.png
 !public/social/*.png
+!items/*.png
+!public/items/*.png
+!drugs/*.png
+!public/drugs/*.png
 
 # Editor / OS files
 .DS_Store

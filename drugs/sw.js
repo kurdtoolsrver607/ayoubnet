@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ayoubi-drugs-shell-v1';
+const CACHE_NAME = 'ayoubi-drugs-shell-v2';
 const FONT_CACHE = 'ayoubi-drugs-fonts-v1';
 const SHELL_ASSETS = [
   '/drugs/',

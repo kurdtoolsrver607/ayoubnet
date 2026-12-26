@@ -217,9 +217,9 @@ export interface DrugsStrings {
 }
 
 const ku: DrugsStrings = {
-  brand: 'Ayoubi Drugs',
-  portalSubtitle: 'دەروازەی پارێزراوی مەخزەنی دەرمان',
-  loginHeading: 'چوونەژوورەوەی پارێزراو',
+  brand: 'درەگس',
+  portalSubtitle: 'درەگس',
+  loginHeading: 'چوونەژوورەوە',
   loginSub: 'تەنها بەکارهێنەرە تۆمارکراوەکان دەتوانن بچنە ژوورەوە.',
   loginIdLabel: 'ناوی بەکارهێنەر یان ئیمێڵ',
   loginIdPlaceholder: 'username یان email',
@@ -423,9 +423,9 @@ const ku: DrugsStrings = {
 };
 
 const ar: DrugsStrings = {
-  brand: 'Ayoubi Drugs',
-  portalSubtitle: 'البوابة الآمنة لمذخر الأدوية',
-  loginHeading: 'تسجيل دخول آمن',
+  brand: 'درەگس',
+  portalSubtitle: 'درەگس',
+  loginHeading: 'تسجيل الدخول',
   loginSub: 'الدخول مقتصر على الحسابات المصرّح لها فقط.',
   loginIdLabel: 'اسم المستخدم أو البريد الإلكتروني',
   loginIdPlaceholder: 'username أو email',
@@ -629,9 +629,9 @@ const ar: DrugsStrings = {
 };
 
 const en: DrugsStrings = {
-  brand: 'Ayoubi Drugs',
-  portalSubtitle: 'Protected Pharmacy Depot Gateway',
-  loginHeading: 'Secure Sign In',
+  brand: 'Drugs',
+  portalSubtitle: 'Drugs',
+  loginHeading: 'Sign In',
   loginSub: 'Access is restricted to authorized accounts only.',
   loginIdLabel: 'Username or Email',
   loginIdPlaceholder: 'username or email',

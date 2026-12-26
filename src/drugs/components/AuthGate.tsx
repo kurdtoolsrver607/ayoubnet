@@ -177,8 +177,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <Shield size={22} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.2 }}>{portalName}</div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--dg-text-soft)' }}>{t.portalSubtitle}</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.2 }}>{portalName}</div>
+            {t.portalSubtitle && t.portalSubtitle !== portalName && (
+              <div style={{ fontSize: '0.8rem', color: 'var(--dg-text-soft)' }}>{t.portalSubtitle}</div>
+            )}
           </div>
         </div>
 

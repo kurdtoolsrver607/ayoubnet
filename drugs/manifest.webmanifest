@@ -1,8 +1,8 @@
 {
   "id": "/drugs/",
-  "name": "Ayoubi Drugs Portal",
-  "short_name": "AyoubiDrugs",
-  "description": "دەروازەی پارێزراوی مەخزەنی دەرمان و کاشێری — بە چوونەژوورەوە و دەسەڵاتی تایبەت بۆ هەموو ئامێرەکان.",
+  "name": "درەگس — Drugs",
+  "short_name": "درەگس",
+  "description": "درەگس — چوونەژوورەوەی پارێزراو بۆ هەموو ئامێرەکان.",
   "start_url": "/drugs/",
   "scope": "/drugs/",
   "display": "standalone",
@@ -15,25 +15,25 @@
   "categories": ["business", "medical", "productivity"],
   "icons": [
     {
-      "src": "/drugs/pwa-192x192.png?v=1",
+      "src": "/drugs/pwa-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/drugs/pwa-512x512.png?v=1",
+      "src": "/drugs/pwa-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/drugs/pwa-maskable-512x512.png?v=1",
+      "src": "/drugs/pwa-maskable-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/drugs/icon.svg?v=1",
+      "src": "/drugs/icon.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

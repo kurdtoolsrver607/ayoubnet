@@ -354,8 +354,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  portalName: 'Ayoubi Drugs',
-  organizationName: 'مەخزەنی دەرمان',
+  portalName: 'درەگس',
+  organizationName: 'درەگس',
 };
 
 export interface AnnouncementItem {
