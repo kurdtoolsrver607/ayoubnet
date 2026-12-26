@@ -1,0 +1,68 @@
+{
+  "rules": {
+    "drugs": {
+      ".read": false,
+      ".write": false,
+      "settings": {
+        ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      },
+      "vault": {
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        "systemLocked": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+        },
+        "lockMessage": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+        },
+        "idleLockMinutes": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+        },
+        "watermarkEnabled": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+        },
+        "mode": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
+        },
+        "proxyOrigin": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
+        },
+        "directEndpoint": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/vault/allowDirectLan').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
+        },
+        "allowDirectLan": {
+          ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
+        }
+      },
+      "staff_by_uid": {
+        ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'tafteshok@gmail.com')",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'username', 'name', 'role', 'active']) && newData.child('uid').val() === $uid && newData.child('active').isBoolean())"
+        }
+      },
+      "sessions": {
+        ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'tafteshok@gmail.com')",
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (auth.uid === $uid && (auth.token.email === 'tafteshok@gmail.com' || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'sessionId', 'lastSeenAt']) && newData.child('uid').val() === $uid)"
+        }
+      },
+      "audit_logs": {
+        ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canViewAudit').val() === true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        "$logId": {
+          ".write": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action', 'actorUid', 'timestamp']) && newData.child('actorUid').val() === auth.uid)"
+        }
+      },
+      "announcements": {
+        ".read": "auth != null && (auth.token.email === 'tafteshok@gmail.com' || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
+      }
+    }
+  }
+}

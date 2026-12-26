@@ -1,0 +1,61 @@
+name: Build Drugs Gateway Bundle
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'src/drugs/**'
+      - 'src/firebase.ts'
+      - 'drugs/index.html'
+      - 'drugs/sw.js'
+      - 'drugs/manifest.webmanifest'
+      - 'drugs/icon.svg'
+      - 'drugs/robots.txt'
+      - 'vite.drugs.config.ts'
+      - 'package.json'
+      - 'scripts/generate-drugs-icons.mjs'
+      - '.github/workflows/build-drugs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-drugs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate PWA icons
+        run: node scripts/generate-drugs-icons.mjs
+
+      - name: Build self-contained Drugs Gateway bundle
+        run: |
+          npx vite build --config vite.drugs.config.ts
+          mkdir -p drugs public/drugs dist/drugs
+          cp dist-drugs/bundle.js drugs/bundle.js
+          cp dist-drugs/bundle.css drugs/bundle.css
+          cp drugs/* public/drugs/ 2>/dev/null || true
+
+      - name: Commit built Drugs Gateway files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f drugs/bundle.js drugs/bundle.css drugs/pwa-192x192.png drugs/pwa-512x512.png drugs/pwa-maskable-512x512.png drugs/apple-touch-icon.png public/drugs/
+          if git diff --cached --quiet; then
+            echo "Drugs Gateway bundle is already up to date."
+          else
+            git commit -m "chore: build self-contained drugs gateway bundle [skip ci]"
+            git push
+          fi

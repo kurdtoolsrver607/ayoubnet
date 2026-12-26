@@ -192,6 +192,48 @@ function staticTradingRoute(): Plugin {
             return;
           }
         }
+        if (cleanPath === '/drugs') {
+          const qs = (req.url || '').includes('?') ? (req.url || '').slice((req.url || '').indexOf('?')) : '';
+          res.statusCode = 302;
+          res.setHeader('Location', '/drugs/' + qs);
+          res.end();
+          return;
+        }
+        if (cleanPath === '/drugs/' || cleanPath === '/drugs/index.html') {
+          const htmlPath = path.resolve(process.cwd(), 'drugs/index.html');
+          if (fs.existsSync(htmlPath)) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.end(fs.readFileSync(htmlPath, 'utf-8'));
+            return;
+          }
+        }
+        if (cleanPath.startsWith('/drugs/') && /\.(js|css|webmanifest|json|png|jpg|jpeg|webp|svg|txt)$/i.test(cleanPath)) {
+          const safeName = path.basename(cleanPath);
+          const drugsDir = path.resolve(process.cwd(), 'drugs');
+          const assetPath = path.resolve(drugsDir, safeName);
+          if (assetPath.startsWith(drugsDir + path.sep) && fs.existsSync(assetPath)) {
+            const ext = path.extname(safeName).toLowerCase();
+            const mime =
+              ext === '.js' ? 'application/javascript; charset=utf-8' :
+              ext === '.css' ? 'text/css; charset=utf-8' :
+              ext === '.webmanifest' || ext === '.json' ? 'application/manifest+json; charset=utf-8' :
+              ext === '.txt' ? 'text/plain; charset=utf-8' :
+              ext === '.png' ? 'image/png' :
+              ext === '.webp' ? 'image/webp' :
+              ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
+            res.statusCode = 200;
+            res.setHeader('Content-Type', mime);
+            res.setHeader('Cache-Control', safeName === 'sw.js' || ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=3600');
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.end(fs.readFileSync(assetPath));
+            return;
+          }
+        }
         if (cleanPath.startsWith('/news/') && /\.(jpg|jpeg|png|webp|svg)$/i.test(cleanPath)) {
           const safeName = path.basename(cleanPath);
           const assetPath = path.resolve(process.cwd(), 'news', safeName);
