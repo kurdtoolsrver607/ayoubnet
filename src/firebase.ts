@@ -271,9 +271,48 @@ export interface Post {
   path?: string;
   fileName?: string;
   fileSize?: number;
+  fileMime?: string;
+  fileSource?: 'database' | 'drive' | 'link';
+  fileData?: string;
   likes?: number;
   views?: number;
   t?: number | { toDate?: () => Date; seconds?: number } | null;
+}
+
+export const MAX_DB_FILE_BYTES = 5 * 1024 * 1024; // 5 MB max for RTDB storage
+
+export function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('نەتوانرا فایلەکە بخوێندرێتەوە'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function downloadDataUrlFile(dataUrl: string, fileName = 'download'): void {
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return;
+    const header = dataUrl.slice(0, commaIdx);
+    const mimeMatch = header.match(/data:([^;]+);base64/i);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+    const b64 = dataUrl.slice(commaIdx + 1);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: mime });
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = fileName.replace(/[/\\?%*:|"<>]/g, '_') || 'download';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+  } catch (err) {
+    console.warn('File download error:', err);
+  }
 }
 
 export function formatFileSize(bytes?: number): string {
@@ -703,15 +742,37 @@ export async function createPost(
   onProgress?: (pct: number) => void,
   directUrl?: string,
   preloadedData?: { url: string; fileId?: string; backupUrl?: string } | null,
-  fileMeta?: { fileName?: string; fileSize?: number }
+  fileMeta?: {
+    fileName?: string;
+    fileSize?: number;
+    fileMime?: string;
+    fileSource?: 'database' | 'drive' | 'link';
+    fileData?: string;
+  }
 ): Promise<void> {
   if (!db) throw new Error('Database not initialized');
 
   let downloadUrl: string | undefined = directUrl?.trim();
   let filePath: string | undefined;
   let backupUrl: string | undefined;
+  let fileData: string | undefined = fileMeta?.fileData;
+  const fileSource = fileMeta?.fileSource;
 
-  if (preloadedData && preloadedData.url) {
+  if (type === 'file' && fileSource === 'database') {
+    if (!fileData && file) {
+      if (file.size > MAX_DB_FILE_BYTES) {
+        throw new Error('قەبارەی فایلەکە لە ٥ مێگابایت گەورەترە — تکایە گووگڵ درایڤ یان لینکی ڕاستەوخۆ هەڵبژێرە.');
+      }
+      if (onProgress) onProgress(35);
+      fileData = await readFileAsDataUrl(file);
+      if (onProgress) onProgress(85);
+    }
+    downloadUrl = undefined;
+  } else if (type === 'file' && fileSource === 'link') {
+    if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+      throw new Error('تکایە لینکێکی دروست (https://...) بنووسە.');
+    }
+  } else if (preloadedData && preloadedData.url) {
     downloadUrl = preloadedData.url;
     filePath = preloadedData.fileId;
     backupUrl = preloadedData.backupUrl;
@@ -738,12 +799,17 @@ export async function createPost(
   if (type === 'file') {
     const resolvedName = fileMeta?.fileName || file?.name;
     const resolvedSize = fileMeta?.fileSize ?? file?.size;
+    const resolvedMime = fileMeta?.fileMime || file?.type;
     if (resolvedName) docData.fileName = resolvedName;
     if (typeof resolvedSize === 'number' && resolvedSize > 0) docData.fileSize = resolvedSize;
+    if (resolvedMime) docData.fileMime = resolvedMime;
+    if (fileSource) docData.fileSource = fileSource;
+    if (fileData) docData.fileData = fileData;
   }
 
   const newRef = push(ref(db, 'site_posts'));
   await set(newRef, docData);
+  if (onProgress) onProgress(100);
 }
 
 // Delete post

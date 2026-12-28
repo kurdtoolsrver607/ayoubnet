@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&family=Vazirmatn:wght@300;400;500;600;700;800&family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="./assets/app.css">
+  <link rel="stylesheet" href="./assets/app.css?v=20261228b">
 
   <style>
     @font-face {
@@ -412,12 +412,12 @@
 
       var script = document.createElement('script');
       script.type = 'module';
-      script.src = isViteDev ? '/src/main.tsx' : (basePath + 'assets/app.js');
+      script.src = isViteDev ? '/src/main.tsx' : (basePath + 'assets/app.js?v=20261228b');
       script.onerror = function() {
         if (isViteDev) {
           var fb = document.createElement('script');
           fb.type = 'module';
-          fb.src = basePath + 'assets/app.js';
+          fb.src = basePath + 'assets/app.js?v=20261228b';
           document.body.appendChild(fb);
         }
       };

@@ -4,6 +4,7 @@ import {
   extractDriveFileId,
   formatPostDateTime,
   formatFileSize,
+  downloadDataUrlFile,
   togglePostLike,
   recordPostView,
   getPostShareUrl,
@@ -400,11 +401,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post, lang = 'ku', onOpenMod
             })()
           )}
 
-          {post.type === 'file' && post.url && /^https?:\/\//i.test(post.url) && (() => {
-            const driveId = extractDriveFileId(post.url);
-            const downloadHref = driveId
-              ? `https://drive.google.com/uc?export=download&id=${driveId}`
-              : post.url;
+          {post.type === 'file' && (post.fileData || (post.url && /^https?:\/\//i.test(post.url))) && (() => {
+            const isDbFile = Boolean(post.fileData);
+            const driveId = !isDbFile ? extractDriveFileId(post.url) : null;
+            const downloadHref = !isDbFile
+              ? (driveId ? `https://drive.google.com/uc?export=download&id=${driveId}` : post.url || '')
+              : '';
+            const sourceLabel = isDbFile
+              ? (lang === 'en' ? 'Database' : lang === 'ar' ? 'قاعدة البيانات' : 'داتابەیس')
+              : post.fileSource === 'drive' || driveId
+              ? 'Google Drive'
+              : (lang === 'en' ? 'Link' : lang === 'ar' ? 'رابط' : 'لینک');
             return (
               <div
                 style={{
@@ -426,8 +433,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, lang = 'ku', onOpenMod
                       width: '40px',
                       height: '40px',
                       borderRadius: '10px',
-                      background: 'rgba(94, 200, 255, 0.14)',
-                      color: 'var(--ice)',
+                      background: 'rgba(37, 99, 235, 0.14)',
+                      color: '#2563eb',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -440,23 +447,34 @@ export const PostCard: React.FC<PostCardProps> = ({ post, lang = 'ku', onOpenMod
                     <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)', wordBreak: 'break-word' }}>
                       {post.fileName || post.title || (lang === 'en' ? 'Attached File' : 'فایلی هاوپێچ')}
                     </div>
-                    {post.fileSize ? (
-                      <div style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '2px', direction: 'ltr', textAlign: 'start' }}>
-                        {formatFileSize(post.fileSize)}
-                      </div>
-                    ) : null}
+                    <div style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>{sourceLabel}</span>
+                      {post.fileSize ? <span style={{ direction: 'ltr' }}>{formatFileSize(post.fileSize)}</span> : null}
+                    </div>
                   </div>
                 </div>
-                <a
-                  href={downloadHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn pri"
-                  style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: 700, gap: '6px', textDecoration: 'none' }}
-                >
-                  <Download size={15} />
-                  <span>{lang === 'en' ? 'Download File' : lang === 'ar' ? 'تحميل الملف' : 'داگرتنی فایل'}</span>
-                </a>
+                {isDbFile ? (
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrlFile(post.fileData!, post.fileName || post.title || 'download')}
+                    className="btn pri"
+                    style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: 700, gap: '6px', background: 'linear-gradient(135deg, #2563eb, #7c3aed)', color: '#ffffff' }}
+                  >
+                    <Download size={15} />
+                    <span>{lang === 'en' ? 'Download File' : lang === 'ar' ? 'تحميل الملف' : 'داگرتنی فایل'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href={downloadHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn pri"
+                    style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: 700, gap: '6px', textDecoration: 'none', background: 'linear-gradient(135deg, #2563eb, #7c3aed)', color: '#ffffff' }}
+                  >
+                    <Download size={15} />
+                    <span>{lang === 'en' ? 'Download File' : lang === 'ar' ? 'تحميل الملف' : 'داگرتنی فایل'}</span>
+                  </a>
+                )}
               </div>
             );
           })()}

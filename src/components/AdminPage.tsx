@@ -8,6 +8,9 @@ import {
   createPost,
   deletePost,
   uploadToGoogleDrive,
+  readFileAsDataUrl,
+  downloadDataUrlFile,
+  MAX_DB_FILE_BYTES,
   safeStorage,
   formatPostDate,
   formatPostDateTime,
@@ -25,6 +28,8 @@ import {
   Code2,
   Paperclip,
   Download,
+  Database,
+  HardDrive,
   Trash2,
   UploadCloud,
   LogOut,
@@ -87,12 +92,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // Admin Dashboard State
   const [activeTab, setActiveTab] = useState<'create' | 'posts' | 'settings'>('create');
   const [postType, setPostType] = useState<'text' | 'image' | 'video' | 'code' | 'file'>('image');
+  const [fileSource, setFileSource] = useState<'database' | 'drive' | 'link'>('database');
+  const [customFileName, setCustomFileName] = useState('');
   const [category, setCategory] = useState<'general' | 'programming' | 'posts' | 'electronics'>('general');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [directUrl, setDirectUrl] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const [dbFileDataUrl, setDbFileDataUrl] = useState<string | null>(null);
   const [uploadedDriveData, setUploadedDriveData] = useState<{
     url: string;
     fileId?: string;
@@ -249,16 +257,47 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setIsAuthenticated(false);
   };
 
-  // File selection with automatic Google Drive upload
+  // File selection handler supporting Database (Firebase RTDB) and Google Drive modes
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile(file);
       setUploadedDriveData(null);
+      setDbFileDataUrl(null);
+      setStatusMsg('');
+      if (postType === 'file' && !customFileName.trim()) {
+        setCustomFileName(file.name);
+      }
+
       if (postType !== 'file' && (file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name))) {
         setFilePreviewUrl(URL.createObjectURL(file));
       } else {
         setFilePreviewUrl(null);
+      }
+
+      // Database storage mode (no Google Drive needed, max 5 MB)
+      if (postType === 'file' && fileSource === 'database') {
+        if (file.size > MAX_DB_FILE_BYTES) {
+          setDriveUploadProgress(null);
+          setDriveUploadStatus('⚠️ قەبارەی فایلەکە لە ٥ مێگابایت گەورەترە — گووگڵ درایڤ یان لینکی ڕاستەوخۆ هەڵبژێرە.');
+          setIsDriveUploading(false);
+          return;
+        }
+        setIsDriveUploading(true);
+        setDriveUploadProgress(40);
+        setDriveUploadStatus('ئامادەکردنی فایل بۆ داتابەیس...');
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          setDbFileDataUrl(dataUrl);
+          setIsDriveUploading(false);
+          setDriveUploadProgress(100);
+          setDriveUploadStatus('✅ ئامادەیە بۆ پاشەکەوتکردن لە داتابەیس');
+        } catch {
+          setIsDriveUploading(false);
+          setDriveUploadProgress(null);
+          setDriveUploadStatus('⚠️ نەتوانرا فایلەکە بخوێندرێتەوە');
+        }
+        return;
       }
 
       // Automatically upload to Google Drive in the background!
@@ -288,11 +327,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       } catch (err: unknown) {
         console.warn('Auto drive upload error:', err);
         setIsDriveUploading(false);
-        setDriveUploadStatus('⚠️ بارکردن لە کاتی پەڕاندن هەوڵدەدرێتەوە');
+        setDriveUploadStatus('⚠️ بارکردن بۆ درایڤ سەرکەوتوو نەبوو — دەتوانیت داتابەیس یان لینک بەکاربهێنیت');
       }
     } else {
       setSelectedFile(null);
       setFilePreviewUrl(null);
+      setDbFileDataUrl(null);
       setUploadedDriveData(null);
       setIsDriveUploading(false);
       setDriveUploadProgress(null);
@@ -306,8 +346,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     const trimmedText = text.trim();
     const trimmedTitle = title.trim();
     const trimmedUrl = directUrl.trim();
+    const effectiveFileName = customFileName.trim() || selectedFile?.name || '';
 
-    if (!trimmedText && !selectedFile && !trimmedUrl && !uploadedDriveData) {
+    if (postType === 'file') {
+      if (fileSource === 'link' && !trimmedUrl) {
+        setIsSuccessMsg(false);
+        setStatusMsg('تکایە لینکی داگرتنەکە (https://...) بنووسە.');
+        return;
+      }
+      if (fileSource !== 'link' && !selectedFile && !dbFileDataUrl && !uploadedDriveData) {
+        setIsSuccessMsg(false);
+        setStatusMsg('تکایە سەرەتا فایلێک هەڵبژێرە.');
+        return;
+      }
+    } else if (!trimmedText && !selectedFile && !trimmedUrl && !uploadedDriveData) {
       setIsSuccessMsg(false);
       setStatusMsg('تکایە دەق، فایل، یان وێنەیەک دیاریبکە پێش بڵاوکردنەوە');
       return;
@@ -319,8 +371,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       let finalDriveData = uploadedDriveData;
 
-      // If user clicked publish while file was still uploading or not uploaded yet
-      if (selectedFile && !finalDriveData && !trimmedUrl && (postType === 'image' || postType === 'video' || postType === 'file')) {
+      // Upload to Google Drive if drive mode is active and not yet uploaded
+      if (
+        selectedFile &&
+        !finalDriveData &&
+        (postType === 'image' || postType === 'video' || (postType === 'file' && fileSource === 'drive'))
+      ) {
         setUploadPercent(25);
         setStatusMsg('تەواوکردنی بارکردن بۆ گووگڵ درایڤ...');
         finalDriveData = await uploadToGoogleDrive(selectedFile, (pct) => setUploadPercent(pct), postType === 'file');
@@ -335,14 +391,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         (pct) => setUploadPercent(pct),
         trimmedUrl,
         finalDriveData,
-        selectedFile ? { fileName: selectedFile.name, fileSize: selectedFile.size } : undefined
+        postType === 'file'
+          ? {
+              fileName: effectiveFileName || undefined,
+              fileSize: selectedFile?.size,
+              fileMime: selectedFile?.type,
+              fileSource,
+              fileData: fileSource === 'database' ? dbFileDataUrl || undefined : undefined,
+            }
+          : undefined
       );
 
       setTitle('');
       setText('');
       setDirectUrl('');
+      setCustomFileName('');
       setSelectedFile(null);
       setFilePreviewUrl(null);
+      setDbFileDataUrl(null);
       setUploadedDriveData(null);
       setIsDriveUploading(false);
       setDriveUploadProgress(null);
@@ -883,20 +949,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setPostType(t.id as any)}
+                    onClick={() => {
+                      setPostType(t.id as any);
+                      setSelectedFile(null);
+                      setFilePreviewUrl(null);
+                      setDbFileDataUrl(null);
+                      setUploadedDriveData(null);
+                      setDriveUploadProgress(null);
+                      setDriveUploadStatus('');
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
                     style={{
-                      background: postType === t.id ? 'linear-gradient(135deg, var(--ice), var(--vio))' : 'rgba(255, 255, 255, 0.05)',
-                      color: postType === t.id ? '#05080f' : 'var(--text)',
-                      border: '1px solid var(--line2)',
-                      padding: '8px 18px',
+                      background: postType === t.id ? 'linear-gradient(135deg, #2563eb, #7c3aed)' : 'rgba(255, 255, 255, 0.06)',
+                      color: postType === t.id ? '#ffffff' : 'var(--text)',
+                      border: postType === t.id ? '1px solid rgba(59, 130, 246, 0.5)' : '1px solid var(--line2)',
+                      padding: '9px 18px',
                       borderRadius: '10px',
                       cursor: 'pointer',
-                      fontSize: '0.86rem',
-                      fontWeight: postType === t.id ? 700 : 500,
+                      fontSize: '0.88rem',
+                      fontWeight: postType === t.id ? 700 : 600,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '6px',
+                      gap: '7px',
                       fontFamily: 'inherit',
+                      transition: 'all 0.2s ease',
                     }}
                   >
                     {t.icon}
@@ -956,94 +1032,177 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
             </div>
 
-            {/* File Upload Area for Image, Video, or Any File */}
+            {/* File Upload Area for Image, Video, or Any File (3 Storage Modes) */}
             {(postType === 'image' || postType === 'video' || postType === 'file') && (
               <div
                 style={{
                   padding: '22px',
                   borderRadius: '18px',
-                  background: 'rgba(255, 255, 255, 0.03)',
+                  background: 'rgba(255, 255, 255, 0.04)',
                   border: '1.5px dashed var(--line2)',
                   marginBottom: '18px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                  <label style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--text)' }}>
-                    {postType === 'image'
-                      ? 'هەڵبژاردنی وێنە (بارکردنی خۆکار بۆ گووگڵ درایڤ):'
-                      : postType === 'video'
-                      ? 'فایلی ڤیدیۆ:'
-                      : 'هەڵبژاردنی هەر جۆرە فایلێک (.zip, .rar, .pdf, .py, .ino, .apk...):'}
-                  </label>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--ice)', background: 'rgba(94,200,255,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
-                    Google Drive Auto Upload
-                  </span>
-                </div>
+                {postType === 'file' ? (
+                  <>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text)', marginBottom: '10px' }}>
+                      شوێنی هەڵگرتنی فایل دیاری بکە:
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px', marginBottom: '18px' }}>
+                      {([
+                        { id: 'database', title: 'داتابەیس (Firebase)', desc: 'بەبێ درایڤ، خێرا (تا ٥ MB)', icon: <Database size={17} /> },
+                        { id: 'drive', title: 'گووگڵ درایڤ (Drive)', desc: 'بارکردنی خۆکار بۆ درایڤ', icon: <HardDrive size={17} /> },
+                        { id: 'link', title: 'لینکی ڕاستەوخۆ', desc: 'لینکی https:// خۆت دابنێ', icon: <LinkIcon size={17} /> },
+                      ] as const).map((opt) => {
+                        const active = fileSource === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setFileSource(opt.id);
+                              setSelectedFile(null);
+                              setDbFileDataUrl(null);
+                              setUploadedDriveData(null);
+                              setDriveUploadProgress(null);
+                              setDriveUploadStatus('');
+                              if (fileInputRef.current) fileInputRef.current.value = '';
+                            }}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'flex-start',
+                              gap: '4px',
+                              padding: '12px 14px',
+                              borderRadius: '12px',
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              textAlign: 'right',
+                              background: active ? 'linear-gradient(135deg, rgba(37,99,235,0.16), rgba(124,58,237,0.16))' : 'rgba(255,255,255,0.04)',
+                              border: active ? '2px solid #2563eb' : '1px solid var(--line2)',
+                              color: active ? 'var(--text)' : 'var(--text)',
+                              transition: 'all 0.2s ease',
+                            }}
+                          >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.88rem', color: active ? '#2563eb' : 'var(--text)' }}>
+                              {opt.icon}
+                              <span>{opt.title}</span>
+                            </span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{opt.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                    <label style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--text)' }}>
+                      {postType === 'image' ? 'هەڵبژاردنی وێنە (بارکردنی خۆکار بۆ گووگڵ درایڤ):' : 'فایلی ڤیدیۆ:'}
+                    </label>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--ice)', background: 'rgba(94,200,255,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
+                      Google Drive Auto Upload
+                    </span>
+                  </div>
+                )}
 
-                <p style={{ color: 'var(--muted)', fontSize: '0.82rem', margin: '0 0 14px', lineHeight: 1.6 }}>
-                  {postType === 'file'
-                    ? 'هەر جۆرە فایلێک هەڵبژێریت بار دەکرێت بۆ گووگڵ درایڤ و وەک دوگمەی داگرتن دەردەکەوێت. ئەگەر فایلەکە زۆر گەورە بوو، دەتوانیت لینکی داگرتنی ڕاستەوخۆ لە خوارەوە دابنێیت.'
-                    : 'هەر وێنەیەک هەڵبژێریت، دەستبەجێ بەرزدەکرێتەوە بۆ درایڤەکەت و بە جوانترین کوالێتی لە ماڵپەڕەکەدا دەردەکەوێت، بەبێ ئەوەی پێویست بە هێنانی لینک بکات.'}
-                </p>
+                {!(postType === 'file' && fileSource === 'link') && (
+                  <>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.82rem', margin: '0 0 14px', lineHeight: 1.6 }}>
+                      {postType === 'file' && fileSource === 'database'
+                        ? 'هەر جۆرە فایلێک (.zip, .rar, .pdf, .py, .ino, .txt, .json...) تا ٥ مێگابایت ڕاستەوخۆ لە داتابەیس پاشەکەوت دەبێت و بە یەک کلیک دادەگیرێت.'
+                        : postType === 'file' && fileSource === 'drive'
+                        ? 'هەر جۆرە فایلێک هەڵبژێریت بار دەکرێت بۆ گووگڵ درایڤەکەت و وەک دوگمەی داگرتن دەردەکەوێت.'
+                        : 'هەر وێنەیەک هەڵبژێریت، دەستبەجێ بەرزدەکرێتەوە بۆ درایڤەکەت و بە جوانترین کوالێتی لە ماڵپەڕەکەدا دەردەکەوێت.'}
+                    </p>
 
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept={postType === 'image' ? 'image/*' : postType === 'video' ? 'video/*' : undefined}
-                    onChange={handleFileChange}
-                    style={{ fontSize: '0.86rem', color: 'var(--text)' }}
-                  />
+                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        accept={postType === 'image' ? 'image/*' : postType === 'video' ? 'video/*' : undefined}
+                        onChange={handleFileChange}
+                        style={{ display: 'none' }}
+                        id="ayoubi-file-picker"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '10px 20px',
+                          borderRadius: '10px',
+                          border: 'none',
+                          background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+                          color: '#ffffff',
+                          fontWeight: 700,
+                          fontSize: '0.88rem',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                        }}
+                      >
+                        <UploadCloud size={17} />
+                        <span>{selectedFile ? 'گۆڕینی فایل' : postType === 'image' ? 'هەڵبژاردنی وێنە' : postType === 'video' ? 'هەڵبژاردنی ڤیدیۆ' : 'هەڵبژاردنی فایل'}</span>
+                      </button>
 
-                  {selectedFile && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedFile(null);
-                        setFilePreviewUrl(null);
-                        setUploadedDriveData(null);
-                        setIsDriveUploading(false);
-                        setDriveUploadProgress(null);
-                        setDriveUploadStatus('');
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#ff7b8a',
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        padding: '4px 8px',
-                      }}
-                    >
-                      سڕینەوەی هەڵبژاردن
-                    </button>
-                  )}
-                </div>
+                      {selectedFile && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedFile(null);
+                            setFilePreviewUrl(null);
+                            setDbFileDataUrl(null);
+                            setUploadedDriveData(null);
+                            setIsDriveUploading(false);
+                            setDriveUploadProgress(null);
+                            setDriveUploadStatus('');
+                            if (fileInputRef.current) fileInputRef.current.value = '';
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: '1px solid rgba(220, 38, 38, 0.35)',
+                            borderRadius: '8px',
+                            color: '#dc2626',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            padding: '7px 12px',
+                            fontFamily: 'inherit',
+                          }}
+                        >
+                          سڕینەوەی هەڵبژاردن
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
 
-                {/* Real-time Google Drive Auto-Upload Progress */}
-                {(isDriveUploading || driveUploadProgress !== null) && (
-                  <div style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '12px', background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--line2)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '0.82rem', color: 'var(--ice)', fontWeight: 600 }}>
-                        {driveUploadStatus || 'بارکردن بۆ گووگڵ درایڤ...'}
+                {/* Progress / Status Bar */}
+                {(isDriveUploading || driveUploadProgress !== null || driveUploadStatus) && (
+                  <div style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '12px', background: 'rgba(255, 255, 255, 0.05)', border: '1px solid var(--line2)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: driveUploadProgress !== null ? '6px' : 0 }}>
+                      <span style={{ fontSize: '0.82rem', color: driveUploadStatus.startsWith('⚠️') ? '#dc2626' : driveUploadStatus.startsWith('✅') ? '#15803d' : '#2563eb', fontWeight: 600 }}>
+                        {driveUploadStatus || 'بارکردن...'}
                       </span>
                       {driveUploadProgress !== null && (
-                        <span style={{ fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: '0.84rem', color: 'var(--ice)' }}>
+                        <span style={{ fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: '0.84rem', color: '#2563eb' }}>
                           {driveUploadProgress}%
                         </span>
                       )}
                     </div>
-                    <div style={{ width: '100%', height: '7px', background: 'rgba(255,255,255,0.08)', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${driveUploadProgress || 15}%`,
-                          height: '100%',
-                          background: 'linear-gradient(90deg, var(--ice), var(--s))',
-                          transition: 'width 0.3s ease',
-                        }}
-                      />
-                    </div>
+                    {driveUploadProgress !== null && (
+                      <div style={{ width: '100%', height: '7px', background: 'rgba(15,23,42,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${driveUploadProgress}%`,
+                            height: '100%',
+                            background: 'linear-gradient(90deg, #2563eb, #10b981)',
+                            transition: 'width 0.3s ease',
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1067,61 +1226,80 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         {selectedFile?.name}
                       </div>
                       <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginTop: '2px' }}>
-                        قەبارە: {((selectedFile?.size || 0) / (1024 * 1024)).toFixed(2)} MB
+                        قەبارە: {formatFileSize(selectedFile?.size)}
                       </div>
-                      {uploadedDriveData?.url && (
-                        <div style={{ fontSize: '0.74rem', color: 'var(--s)', marginTop: '4px' }}>
-                          ✅ ئامادەیە بۆ بڵاوکردنەوە لە ماڵپەڕ
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {/* Preview Selected File (non-image) */}
-                {selectedFile && !filePreviewUrl && (
-                  <div style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid var(--line)' }}>
-                    <Paperclip size={18} style={{ color: 'var(--ice)', flexShrink: 0 }} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text)', wordBreak: 'break-word' }}>
-                        {selectedFile.name}
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginTop: '2px' }}>
-                        قەبارە: {formatFileSize(selectedFile.size)}
-                      </div>
-                      {uploadedDriveData?.url && (
-                        <div style={{ fontSize: '0.74rem', color: 'var(--s)', marginTop: '4px' }}>
-                          ✅ ئامادەیە بۆ بڵاوکردنەوە لە ماڵپەڕ
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
 
-                {/* Optional Direct Download URL for large files */}
+                {/* Preview Selected File (non-image) */}
+                {selectedFile && !filePreviewUrl && (
+                  <div style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--line2)' }}>
+                    <Paperclip size={18} style={{ color: '#2563eb', flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text)', wordBreak: 'break-word' }}>
+                        {selectedFile.name}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '2px', direction: 'ltr', textAlign: 'start' }}>
+                        {formatFileSize(selectedFile.size)}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* File Name & Direct Link Inputs for file mode */}
                 {postType === 'file' && (
-                  <div style={{ marginTop: '16px' }}>
-                    <label style={{ fontSize: '0.82rem', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                      <LinkIcon size={14} style={{ color: 'var(--ice)' }} />
-                      <span>یان لینکی ڕاستەوخۆی داگرتن دابنێ (ئارەزوومەندانە بۆ فایلە گەورەکان):</span>
-                    </label>
-                    <input
-                      type="url"
-                      dir="ltr"
-                      placeholder="https://drive.google.com/..."
-                      value={directUrl}
-                      onChange={(e) => setDirectUrl(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '10px 14px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--line2)',
-                        background: 'rgba(255, 255, 255, 0.05)',
-                        color: 'var(--text)',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '0.84rem',
-                        outline: 'none',
-                      }}
-                    />
+                  <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div>
+                      <label style={{ fontSize: '0.82rem', color: 'var(--muted)', display: 'block', marginBottom: '6px' }}>
+                        ناوی فایل بۆ نمایش و داگرتن (ئارەزوومەندانە):
+                      </label>
+                      <input
+                        type="text"
+                        dir="auto"
+                        placeholder="نموونە: my-program.zip"
+                        value={customFileName}
+                        onChange={(e) => setCustomFileName(e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '10px 14px',
+                          borderRadius: '10px',
+                          border: '1px solid var(--line2)',
+                          background: 'rgba(255, 255, 255, 0.05)',
+                          color: 'var(--text)',
+                          fontSize: '0.86rem',
+                          outline: 'none',
+                        }}
+                      />
+                    </div>
+
+                    {fileSource === 'link' && (
+                      <div>
+                        <label style={{ fontSize: '0.82rem', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                          <LinkIcon size={14} style={{ color: '#2563eb' }} />
+                          <span>لینکی ڕاستەوخۆی داگرتن (https://...):</span>
+                        </label>
+                        <input
+                          type="url"
+                          dir="ltr"
+                          placeholder="https://drive.google.com/..."
+                          value={directUrl}
+                          onChange={(e) => setDirectUrl(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            border: '1px solid var(--line2)',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            color: 'var(--text)',
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: '0.84rem',
+                            outline: 'none',
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1173,7 +1351,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 type="submit"
                 className="btn pri"
                 disabled={isPublishing}
-                style={{ padding: '12px 32px', fontSize: '0.94rem', fontWeight: 700 }}
+                style={{
+                  padding: '12px 32px',
+                  fontSize: '0.94rem',
+                  fontWeight: 700,
+                  background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+                  color: '#ffffff',
+                }}
               >
                 {isPublishing ? 'لە بڵاوکردنەوەدایە...' : 'بڵاوکردنەوەی پۆست'}
               </button>
@@ -1405,13 +1589,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         </a>
                       </div>
                     )}
-                    {post.type === 'file' && post.url && /^https?:\/\//i.test(post.url) && (
-                      <div style={{ marginTop: '8px', fontSize: '0.82rem', color: 'var(--ice)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    {post.type === 'file' && (post.fileData || (post.url && /^https?:\/\//i.test(post.url))) && (
+                      <div style={{ marginTop: '8px', fontSize: '0.82rem', color: 'var(--ice)', display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <Download size={14} />
-                        <span>{post.fileName || 'فایل'}{post.fileSize ? ` (${formatFileSize(post.fileSize)})` : ''}:</span>
-                        <a href={post.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ice)', textDecoration: 'underline' }}>
-                          داگرتن
-                        </a>
+                        <span>
+                          {post.fileName || 'فایل'}
+                          {post.fileSize ? ` (${formatFileSize(post.fileSize)})` : ''}
+                          {post.fileSource === 'database' ? ' · داتابەیس' : post.fileSource === 'drive' ? ' · Drive' : ''}:
+                        </span>
+                        {post.fileData ? (
+                          <button
+                            type="button"
+                            onClick={() => downloadDataUrlFile(post.fileData!, post.fileName || post.title || 'download')}
+                            style={{ background: 'none', border: 'none', color: 'var(--ice)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}
+                          >
+                            داگرتن
+                          </button>
+                        ) : (
+                          <a href={post.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ice)', textDecoration: 'underline' }}>
+                            داگرتن
+                          </a>
+                        )}
                       </div>
                     )}
                   </div>

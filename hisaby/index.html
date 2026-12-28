@@ -3,40 +3,240 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>حسابی | واڵێت و ژمێریاری — ayoubi.site/hisaby</title>
-  <meta name="description" content="واڵێت و سیستەمی حسابی ڕاستەوخۆ — بەڕێوەبردنی باڵانس، زیادکردن و سەحب، گۆڕینی دۆلار، داواکاری حەواڵە و مێژووی مامەڵەکان." />
-  <meta name="theme-color" content="#070b12" />
+  <title>حسابات Pro | حسابی — ayoubi.site/hisaby</title>
+  <meta name="description" content="سیستەمی حسابات و نرخی ڕاستەوخۆی زێڕ و زیو — به‌ڕێوەبردنی باڵانس، مامەڵەکان، زیادکردن و سەرفکردن لەسەر Firebase." />
+  <meta name="theme-color" content="#F7971E" />
   <link rel="canonical" href="https://ayoubi.site/hisaby/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ckb_IQ" />
-  <meta property="og:site_name" content="Hisaby Wallet" />
-  <meta property="og:title" content="حسابی | واڵێت و ژمێریاری" />
-  <meta property="og:description" content="واڵێتێکی مۆدێرن و پارێزراو بۆ بەڕێوەبردنی باڵانس، مامەڵەکان و حەواڵە لەسەر داتابەیسی ڕاستەوخۆ." />
+  <meta property="og:site_name" content="Hisabat Pro" />
+  <meta property="og:title" content="حسابات Pro | حسابی" />
+  <meta property="og:description" content="بەڕێوەبردنی باڵانس، کڕیارەکان و نرخی ڕاستەوخۆی زێڕ و زیو لەسەر ayoubi.site/hisaby" />
   <meta property="og:url" content="https://ayoubi.site/hisaby/" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261228jz" />
 
-  <!-- Firebase Compat SDKs (100% Static — Zero Build Step Required for GitHub Pages) -->
+  <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
-  <div id="app">
-    <div class="hw-boot">
-      <div class="hw-boot-title">حسابی</div>
-      <div class="hw-meta-line">بارکردنی واڵێت...</div>
-    </div>
+  <div id="boot_screen" class="boot-screen">
+    <div class="boot-brand">حسابات</div>
+    <div class="boot-sub">چاوەڕێ بە...</div>
   </div>
 
-  <div id="toast-root" class="hw-toast-stack" aria-live="polite"></div>
-  <div id="modal-root"></div>
+  <!-- Login Screen -->
+  <section id="login_screen" class="screen login-screen hidden">
+    <div class="login-card">
+      <h1 class="brand-title">حسابات</h1>
+      <p class="brand-subtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
 
-  <script src="./hisaby.js"></script>
+      <form id="login_form" novalidate>
+        <input
+          type="email"
+          id="log_email"
+          class="field-input login-input"
+          placeholder="ئیمەیڵ"
+          autocomplete="email"
+          inputmode="email"
+          required
+        />
+        <input
+          type="password"
+          id="log_pass"
+          class="field-input login-input"
+          placeholder="پاسوۆرد"
+          autocomplete="current-password"
+          required
+        />
+        <button type="submit" id="login_btn" class="btn-login">چوونەژوورەوە</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- PIN Screen -->
+  <section id="pin_screen" class="screen pin-screen hidden">
+    <div class="pin-wrap">
+      <h2 class="pin-title">پاراستنی هەژمار</h2>
+      <p id="pin_subtitle" class="pin-subtitle">کۆدی PIN بنووسە بۆ کردنەوەی حسابات</p>
+      <div id="pin_container" class="glass-panel pin-box">
+        <form id="pin_form" novalidate>
+          <input
+            type="password"
+            id="pin_input"
+            class="pin-input"
+            maxlength="4"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            placeholder="••••"
+            autocomplete="one-time-code"
+          />
+          <button type="submit" id="pin_btn" class="btn-pin">پشتڕاستکردنەوە</button>
+        </form>
+        <button type="button" id="pin_logout_btn" class="btn-pin-logout">چوونەدەرەوە</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Dashboard Screen -->
+  <main id="main_screen" class="screen main-screen hidden">
+    <div class="main-container">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div id="user_name" class="user-badge">...</div>
+
+        <div class="topbar-center">
+          <button
+            type="button"
+            id="refresh_prices_btn"
+            class="icon-btn btn-refresh"
+            title="نوێکردنەوەی نرخەکان"
+            aria-label="نوێکردنەوەی نرخەکان"
+          >
+            <span class="refresh-glyph">🔄</span>
+          </button>
+
+          <button
+            type="button"
+            id="price_menu_toggle"
+            class="live-price-trigger"
+            aria-expanded="false"
+            aria-controls="price_menu"
+          >
+            <span id="trend_icon" class="trend-icon">--</span>
+            <span class="live-price-meta">
+              <span class="live-price-label">Live Price</span>
+              <span id="top_price_display" class="live-price-value">$0.00</span>
+            </span>
+            <span class="menu-bars">☰</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="logout_btn"
+          class="icon-btn btn-logout"
+          title="چوونەدەرەوە"
+          aria-label="چوونەدەرەوە"
+        >🚪</button>
+
+        <!-- Dropdown Live Gold & Silver Price Menu -->
+        <div id="price_menu" class="price-menu glass-panel" role="dialog" aria-label="نرخەکانی بۆرسە و بازاڕ">
+          <h3 class="price-menu-title">نرخەکانی بۆرسە و بازاڕ</h3>
+
+          <div class="price-grid">
+            <div class="ounce-card ounce-gold">
+              <p class="ounce-label gold-text">ئۆنسەی زێڕ</p>
+              <p id="menu_ounce" class="ounce-value">$0.00</p>
+            </div>
+            <div class="ounce-card ounce-silver">
+              <p class="ounce-label silver-text">ئۆنسەی زیو</p>
+              <p id="menu_silver" class="ounce-value">$0.00</p>
+            </div>
+
+            <div class="misqal-row row-24">
+              <span id="m24_val" class="misqal-value">0</span>
+              <span class="misqal-label">مسقاڵی ٢٤</span>
+            </div>
+            <div class="misqal-row row-22">
+              <span id="m22_val" class="misqal-value">0</span>
+              <span class="misqal-label">مسقاڵی ٢٢</span>
+            </div>
+            <div class="misqal-row row-21">
+              <span id="m21_val" class="misqal-value">0</span>
+              <span class="misqal-label">مسقاڵی ٢١</span>
+            </div>
+            <div class="misqal-row row-18">
+              <span id="m18_val" class="misqal-value">0</span>
+              <span class="misqal-label">مسقاڵی ١٨</span>
+            </div>
+            <div class="misqal-row row-silver">
+              <span id="msilver_val" class="misqal-value">0</span>
+              <span class="misqal-label">مسقاڵی زیو</span>
+            </div>
+          </div>
+
+          <button type="button" id="copy_telegram_btn" class="btn-telegram">
+            📋 کۆپی بۆ تێلیگرام
+          </button>
+        </div>
+      </header>
+
+      <!-- Gold Balance Card -->
+      <section class="gold-card" aria-label="ڕەسیدی ئێستا">
+        <div class="gold-card-glow"></div>
+        <p class="balance-label">ڕەسیدی ئێستا</p>
+        <h2 id="balance" class="balance-amount">0 IQD</h2>
+        <div class="usd-rate-pill">
+          <span class="usd-rate-prefix">١٠٠$ =</span>
+          <input
+            type="number"
+            id="web_usd_rate"
+            class="usd-rate-input"
+            value="150000"
+            inputmode="numeric"
+            aria-label="نرخی ١٠٠ دۆلار بە دینار"
+          />
+        </div>
+      </section>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <input
+          type="text"
+          id="search_box"
+          class="search-input"
+          placeholder="گەڕان بۆ ناو..."
+          aria-label="گەڕان بۆ ناو"
+        />
+      </div>
+
+      <!-- Transactions List -->
+      <section id="transaction_list" class="tx-list" aria-live="polite"></section>
+    </div>
+
+    <!-- Fixed Bottom Entry Panel -->
+    <div class="bottom-dock glass-panel">
+      <div class="bottom-dock-inner">
+        <div class="dock-row">
+          <input
+            type="number"
+            id="inp_amt"
+            class="dock-input"
+            placeholder="پارە"
+            inputmode="decimal"
+            min="0"
+          />
+          <input
+            type="text"
+            id="inp_cli"
+            class="dock-input"
+            placeholder="کڕیار"
+          />
+        </div>
+        <input
+          type="text"
+          id="inp_note"
+          class="dock-input dock-note"
+          placeholder="مواد / تێبینی"
+        />
+        <div class="dock-actions">
+          <button type="button" id="btn_add" class="btn-tx btn-add">زیادکردن</button>
+          <button type="button" id="btn_withdraw" class="btn-tx btn-withdraw">سەرفکردن</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast_root" class="toast-root" aria-live="polite"></div>
+
+  <script src="./hisaby.js?v=20261228jz"></script>
 </body>
 </html>
