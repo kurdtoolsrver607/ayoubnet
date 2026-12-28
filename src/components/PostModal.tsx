@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { Post } from '../firebase';
 import {
   formatPostDateTime,
+  formatFileSize,
   togglePostLike,
   recordPostView,
   getPostShareUrl,
@@ -21,6 +22,8 @@ import {
   Copy,
   Check,
   MessageCircle,
+  Download,
+  Paperclip,
 } from 'lucide-react';
 
 interface PostModalProps {
@@ -375,6 +378,68 @@ export const PostModal: React.FC<PostModalProps> = ({ post, onClose, lang = 'ku'
               );
             })()
           )}
+
+          {/* Downloadable File */}
+          {post.type === 'file' && post.url && /^https?:\/\//i.test(post.url) && (() => {
+            const driveId = extractDriveFileId(post.url);
+            const downloadHref = driveId
+              ? `https://drive.google.com/uc?export=download&id=${driveId}`
+              : post.url;
+            return (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '16px 18px',
+                  borderRadius: '16px',
+                  background: 'rgba(94, 200, 255, 0.08)',
+                  border: '1px solid var(--line2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '12px',
+                      background: 'rgba(94, 200, 255, 0.16)',
+                      color: 'var(--ice)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Paperclip size={20} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text)', wordBreak: 'break-word' }}>
+                      {post.fileName || post.title || (lang === 'en' ? 'Attached File' : 'فایلی هاوپێچ')}
+                    </div>
+                    {post.fileSize ? (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: '2px', direction: 'ltr', textAlign: 'start' }}>
+                        {formatFileSize(post.fileSize)}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+                <a
+                  href={downloadHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn pri"
+                  style={{ padding: '10px 20px', fontSize: '0.88rem', fontWeight: 700, gap: '7px', textDecoration: 'none' }}
+                >
+                  <Download size={16} />
+                  <span>{lang === 'en' ? 'Download File' : lang === 'ar' ? 'تحميل الملف' : 'داگرتنی فایل'}</span>
+                </a>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Modal Action Footer */}

@@ -3,6 +3,7 @@ import type { Post } from '../firebase';
 import {
   extractDriveFileId,
   formatPostDateTime,
+  formatFileSize,
   togglePostLike,
   recordPostView,
   getPostShareUrl,
@@ -23,6 +24,8 @@ import {
   CheckCircle2,
   MessageCircle,
   Maximize2,
+  Download,
+  Paperclip,
 } from 'lucide-react';
 
 interface PostCardProps {
@@ -396,6 +399,67 @@ export const PostCard: React.FC<PostCardProps> = ({ post, lang = 'ku', onOpenMod
               );
             })()
           )}
+
+          {post.type === 'file' && post.url && /^https?:\/\//i.test(post.url) && (() => {
+            const driveId = extractDriveFileId(post.url);
+            const downloadHref = driveId
+              ? `https://drive.google.com/uc?export=download&id=${driveId}`
+              : post.url;
+            return (
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '14px 16px',
+                  borderRadius: '14px',
+                  background: 'rgba(94, 200, 255, 0.06)',
+                  border: '1px solid var(--line2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      background: 'rgba(94, 200, 255, 0.14)',
+                      color: 'var(--ice)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Paperclip size={18} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)', wordBreak: 'break-word' }}>
+                      {post.fileName || post.title || (lang === 'en' ? 'Attached File' : 'فایلی هاوپێچ')}
+                    </div>
+                    {post.fileSize ? (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '2px', direction: 'ltr', textAlign: 'start' }}>
+                        {formatFileSize(post.fileSize)}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+                <a
+                  href={downloadHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn pri"
+                  style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: 700, gap: '6px', textDecoration: 'none' }}
+                >
+                  <Download size={15} />
+                  <span>{lang === 'en' ? 'Download File' : lang === 'ar' ? 'تحميل الملف' : 'داگرتنی فایل'}</span>
+                </a>
+              </div>
+            );
+          })()}
         </>
       )}
 

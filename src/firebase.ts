@@ -129,13 +129,14 @@ export async function compressImage(
 
 export async function uploadToGoogleDrive(
   file: File,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  forceDrive = false
 ): Promise<{ url: string; fileId?: string; backupUrl?: string }> {
   if (onProgress) onProgress(15);
 
   // Images are stored inside the database itself (compressed). This always works for every
   // visitor, unlike Drive links that need public sharing and are often blocked as hotlinks.
-  if (isLikelyImageFile(file)) {
+  if (!forceDrive && isLikelyImageFile(file)) {
     let inline: string | null = null;
     const steps: Array<[number, number]> = [
       [1280, 0.78],
@@ -261,16 +262,25 @@ export interface DayStats {
 
 export interface Post {
   id: string;
-  type: 'text' | 'image' | 'video' | 'code';
+  type: 'text' | 'image' | 'video' | 'code' | 'file';
   title?: string;
   category?: 'general' | 'programming' | 'posts' | 'electronics';
   text?: string;
   url?: string;
   backupUrl?: string;
   path?: string;
+  fileName?: string;
+  fileSize?: number;
   likes?: number;
   views?: number;
   t?: number | { toDate?: () => Date; seconds?: number } | null;
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export interface StoreItem {
@@ -685,14 +695,15 @@ export async function sendAdminPasswordReset(email: string): Promise<void> {
 
 // Create new post with optional file, title, category, and directUrl
 export async function createPost(
-  type: 'text' | 'image' | 'video' | 'code',
+  type: 'text' | 'image' | 'video' | 'code' | 'file',
   text: string,
   title: string = '',
   category: 'general' | 'programming' | 'posts' | 'electronics' = 'general',
   file?: File | null,
   onProgress?: (pct: number) => void,
   directUrl?: string,
-  preloadedData?: { url: string; fileId?: string; backupUrl?: string } | null
+  preloadedData?: { url: string; fileId?: string; backupUrl?: string } | null,
+  fileMeta?: { fileName?: string; fileSize?: number }
 ): Promise<void> {
   if (!db) throw new Error('Database not initialized');
 
@@ -704,8 +715,8 @@ export async function createPost(
     downloadUrl = preloadedData.url;
     filePath = preloadedData.fileId;
     backupUrl = preloadedData.backupUrl;
-  } else if (file && (type === 'image' || type === 'video')) {
-    const uploadRes = await uploadToGoogleDrive(file, onProgress);
+  } else if (file && (type === 'image' || type === 'video' || type === 'file')) {
+    const uploadRes = await uploadToGoogleDrive(file, onProgress, type === 'file');
     downloadUrl = uploadRes.url;
     filePath = uploadRes.fileId;
     backupUrl = uploadRes.backupUrl;
@@ -724,6 +735,12 @@ export async function createPost(
   if (downloadUrl) docData.url = downloadUrl;
   if (filePath) docData.path = filePath;
   if (backupUrl) docData.backupUrl = backupUrl;
+  if (type === 'file') {
+    const resolvedName = fileMeta?.fileName || file?.name;
+    const resolvedSize = fileMeta?.fileSize ?? file?.size;
+    if (resolvedName) docData.fileName = resolvedName;
+    if (typeof resolvedSize === 'number' && resolvedSize > 0) docData.fileSize = resolvedSize;
+  }
 
   const newRef = push(ref(db, 'site_posts'));
   await set(newRef, docData);
