@@ -1073,3 +1073,404 @@ button {
     max-width: 96px;
   }
 }
+
+/* ---------- PWA Install Button & Offline Sync Banner ---------- */
+.btn-install {
+  width: 100%;
+  margin-top: 0.55rem;
+  background: #111827;
+  color: #ffffff;
+  padding: 0.7rem 1rem;
+  border-radius: 16px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: transform 0.15s;
+}
+
+.btn-install:active {
+  transform: scale(0.97);
+}
+
+.sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  padding: 0.62rem 0.85rem;
+  border-radius: 14px;
+  margin-bottom: 0.85rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.sync-banner.syncing {
+  background: #dbeafe;
+  border-color: #3b82f6;
+  color: #1e40af;
+}
+
+.sync-banner-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.sync-retry-btn {
+  background: #92400e;
+  color: #ffffff;
+  padding: 0.34rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sync-retry-btn:active {
+  transform: scale(0.95);
+}
+
+.tx-card.is-pending {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.tx-pending-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 0.12rem 0.45rem;
+  border-radius: 8px;
+}
+
+/* ---------- Smart Receipt Scan Button in Bottom Dock ---------- */
+.dock-note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  align-items: stretch;
+}
+
+.btn-scan-receipt {
+  background: linear-gradient(135deg, #111827, #374151);
+  color: #ffd200;
+  border-radius: 12px;
+  padding: 0 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.2);
+  transition: transform 0.15s;
+}
+
+.btn-scan-receipt:active {
+  transform: scale(0.95);
+}
+
+/* ---------- Modal Sheet (Receipt OCR & iOS Guide) ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.75rem;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 1.15rem 1.15rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.28);
+  animation: sheetUp 0.22s ease-out;
+}
+
+.modal-sheet-sm {
+  max-width: 390px;
+  align-self: center;
+}
+
+@media (min-width: 600px) {
+  .modal-backdrop {
+    align-items: center;
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.modal-title {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ocr-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.ocr-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.ocr-source-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.ocr-source-btn {
+  padding: 1.15rem 0.75rem;
+  border-radius: 18px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  transition: transform 0.15s;
+}
+
+.ocr-source-btn:active {
+  transform: scale(0.96);
+}
+
+.ocr-source-icon {
+  font-size: 1.8rem;
+}
+
+.ocr-cam-btn {
+  background: linear-gradient(135deg, var(--gold-start), var(--gold-end));
+  color: #111827;
+  box-shadow: 0 8px 18px rgba(247, 151, 30, 0.25);
+}
+
+.ocr-gal-btn {
+  background: #f3f4f6;
+  color: var(--text);
+  border: 1px solid #e5e7eb;
+}
+
+.ocr-note-small {
+  font-size: 0.7rem;
+  color: var(--text-soft);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.ocr-preview-img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+}
+
+.ocr-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ocr-progress-bar {
+  width: 100%;
+  height: 10px;
+  background: #f3f4f6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ocr-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--gold-start), var(--gold-end));
+  transition: width 0.2s ease;
+}
+
+.ocr-progress-text {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.ocr-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.ocr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.ocr-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ocr-input,
+.ocr-textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: var(--text);
+  outline: none;
+  text-align: right;
+}
+
+.ocr-input:focus,
+.ocr-textarea:focus {
+  background: #ffffff;
+  border-color: var(--yellow-500);
+}
+
+.ocr-total-input {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--red-600);
+  direction: ltr;
+  text-align: center;
+}
+
+.ocr-textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.ocr-raw-details {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.ocr-raw-details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.ocr-raw-pre {
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 140px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--text);
+  direction: auto;
+}
+
+.ocr-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.btn-ocr-secondary {
+  background: #111827;
+  color: #ffffff;
+  padding: 0.85rem 0.7rem;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.btn-ocr-primary {
+  background: var(--red-600);
+  color: #ffffff;
+  padding: 0.85rem 0.7rem;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  box-shadow: 0 6px 14px rgba(220, 38, 38, 0.22);
+}
+
+.btn-ocr-rescan {
+  background: #f3f4f6;
+  color: var(--text-muted);
+  padding: 0.58rem;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ios-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  color: var(--text);
+  line-height: 1.65;
+  margin-bottom: 1rem;
+}

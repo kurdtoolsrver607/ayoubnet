@@ -6,7 +6,14 @@
   <title>حسابات Pro | حسابی — ayoubi.site/hisaby</title>
   <meta name="description" content="سیستەمی حسابات و نرخی ڕاستەوخۆی زێڕ و زیو — به‌ڕێوەبردنی باڵانس، مامەڵەکان، زیادکردن و سەرفکردن لەسەر Firebase." />
   <meta name="theme-color" content="#F7971E" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="حسابی" />
   <link rel="canonical" href="https://ayoubi.site/hisaby/" />
+  <link rel="manifest" href="./manifest.webmanifest?v=1" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=1" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=1" />
 
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ckb_IQ" />
@@ -19,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261229f" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229p" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -166,8 +173,18 @@
           <button type="button" id="copy_telegram_btn" class="btn-telegram">
             📋 کۆپی بۆ تێلیگرام
           </button>
+
+          <button type="button" id="pwa_install_btn" class="btn-install hidden">
+            📲 دامەزراندن وەک ئەپ (ئۆفڵاین)
+          </button>
         </div>
       </header>
+
+      <!-- Offline / Pending Sync Banner (only visible when offline or queue > 0) -->
+      <div id="sync_banner" class="sync-banner hidden" role="status" aria-live="polite">
+        <span id="sync_banner_text" class="sync-banner-text"></span>
+        <button type="button" id="sync_retry_btn" class="sync-retry-btn hidden">ناردنەوە</button>
+      </div>
 
       <!-- Gold Balance Card -->
       <section class="gold-card" aria-label="ڕەسیدی ئێستا">
@@ -272,12 +289,24 @@
             placeholder="کڕیار"
           />
         </div>
-        <input
-          type="text"
-          id="inp_note"
-          class="dock-input dock-note"
-          placeholder="مواد / تێبینی"
-        />
+        <div class="dock-note-row">
+          <input
+            type="text"
+            id="inp_note"
+            class="dock-input"
+            placeholder="مواد / تێبینی"
+          />
+          <button
+            type="button"
+            id="scan_receipt_btn"
+            class="btn-scan-receipt"
+            title="سکانکردنی وەسڵ بە کامێرا (عەرەبی، کوردی، ئینگلیزی)"
+            aria-label="سکانکردنی وەسڵ بە کامێرا"
+          >
+            <span>📷</span>
+            <span>وەسڵ</span>
+          </button>
+        </div>
         <div class="dock-actions">
           <button type="button" id="btn_add" class="btn-tx btn-add">زیادکردن</button>
           <button type="button" id="btn_withdraw" class="btn-tx btn-withdraw">سەرفکردن</button>
@@ -286,8 +315,100 @@
     </div>
   </main>
 
+  <!-- Hidden file inputs for rear camera & gallery -->
+  <input type="file" id="receipt_camera_input" accept="image/*" capture="environment" class="hidden" />
+  <input type="file" id="receipt_gallery_input" accept="image/*" class="hidden" />
+
+  <!-- Smart Receipt OCR Modal -->
+  <div id="receipt_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="سکانکردنی وەسڵ">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">سکانکردنی وەسڵ (عەرەبی • کوردی • English)</h3>
+        <button type="button" id="receipt_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+      </div>
+
+      <!-- Step 1: Pick camera or gallery -->
+      <div id="ocr_pick_view" class="ocr-view">
+        <p class="ocr-hint">
+          کامێراکە بکە سەر وەسڵی کاشێر؛ ناوی شتەکان، نرخ و کۆی گشتی خۆکارانە دەخوێنرێتەوە و دەخرێتە ناو مەسرەفکردن.
+        </p>
+        <div class="ocr-source-grid">
+          <button type="button" id="ocr_open_camera_btn" class="ocr-source-btn ocr-cam-btn">
+            <span class="ocr-source-icon">📷</span>
+            <span>کردنەوەی کامێرا</span>
+          </button>
+          <button type="button" id="ocr_open_gallery_btn" class="ocr-source-btn ocr-gal-btn">
+            <span class="ocr-source-icon">🖼️</span>
+            <span>وێنە لە گەلەری</span>
+          </button>
+        </div>
+        <p class="ocr-note-small">
+          وێنەکە تەنها لەناو مۆبایلەکەی خۆتدا دەخوێنرێتەوە و بۆ هیچ سێرڤەرێک نانێردرێت.
+        </p>
+      </div>
+
+      <!-- Step 2: Processing progress -->
+      <div id="ocr_loading_view" class="ocr-view hidden">
+        <img id="ocr_preview_img" class="ocr-preview-img" alt="وێنەی وەسڵ" />
+        <div class="ocr-progress-wrap">
+          <div class="ocr-progress-bar">
+            <div id="ocr_progress_fill" class="ocr-progress-fill"></div>
+          </div>
+          <p id="ocr_progress_text" class="ocr-progress-text">ئامادەکردنی وێنە...</p>
+        </div>
+      </div>
+
+      <!-- Step 3: Review & Edit extracted receipt -->
+      <div id="ocr_result_view" class="ocr-view hidden">
+        <div id="ocr_currency_warn" class="ocr-warn hidden"></div>
+
+        <label class="ocr-field">
+          <span class="ocr-label">ناوی مارکێت / کڕیار</span>
+          <input type="text" id="ocr_store_input" class="ocr-input" placeholder="بۆ نموونە: سوپەرمارکێت" />
+        </label>
+
+        <label class="ocr-field">
+          <span class="ocr-label">کۆی گشتی (پارە)</span>
+          <input type="number" id="ocr_total_input" class="ocr-input ocr-total-input" inputmode="decimal" min="0" placeholder="0" />
+        </label>
+
+        <label class="ocr-field">
+          <span class="ocr-label">شتەکان و نرخەکان (تێبینی)</span>
+          <textarea id="ocr_items_input" class="ocr-textarea" rows="4" placeholder="لیستی شت و نرخەکان..."></textarea>
+        </label>
+
+        <details class="ocr-raw-details">
+          <summary>بینینی دەقی خاوی وەسڵ</summary>
+          <pre id="ocr_raw_text" class="ocr-raw-pre"></pre>
+        </details>
+
+        <div class="ocr-actions">
+          <button type="button" id="ocr_fill_only_btn" class="btn-ocr-secondary">پڕکردنەوە لە فۆرم</button>
+          <button type="button" id="ocr_save_expense_btn" class="btn-ocr-primary">سەرفکردنی ڕاستەوخۆ</button>
+        </div>
+        <button type="button" id="ocr_rescan_btn" class="btn-ocr-rescan">🔄 وێنەیەکی تر</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Safari Install Guide Modal -->
+  <div id="ios_install_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="دامەزراندن لە ئایفۆن">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">دامەزراندن لە ئایفۆن (Safari)</h3>
+        <button type="button" id="ios_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+      </div>
+      <div class="ios-steps">
+        <p>١. لە خوارەوەی Safari دوگمەی <strong>Share (بەشکردن)</strong> دابگرە.</p>
+        <p>٢. بگەڕێ بەدوای <strong>Add to Home Screen</strong> و دایبگرە.</p>
+        <p>٣. دواتر <strong>Add</strong> دابگرە تاوەکو وەک ئەپ لە شاشەی مۆبایلەکەت دابنرێت و بە ئۆفڵاین کاربکات.</p>
+      </div>
+      <button type="button" id="ios_modal_ok" class="btn-ocr-primary" style="width:100%">باشە</button>
+    </div>
+  </div>
+
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261229f"></script>
+  <script src="./hisaby.js?v=20261229p"></script>
 </body>
 </html>
