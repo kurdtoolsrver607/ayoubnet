@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261228jz" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229f" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -187,15 +187,66 @@
         </div>
       </section>
 
-      <!-- Search -->
-      <div class="search-wrap">
-        <input
-          type="text"
-          id="search_box"
-          class="search-input"
-          placeholder="گەڕان بۆ ناو..."
-          aria-label="گەڕان بۆ ناو"
-        />
+      <!-- Search & Date Filter -->
+      <div class="filters-panel">
+        <div class="search-wrap">
+          <input
+            type="text"
+            id="search_box"
+            class="search-input"
+            placeholder="گەڕان بۆ ناو، مبلغ یان تێبینی..."
+            aria-label="گەڕان بۆ ناو، مبلغ یان تێبینی"
+          />
+          <button
+            type="button"
+            id="clear_search_btn"
+            class="clear-search-btn hidden"
+            aria-label="سڕینەوەی گەڕان"
+            title="سڕینەوە"
+          >✕</button>
+        </div>
+
+        <div class="filter-tabs" role="tablist" aria-label="فلتەری بەروار">
+          <button type="button" id="filter_month_btn" class="filter-tab active" data-mode="current">
+            ئەم مانگە
+          </button>
+          <button type="button" id="filter_date_btn" class="filter-tab" data-mode="date">
+            بە بەروار
+          </button>
+          <button type="button" id="filter_all_btn" class="filter-tab" data-mode="all">
+            هەمووی
+          </button>
+        </div>
+
+        <div id="date_filter_panel" class="date-filter-panel hidden">
+          <div class="date-field-row">
+            <label class="date-field" for="filter_month_input">
+              <span class="date-field-label">مانگ هەڵبژێرە</span>
+              <input type="month" id="filter_month_input" class="date-input" />
+            </label>
+          </div>
+          <div class="date-range-row">
+            <label class="date-field" for="filter_from_date">
+              <span class="date-field-label">لە بەرواری</span>
+              <input type="date" id="filter_from_date" class="date-input" />
+            </label>
+            <label class="date-field" for="filter_to_date">
+              <span class="date-field-label">تا بەرواری</span>
+              <input type="date" id="filter_to_date" class="date-input" />
+            </label>
+          </div>
+        </div>
+
+        <div class="list-summary">
+          <div class="summary-meta">
+            <span id="filter_status_label" class="summary-range">ئەم مانگە</span>
+            <span id="tx_count_badge" class="summary-count">0 مامەڵە</span>
+          </div>
+          <div class="summary-totals">
+            <span class="sum-add">+<strong id="sum_add_val">0</strong></span>
+            <span class="sum-sub">-<strong id="sum_sub_val">0</strong></span>
+          </div>
+        </div>
       </div>
 
       <!-- Transactions List -->
@@ -237,6 +288,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261228jz"></script>
+  <script src="./hisaby.js?v=20261229f"></script>
 </body>
 </html>

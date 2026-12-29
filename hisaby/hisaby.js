@@ -63,6 +63,18 @@
   const balanceEl = document.getElementById('balance');
   const usdRateInput = document.getElementById('web_usd_rate');
   const searchBox = document.getElementById('search_box');
+  const clearSearchBtn = document.getElementById('clear_search_btn');
+  const filterMonthBtn = document.getElementById('filter_month_btn');
+  const filterDateBtn = document.getElementById('filter_date_btn');
+  const filterAllBtn = document.getElementById('filter_all_btn');
+  const dateFilterPanel = document.getElementById('date_filter_panel');
+  const filterMonthInput = document.getElementById('filter_month_input');
+  const filterFromDate = document.getElementById('filter_from_date');
+  const filterToDate = document.getElementById('filter_to_date');
+  const filterStatusLabel = document.getElementById('filter_status_label');
+  const txCountBadge = document.getElementById('tx_count_badge');
+  const sumAddVal = document.getElementById('sum_add_val');
+  const sumSubVal = document.getElementById('sum_sub_val');
   const txListEl = document.getElementById('transaction_list');
 
   const inpAmt = document.getElementById('inp_amt');
@@ -84,6 +96,8 @@
   let activeAndamRef = null;
   let activeCasherRef = null;
   let isSaving = false;
+  // Filter state: 'current' (1st to last day of current month), 'date' (selected month/range), 'all'
+  let filterMode = 'current';
 
   // Restore last USD rate if available
   try {
@@ -281,9 +295,106 @@
     }
   }
 
-  function renderList(data) {
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function normalizeDigits(str) {
+    return String(str == null ? '' : str)
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  }
+
+  function parseItemDate(tarex) {
+    const clean = normalizeDigits(tarex).trim();
+    if (!clean) return null;
+
+    // Match YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD
+    let m = clean.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+    if (m) {
+      const y = Number(m[1]);
+      const mo = Number(m[2]);
+      const d = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return y + '-' + pad2(mo) + '-' + pad2(d);
+      }
+    }
+
+    // Match DD/MM/YYYY, D/M/YY, DD-MM-YYYY (default en-GB / Sketchware format)
+    m = clean.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+    if (m) {
+      const d = Number(m[1]);
+      const mo = Number(m[2]);
+      let y = Number(m[3]);
+      if (y < 100) y += 2000;
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return y + '-' + pad2(mo) + '-' + pad2(d);
+      }
+    }
+
+    return null;
+  }
+
+  function getMonthBounds(year, month1Based) {
+    const lastDay = new Date(year, month1Based, 0).getDate();
+    const mm = pad2(month1Based);
+    return {
+      from: year + '-' + mm + '-01',
+      to: year + '-' + mm + '-' + pad2(lastDay),
+      monthValue: year + '-' + mm,
+      lastDay,
+      label: 'مانگی ' + mm + '/' + year + ' (1 تا ' + lastDay + ')',
+    };
+  }
+
+  function getCurrentMonthBounds() {
+    const now = new Date();
+    return getMonthBounds(now.getFullYear(), now.getMonth() + 1);
+  }
+
+  function setFilterMode(mode) {
+    filterMode = mode;
+    filterMonthBtn.classList.toggle('active', mode === 'current');
+    filterDateBtn.classList.toggle('active', mode === 'date');
+    filterAllBtn.classList.toggle('active', mode === 'all');
+    dateFilterPanel.classList.toggle('hidden', mode !== 'date');
+
+    if (mode === 'date' && !filterFromDate.value && !filterToDate.value) {
+      const bounds = getCurrentMonthBounds();
+      filterMonthInput.value = bounds.monthValue;
+      filterFromDate.value = bounds.from;
+      filterToDate.value = bounds.to;
+    }
+
+    applySearchFilter();
+  }
+
+  function matchesSearch(item, qLower, qCompact) {
+    if (!qLower) return true;
+    const name = normalizeDigits(item.name || '').toLowerCase();
+    const wasf = normalizeDigits(item.wasf || '').toLowerCase();
+    const tarex = normalizeDigits(item.tarex || '').toLowerCase();
+    if (name.includes(qLower) || wasf.includes(qLower) || tarex.includes(qLower)) {
+      return true;
+    }
+    const rawAmt = normalizeDigits(item.para || '').replace(/[,\s٬٫]/g, '');
+    const fmtAmt = (Number(item.para) || 0).toLocaleString().toLowerCase();
+    const fmtCompact = fmtAmt.replace(/[,\s٬٫]/g, '');
+    if (qCompact && (rawAmt.includes(qCompact) || fmtCompact.includes(qCompact))) {
+      return true;
+    }
+    return fmtAmt.includes(qLower);
+  }
+
+  function renderList(data, canOfferShowAll) {
     if (!data.length) {
-      txListEl.innerHTML = '<div class="tx-empty">هیچ مامەڵەیەک نەدۆزرایەوە</div>';
+      txListEl.innerHTML =
+        '<div class="tx-empty">' +
+        '<div>هیچ مامەڵەیەک نەدۆزرایەوە</div>' +
+        (canOfferShowAll
+          ? '<button type="button" class="tx-empty-btn" data-action="show-all">پیشاندانی هەموو مێژوو</button>'
+          : '') +
+        '</div>';
       return;
     }
 
@@ -293,7 +404,7 @@
         const name = escapeHtml(item.name || '');
         const tarex = escapeHtml(item.tarex || '');
         const wasf = escapeHtml(item.wasf || '');
-        const amt = Number(item.para || 0).toLocaleString();
+        const amt = (Number(item.para) || 0).toLocaleString();
         return `
           <article class="tx-card${isExpense ? ' is-expense' : ''}">
             <div class="tx-info">
@@ -309,18 +420,80 @@
   }
 
   function applySearchFilter() {
-    const q = searchBox.value.trim().toLowerCase();
+    const rawQuery = searchBox.value.trim();
+    clearSearchBtn.classList.toggle('hidden', rawQuery.length === 0);
+
+    const qLower = normalizeDigits(rawQuery).toLowerCase();
+    const qCompact = qLower.replace(/[,\s٬٫]/g, '');
     const newestFirst = transactionData.slice().reverse();
-    if (!q) {
-      renderList(newestFirst);
-      return;
+
+    let rangeFrom = '';
+    let rangeTo = '';
+    let statusLabel = '';
+    let canOfferShowAll = false;
+
+    if (filterMode === 'current') {
+      if (rawQuery.length > 0) {
+        // Searching from the default view checks ALL history so older amounts/names/notes are immediately found
+        statusLabel = 'ئەنجامی گەڕان (هەموو مێژوو)';
+        canOfferShowAll = false;
+      } else {
+        const bounds = getCurrentMonthBounds();
+        rangeFrom = bounds.from;
+        rangeTo = bounds.to;
+        statusLabel = bounds.label;
+        canOfferShowAll = true;
+      }
+    } else if (filterMode === 'date') {
+      rangeFrom = filterFromDate.value || '';
+      rangeTo = filterToDate.value || '';
+      if (rangeFrom && rangeTo && rangeFrom > rangeTo) {
+        const tmp = rangeFrom;
+        rangeFrom = rangeTo;
+        rangeTo = tmp;
+      }
+      if (rangeFrom && rangeTo) {
+        statusLabel = rangeFrom + ' تا ' + rangeTo;
+      } else if (rangeFrom) {
+        statusLabel = 'لە ' + rangeFrom + ' بەدواوە';
+      } else if (rangeTo) {
+        statusLabel = 'تا ' + rangeTo;
+      } else {
+        statusLabel = 'هەموو مێژوو';
+      }
+      canOfferShowAll = true;
+    } else {
+      statusLabel = rawQuery.length > 0 ? 'ئەنجامی گەڕان (هەموو مێژوو)' : 'هەموو مێژوو';
+      canOfferShowAll = false;
     }
-    const filtered = newestFirst.filter((i) => {
-      const name = String(i.name || '').toLowerCase();
-      const wasf = String(i.wasf || '').toLowerCase();
-      return name.includes(q) || wasf.includes(q);
+
+    const filtered = newestFirst.filter((item) => {
+      if (rangeFrom || rangeTo) {
+        const itemKey = parseItemDate(item.tarex);
+        if (!itemKey) return false;
+        if (rangeFrom && itemKey < rangeFrom) return false;
+        if (rangeTo && itemKey > rangeTo) return false;
+      }
+      return matchesSearch(item, qLower, qCompact);
     });
-    renderList(filtered);
+
+    let totalAdd = 0;
+    let totalSub = 0;
+    filtered.forEach((item) => {
+      const val = Number(item.para) || 0;
+      if (item.color === 'سحب') {
+        totalSub += val;
+      } else {
+        totalAdd += val;
+      }
+    });
+
+    filterStatusLabel.textContent = statusLabel;
+    txCountBadge.textContent = filtered.length.toLocaleString() + ' مامەڵە';
+    sumAddVal.textContent = Math.round(totalAdd).toLocaleString();
+    sumSubVal.textContent = Math.round(totalSub).toLocaleString();
+
+    renderList(filtered, canOfferShowAll);
   }
 
   function loadDashboard(uid) {
@@ -498,6 +671,43 @@
   });
 
   searchBox.addEventListener('input', applySearchFilter);
+
+  clearSearchBtn.addEventListener('click', () => {
+    searchBox.value = '';
+    searchBox.focus();
+    applySearchFilter();
+  });
+
+  filterMonthBtn.addEventListener('click', () => setFilterMode('current'));
+  filterDateBtn.addEventListener('click', () => setFilterMode('date'));
+  filterAllBtn.addEventListener('click', () => setFilterMode('all'));
+
+  filterMonthInput.addEventListener('change', () => {
+    const val = filterMonthInput.value;
+    const m = val && val.match(/^(\d{4})-(\d{2})$/);
+    if (!m) return;
+    const bounds = getMonthBounds(Number(m[1]), Number(m[2]));
+    filterFromDate.value = bounds.from;
+    filterToDate.value = bounds.to;
+    applySearchFilter();
+  });
+
+  filterFromDate.addEventListener('change', () => {
+    filterMonthInput.value = '';
+    applySearchFilter();
+  });
+
+  filterToDate.addEventListener('change', () => {
+    filterMonthInput.value = '';
+    applySearchFilter();
+  });
+
+  txListEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="show-all"]');
+    if (btn) {
+      setFilterMode('all');
+    }
+  });
 
   btnAdd.addEventListener('click', () => saveRecord('مضاف'));
   btnWithdraw.addEventListener('click', () => saveRecord('سحب'));
