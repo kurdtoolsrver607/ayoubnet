@@ -2,5 +2,6 @@
   "name": "Ayoub Social",
   "description": "پلاتفۆرمی فەرمی ئەیوب سۆشیاڵ بۆ خزمەتگوزارییەکانی بازرگانی، وێبسایت، ئەپ، دیزاین و زیرەکی دەستکرد.",
   "permissions": [],
-  "capabilities": []
+  "capabilities": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

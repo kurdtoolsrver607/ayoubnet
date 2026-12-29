@@ -23,6 +23,9 @@
   const LS_SESSION_CACHE = 'hisaby_session_cache_v1';
   const LS_TX_CACHE_PREFIX = 'hisaby_tx_cache_v1_';
   const LS_QUEUE_PREFIX = 'hisaby_offline_queue_v1_';
+  const LS_GOALS_PREFIX = 'hisaby_goals_v1_';
+  const LS_BUDGET_PREFIX = 'hisaby_budget_v1_';
+  const DEFAULT_MONTHLY_BUDGET = 1000000;
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 
   // Isolated named app instance prevents conflicts if embedded alongside another Firebase app
@@ -96,23 +99,43 @@
   const btnWithdraw = document.getElementById('btn_withdraw');
   const toastRoot = document.getElementById('toast_root');
 
-  // Receipt OCR Modal refs
+  // Receipt AI Vision & OCR Modal refs
   const receiptCameraInput = document.getElementById('receipt_camera_input');
   const receiptGalleryInput = document.getElementById('receipt_gallery_input');
   const receiptModal = document.getElementById('receipt_modal');
   const receiptModalClose = document.getElementById('receipt_modal_close');
   const ocrPickView = document.getElementById('ocr_pick_view');
   const ocrLoadingView = document.getElementById('ocr_loading_view');
+  const ocrErrorView = document.getElementById('ocr_error_view');
   const ocrResultView = document.getElementById('ocr_result_view');
   const ocrOpenCameraBtn = document.getElementById('ocr_open_camera_btn');
   const ocrOpenGalleryBtn = document.getElementById('ocr_open_gallery_btn');
   const ocrPreviewImg = document.getElementById('ocr_preview_img');
   const ocrProgressFill = document.getElementById('ocr_progress_fill');
   const ocrProgressText = document.getElementById('ocr_progress_text');
+  const ocrErrorTitle = document.getElementById('ocr_error_title');
+  const ocrErrorMsg = document.getElementById('ocr_error_msg');
+  const ocrRetryAiBtn = document.getElementById('ocr_retry_ai_btn');
+  const ocrLocalFallbackBtn = document.getElementById('ocr_local_fallback_btn');
+  const ocrErrorRescanBtn = document.getElementById('ocr_error_rescan_btn');
+  const ocrEnginePill = document.getElementById('ocr_engine_pill');
+  const ocrConfidenceText = document.getElementById('ocr_confidence_text');
+  const ocrNotReceiptWarn = document.getElementById('ocr_not_receipt_warn');
   const ocrCurrencyWarn = document.getElementById('ocr_currency_warn');
+  const ocrMathBanner = document.getElementById('ocr_math_banner');
+  const ocrMathBannerText = document.getElementById('ocr_math_banner_text');
+  const ocrUseCalcBtn = document.getElementById('ocr_use_calc_btn');
   const ocrStoreInput = document.getElementById('ocr_store_input');
+  const ocrDateInput = document.getElementById('ocr_date_input');
   const ocrTotalInput = document.getElementById('ocr_total_input');
-  const ocrItemsInput = document.getElementById('ocr_items_input');
+  const ocrDiscountInput = document.getElementById('ocr_discount_input');
+  const ocrTaxInput = document.getElementById('ocr_tax_input');
+  const ocrItemsCount = document.getElementById('ocr_items_count');
+  const ocrAddItemBtn = document.getElementById('ocr_add_item_btn');
+  const ocrItemsEditor = document.getElementById('ocr_items_editor');
+  const ocrItemsSumVal = document.getElementById('ocr_items_sum_val');
+  const ocrAiNote = document.getElementById('ocr_ai_note');
+  const ocrRawDetails = document.getElementById('ocr_raw_details');
   const ocrRawText = document.getElementById('ocr_raw_text');
   const ocrFillOnlyBtn = document.getElementById('ocr_fill_only_btn');
   const ocrSaveExpenseBtn = document.getElementById('ocr_save_expense_btn');
@@ -122,6 +145,58 @@
   const iosInstallModal = document.getElementById('ios_install_modal');
   const iosModalClose = document.getElementById('ios_modal_close');
   const iosModalOk = document.getElementById('ios_modal_ok');
+
+  // View Switcher, Savings Jars & Spending Guardian refs
+  const tabWalletBtn = document.getElementById('tab_wallet_btn');
+  const tabSavingsBtn = document.getElementById('tab_savings_btn');
+  const walletView = document.getElementById('wallet_view');
+  const savingsView = document.getElementById('savings_view');
+  const bottomDock = document.getElementById('bottom_dock');
+  const quickSavingsJump = document.getElementById('quick_savings_jump');
+  const cardSavingsTotal = document.getElementById('card_savings_total');
+  const walletBudgetAlert = document.getElementById('wallet_budget_alert');
+  const walletBudgetAlertText = document.getElementById('wallet_budget_alert_text');
+
+  const netWorthVal = document.getElementById('net_worth_val');
+  const lockedSavingsVal = document.getElementById('locked_savings_val');
+  const guardianStatusText = document.getElementById('guardian_status_text');
+  const editBudgetBtn = document.getElementById('edit_budget_btn');
+  const budgetFill = document.getElementById('budget_fill');
+  const budgetSpentLabel = document.getElementById('budget_spent_label');
+  const budgetPctLabel = document.getElementById('budget_pct_label');
+  const gmTodayVal = document.getElementById('gm_today_val');
+  const gmAvgVal = document.getElementById('gm_avg_val');
+  const gmLeftVal = document.getElementById('gm_left_val');
+  const gmBiggestExpense = document.getElementById('gm_biggest_expense');
+  const newGoalBtn = document.getElementById('new_goal_btn');
+  const savingsGoalsList = document.getElementById('savings_goals_list');
+
+  // Goal Create/Edit Modal
+  const goalModal = document.getElementById('goal_modal');
+  const goalModalTitle = document.getElementById('goal_modal_title');
+  const goalModalClose = document.getElementById('goal_modal_close');
+  const goalForm = document.getElementById('goal_form');
+  const goalIconPicker = document.getElementById('goal_icon_picker');
+  const goalNameInput = document.getElementById('goal_name_input');
+  const goalTargetInput = document.getElementById('goal_target_input');
+  const goalDeleteBtn = document.getElementById('goal_delete_btn');
+
+  // Goal Deposit / Transfer / Return Modal
+  const goalTxModal = document.getElementById('goal_tx_modal');
+  const goalTxTitle = document.getElementById('goal_tx_title');
+  const goalTxClose = document.getElementById('goal_tx_close');
+  const goalTxModeHint = document.getElementById('goal_tx_mode_hint');
+  const goalTxAmount = document.getElementById('goal_tx_amount');
+  const goalTxNote = document.getElementById('goal_tx_note');
+  const goalTxPreviewFill = document.getElementById('goal_tx_preview_fill');
+  const goalTxPreviewText = document.getElementById('goal_tx_preview_text');
+  const goalTxSubmitBtn = document.getElementById('goal_tx_submit_btn');
+
+  // Budget Modal
+  const budgetModal = document.getElementById('budget_modal');
+  const budgetModalClose = document.getElementById('budget_modal_close');
+  const budgetLimitInput = document.getElementById('budget_limit_input');
+  const budgetSaveBtn = document.getElementById('budget_save_btn');
 
   // State
   let currentUid = null;
@@ -143,6 +218,20 @@
   let deferredInstallPrompt = null;
   let tesseractLoadPromise = null;
   let isScanning = false;
+  let lastReceiptFile = null;
+  let ocrItemsState = [];
+  let ocrCurrentCurrency = 'IQD';
+  let ocrCalculatedTotal = 0;
+  let activeView = 'wallet'; // 'wallet' | 'savings'
+  let savingsGoals = [];
+  let monthlyBudget = DEFAULT_MONTHLY_BUDGET;
+  let editingGoalId = null;
+  let selectedGoalIcon = '💰';
+  let pendingDeleteGoalId = null;
+  let txGoalId = null;
+  let txGoalMode = 'wallet'; // 'wallet' | 'cash' | 'return'
+  let expandedGoalLogs = new Set();
+  let lastGoalAnim = null;
 
   // Restore last USD rate
   try {
@@ -309,8 +398,17 @@
     return serverBalance + delta;
   }
 
+  function getTotalLockedSavings() {
+    return savingsGoals.reduce((sum, g) => sum + (Number(g.saved) || 0), 0);
+  }
+
   function updateBalanceDisplay() {
-    balanceEl.textContent = Math.round(getEffectiveBalance()).toLocaleString() + ' IQD';
+    const spendable = getEffectiveBalance();
+    const locked = getTotalLockedSavings();
+    balanceEl.textContent = Math.round(spendable).toLocaleString() + ' IQD';
+    cardSavingsTotal.textContent = Math.round(locked).toLocaleString() + ' IQD';
+    lockedSavingsVal.textContent = Math.round(locked).toLocaleString() + ' IQD';
+    netWorthVal.textContent = Math.round(spendable + locked).toLocaleString() + ' IQD';
   }
 
   function updateSyncBanner() {
@@ -655,18 +753,19 @@
     txListEl.innerHTML = data
       .map((item) => {
         const isExpense = item.color === 'سحب';
+        const isSavingsTx = /^(دەخیلە:|گەڕاندنەوە لە دەخیلە:)/.test(String(item.name || ''));
         const isPending = Boolean(item.pendingSync);
         const name = escapeHtml(item.name || '');
         const tarex = escapeHtml(item.tarex || '');
         const wasf = escapeHtml(item.wasf || '');
         const amt = (Number(item.para) || 0).toLocaleString();
         return `
-          <article class="tx-card${isExpense ? ' is-expense' : ''}${isPending ? ' is-pending' : ''}">
+          <article class="tx-card${isExpense ? ' is-expense' : ''}${isSavingsTx ? ' is-savings' : ''}${isPending ? ' is-pending' : ''}">
             <div class="tx-info">
               <h4 class="tx-name">${name}</h4>
               <p class="tx-date">${tarex}</p>
               ${wasf ? `<p class="tx-note">${wasf}</p>` : ''}
-              ${isPending ? '<span class="tx-pending-badge">چاوەڕێی ئینتەرنێت (Sync)</span>' : ''}
+              ${isPending ? '<span class="tx-pending-meta">چاوەڕێی ئینتەرنێت (Sync)</span>' : ''}
             </div>
             <div class="tx-amount">${amt}</div>
           </article>
@@ -749,6 +848,466 @@
     sumSubVal.textContent = Math.round(totalSub).toLocaleString();
 
     renderList(filtered, canOfferShowAll);
+    updateSpendingGuardian();
+  }
+
+  // ---------- Savings Jars (Daxela) & Living Liquid-Gold Progress ----------
+  function lerp(a, b, t) {
+    return Math.round(a + (b - a) * t);
+  }
+
+  function lerpRgb(c1, c2, t) {
+    return 'rgb(' + lerp(c1[0], c2[0], t) + ',' + lerp(c1[1], c2[1], t) + ',' + lerp(c1[2], c2[2], t) + ')';
+  }
+
+  // Smoothly shifts from ocean blue -> emerald -> amber -> radiant metallic gold as fill approaches 100%
+  function getLiquidStyle(pct) {
+    const p = Math.max(0, Math.min(100, pct));
+    const blueA = [14, 165, 233];
+    const blueB = [37, 99, 235];
+    const tealA = [16, 185, 129];
+    const tealB = [6, 182, 212];
+    const amberA = [217, 155, 16];
+    const amberB = [250, 204, 21];
+    const goldA = [245, 158, 11];
+    const goldB = [255, 224, 71];
+    const royalGoldC = [255, 243, 176];
+
+    let start;
+    let end;
+    let glow;
+    let textCol;
+
+    if (p < 35) {
+      const t = p / 35;
+      start = lerpRgb(blueA, tealA, t);
+      end = lerpRgb(blueB, tealB, t);
+      glow = '0 0 14px rgba(14, 165, 233, 0.35)';
+      textCol = '#0369a1';
+    } else if (p < 65) {
+      const t = (p - 35) / 30;
+      start = lerpRgb(tealA, amberA, t);
+      end = lerpRgb(tealB, amberB, t);
+      glow = '0 0 16px rgba(245, 158, 11, 0.38)';
+      textCol = '#b45309';
+    } else if (p < 100) {
+      const t = (p - 65) / 35;
+      start = lerpRgb(amberA, goldA, t);
+      end = lerpRgb(amberB, goldB, t);
+      glow = '0 0 22px rgba(250, 204, 21, 0.55)';
+      textCol = '#a16207';
+    } else {
+      return {
+        bg:
+          'linear-gradient(90deg, rgb(' +
+          goldA.join(',') +
+          ') 0%, rgb(' +
+          goldB.join(',') +
+          ') 55%, rgb(' +
+          royalGoldC.join(',') +
+          ') 100%)',
+        glow: '0 0 28px rgba(234, 179, 8, 0.72)',
+        textCol: '#92400e',
+      };
+    }
+
+    return {
+      bg: 'linear-gradient(90deg, ' + start + ' 0%, ' + end + ' 100%)',
+      glow,
+      textCol,
+    };
+  }
+
+  function loadSavingsState(uid) {
+    if (!uid) {
+      savingsGoals = [];
+      monthlyBudget = DEFAULT_MONTHLY_BUDGET;
+      return;
+    }
+    const localGoals = readJsonStorage(LS_GOALS_PREFIX + uid, []);
+    savingsGoals = Array.isArray(localGoals) ? localGoals : [];
+    const localBudget = Number(readJsonStorage(LS_BUDGET_PREFIX + uid, DEFAULT_MONTHLY_BUDGET));
+    monthlyBudget = Number.isFinite(localBudget) && localBudget >= 0 ? localBudget : DEFAULT_MONTHLY_BUDGET;
+
+    // Best-effort remote sync from daxela/{uid}/web_goals (silently stays local if rules block it)
+    if (navigator.onLine) {
+      try {
+        db.ref('daxela/' + uid + '/web_savings')
+          .once('value')
+          .then((snap) => {
+            const val = snap.val();
+            if (val && typeof val === 'object') {
+              if (Array.isArray(val.goals) && val.goals.length && !savingsGoals.length) {
+                savingsGoals = val.goals;
+                writeJsonStorage(LS_GOALS_PREFIX + uid, savingsGoals);
+                updateBalanceDisplay();
+                renderSavingsGoals();
+              }
+              if (Number(val.budget) > 0 && monthlyBudget === DEFAULT_MONTHLY_BUDGET) {
+                monthlyBudget = Number(val.budget);
+                writeJsonStorage(LS_BUDGET_PREFIX + uid, monthlyBudget);
+                updateSpendingGuardian();
+              }
+            }
+          })
+          .catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  function persistSavingsState() {
+    if (!currentUid) return;
+    writeJsonStorage(LS_GOALS_PREFIX + currentUid, savingsGoals);
+    writeJsonStorage(LS_BUDGET_PREFIX + currentUid, monthlyBudget);
+    if (navigator.onLine) {
+      try {
+        db.ref('daxela/' + currentUid + '/web_savings')
+          .set({ goals: savingsGoals, budget: monthlyBudget, updatedAt: Date.now() })
+          .catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  function switchView(view) {
+    activeView = view;
+    const isSavings = view === 'savings';
+    tabWalletBtn.classList.toggle('active', !isSavings);
+    tabWalletBtn.setAttribute('aria-selected', !isSavings ? 'true' : 'false');
+    tabSavingsBtn.classList.toggle('active', isSavings);
+    tabSavingsBtn.setAttribute('aria-selected', isSavings ? 'true' : 'false');
+    walletView.classList.toggle('hidden', isSavings);
+    savingsView.classList.toggle('hidden', !isSavings);
+    bottomDock.classList.toggle('hidden', isSavings);
+    mainScreen.classList.toggle('in-savings', isSavings);
+    if (isSavings) {
+      updateSpendingGuardian();
+      renderSavingsGoals();
+    }
+  }
+
+  // ---------- Smart Spending Guardian ----------
+  function updateSpendingGuardian() {
+    const now = new Date();
+    const todayKey = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    const bounds = getCurrentMonthBounds();
+    const dayOfMonth = Math.max(1, now.getDate());
+
+    let todaySpent = 0;
+    let monthSpent = 0;
+    let biggest = null;
+
+    const allTx = getMergedTransactions();
+    allTx.forEach((item) => {
+      if (item.color !== 'سحب') return;
+      // Exclude internal savings jar lock-ups so saving money is never flagged as spending
+      if (/^دەخیلە:/.test(String(item.name || ''))) return;
+
+      const amt = Number(item.para) || 0;
+      const dKey = parseItemDate(item.tarex);
+      if (dKey === todayKey) todaySpent += amt;
+      if (dKey && dKey >= bounds.from && dKey <= bounds.to) {
+        monthSpent += amt;
+        if (!biggest || amt > biggest.amount) {
+          biggest = { name: String(item.name || 'مەسرەف'), amount: amt };
+        }
+      }
+    });
+
+    const dailyAvg = Math.round(monthSpent / dayOfMonth);
+    const budget = Number(monthlyBudget) || 0;
+    const pct = budget > 0 ? Math.min(100, Math.round((monthSpent / budget) * 100)) : 0;
+    const rawPct = budget > 0 ? Math.round((monthSpent / budget) * 100) : 0;
+    const remaining = Math.max(0, budget - monthSpent);
+
+    gmTodayVal.textContent = Math.round(todaySpent).toLocaleString();
+    gmAvgVal.textContent = dailyAvg.toLocaleString();
+    gmLeftVal.textContent = budget > 0 ? Math.round(remaining).toLocaleString() : '—';
+    budgetSpentLabel.textContent =
+      'سەرفکراو: ' + Math.round(monthSpent).toLocaleString() + (budget > 0 ? ' / ' + Math.round(budget).toLocaleString() : '') + ' IQD';
+    budgetPctLabel.textContent = budget > 0 ? rawPct + '%' : 'بودجە دیاری نەکراوە';
+
+    budgetFill.style.width = (budget > 0 ? pct : 0) + '%';
+    budgetFill.classList.remove('warn', 'danger');
+    guardianStatusText.classList.remove('warn', 'danger');
+    walletBudgetAlert.classList.add('hidden');
+    walletBudgetAlert.classList.remove('danger');
+
+    if (budget <= 0) {
+      guardianStatusText.textContent = 'سنوورێک دابنێ بۆ چاودێریکردنی مەسرەفیات';
+    } else if (rawPct >= 90) {
+      budgetFill.classList.add('danger');
+      guardianStatusText.classList.add('danger');
+      guardianStatusText.textContent =
+        rawPct >= 100
+          ? 'ئاگادارکردنەوە: بودجەی مانگانەت تێپەڕاندووە!'
+          : 'ئاگادارکردنەوە: زۆر نزیکیت لە تەواوبوونی بودجە!';
+      walletBudgetAlert.classList.remove('hidden');
+      walletBudgetAlert.classList.add('danger');
+      walletBudgetAlertText.textContent =
+        'ئاگادارکردنەوە: ' + rawPct + '%ـی بودجەی مانگانەت سەرفکردووە!';
+    } else if (rawPct >= 65) {
+      budgetFill.classList.add('warn');
+      guardianStatusText.classList.add('warn');
+      guardianStatusText.textContent = 'ئاگاداربە: نزیکیت لە سنووری بودجەی مانگانە';
+      if (rawPct >= 70) {
+        walletBudgetAlert.classList.remove('hidden');
+        walletBudgetAlertText.textContent =
+          'ئاگاداری مەسرەفیات: ' + rawPct + '%ـی بودجەی مانگانەت بەکارهێناوە';
+      }
+    } else {
+      guardianStatusText.textContent = 'خەرجییەکانت لە ژێر کۆنتڕۆڵدان ✓';
+    }
+
+    if (biggest) {
+      gmBiggestExpense.textContent =
+        'گەورەترین مەسرەفی ئەم مانگە: ' + biggest.name + ' (' + Math.round(biggest.amount).toLocaleString() + ' IQD)';
+      gmBiggestExpense.classList.remove('hidden');
+    } else {
+      gmBiggestExpense.classList.add('hidden');
+    }
+  }
+
+  function spawnSparkles(container, count) {
+    for (let i = 0; i < count; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'jar-spark';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const dist = 34 + Math.random() * 54;
+      sp.style.left = 20 + Math.random() * 60 + '%';
+      sp.style.top = '50%';
+      sp.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+      sp.style.setProperty('--dy', Math.round(Math.sin(angle) * dist - 14) + 'px');
+      container.appendChild(sp);
+      setTimeout(() => sp.remove(), 1000);
+    }
+  }
+
+  function renderSavingsGoals() {
+    if (!savingsGoals.length) {
+      savingsGoalsList.innerHTML =
+        '<div class="tx-empty">' +
+        '<div>هێشتا هیچ دەخیلەیەکت دروست نەکردووە. دەخیلە دروستبکە بۆ نموونە لەسەر 5,000,000 و پارە لە باڵانستەوە تحویل بکە تاوەکو بە هەڵە سەرف نەکرێت.</div>' +
+        '<button type="button" class="tx-empty-btn" data-action="create-first-goal">+ دروستکردنی یەکەم دەخیلە</button>' +
+        '</div>';
+      return;
+    }
+
+    savingsGoalsList.innerHTML = savingsGoals
+      .map((goal) => {
+        const target = Math.max(1, Number(goal.target) || 1);
+        const saved = Math.max(0, Number(goal.saved) || 0);
+        const rawPct = Math.round((saved / target) * 100);
+        const barPct = Math.min(100, (saved / target) * 100);
+        const remaining = Math.max(0, target - saved);
+        const liquid = getLiquidStyle(rawPct);
+        const isComplete = saved >= target;
+        const isNearGold = rawPct >= 65 && !isComplete;
+        const isExpanded = expandedGoalLogs.has(goal.id);
+        const logs = Array.isArray(goal.logs) ? goal.logs.slice().reverse().slice(0, 8) : [];
+
+        return `
+          <article class="jar-card${isNearGold ? ' is-gold-near' : ''}${isComplete ? ' is-complete' : ''}" data-goal-id="${escapeHtml(goal.id)}">
+            <div class="jar-top">
+              <div class="jar-title-group">
+                <span class="jar-icon">${escapeHtml(goal.icon || '💰')}</span>
+                <div style="min-width:0">
+                  <h4 class="jar-name">${escapeHtml(goal.name || 'دەخیلە')}</h4>
+                  <p class="jar-target-sub">ئامانج: ${Math.round(target).toLocaleString()} IQD</p>
+                </div>
+              </div>
+              <div class="jar-pct" style="color:${liquid.textCol}">${isComplete ? '🎉 ' + rawPct + '%' : rawPct + '%'}</div>
+            </div>
+
+            <div class="jar-progress-shell">
+              <div class="jar-progress-track">
+                <div
+                  class="jar-progress-fill"
+                  style="width:${barPct.toFixed(1)}%;background:${liquid.bg};box-shadow:${liquid.glow}"
+                >
+                  <span class="jar-bubbles" aria-hidden="true">
+                    <span class="jar-bubble" style="left:18%"></span>
+                    <span class="jar-bubble" style="left:52%"></span>
+                    <span class="jar-bubble" style="left:82%"></span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="jar-meta-line">
+              <span class="jar-saved-val">${Math.round(saved).toLocaleString()} IQD</span>
+              <span>${isComplete ? 'پڕبووەوە! پیرۆزە' : 'ماوە: ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
+            </div>
+
+            <div class="jar-actions">
+              <button type="button" class="jar-btn jar-btn-add" data-goal-action="deposit" data-id="${escapeHtml(goal.id)}">+ تێکردن</button>
+              <button type="button" class="jar-btn jar-btn-return" data-goal-action="return" data-id="${escapeHtml(goal.id)}">گەڕاندنەوە</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="logs" data-id="${escapeHtml(goal.id)}" title="مێژوو">📜</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="edit" data-id="${escapeHtml(goal.id)}" title="دەستکاری">✏️</button>
+            </div>
+
+            ${
+              isExpanded
+                ? `<div class="jar-logs">${
+                    logs.length
+                      ? logs
+                          .map((lg) => {
+                            const ret = lg.mode === 'return';
+                            const label =
+                              lg.mode === 'wallet'
+                                ? 'لە باڵانسەوە'
+                                : lg.mode === 'cash'
+                                ? 'پارەی دەرەکی'
+                                : 'گەڕاندنەوە';
+                            return `<div class="jar-log-item">
+                              <span>${escapeHtml(label)}${lg.note ? ' · ' + escapeHtml(lg.note) : ''} · ${escapeHtml(lg.tarex || '')}</span>
+                              <span class="jar-log-amt${ret ? ' is-return' : ''}">${ret ? '-' : '+'}${Math.round(Number(lg.amount) || 0).toLocaleString()}</span>
+                            </div>`;
+                          })
+                          .join('')
+                      : '<div class="jar-log-item"><span>هێشتا هیچ تێکردنێک نییە</span></div>'
+                  }</div>`
+                : ''
+            }
+          </article>
+        `;
+      })
+      .join('');
+
+    // Play deposit-triggered living animation if one was just queued
+    if (lastGoalAnim) {
+      const anim = lastGoalAnim;
+      lastGoalAnim = null;
+      const card = savingsGoalsList.querySelector('[data-goal-id="' + anim.goalId + '"]');
+      if (card) {
+        const shell = card.querySelector('.jar-progress-shell');
+        const fill = card.querySelector('.jar-progress-fill');
+        const jump = Math.abs(anim.nextPct - anim.prevPct);
+
+        if (fill) {
+          const oldStyle = getLiquidStyle(anim.prevPct);
+          fill.style.transition = 'none';
+          fill.style.width = Math.min(100, anim.prevPct).toFixed(1) + '%';
+          fill.style.background = oldStyle.bg;
+          void fill.offsetWidth; // force reflow so smooth liquid fill animates cleanly!
+          const nextStyle = getLiquidStyle(anim.nextPct);
+          fill.style.transition = '';
+          fill.style.width = Math.min(100, anim.nextPct).toFixed(1) + '%';
+          fill.style.background = nextStyle.bg;
+          fill.style.boxShadow = nextStyle.glow;
+        }
+
+        if (anim.nextPct >= 100 && anim.prevPct < 100 && !anim.isReturn) {
+          card.classList.add('splash-complete', 'splash-surge');
+          if (shell) spawnSparkles(shell, 14);
+        } else if (jump >= 20 && !anim.isReturn) {
+          card.classList.add('splash-surge');
+          if (shell) spawnSparkles(shell, 9);
+        } else if (jump >= 5 && !anim.isReturn) {
+          card.classList.add('splash-wave');
+          if (shell) spawnSparkles(shell, 4);
+        } else {
+          card.classList.add('splash-gentle');
+        }
+
+        if (shell) {
+          const badge = document.createElement('span');
+          badge.className = 'jar-float-delta' + (anim.isReturn ? ' is-return' : '');
+          badge.textContent = (anim.isReturn ? '-' : '+') + Math.round(anim.delta).toLocaleString() + ' IQD';
+          shell.appendChild(badge);
+          setTimeout(() => badge.remove(), 1400);
+        }
+
+        setTimeout(() => {
+          card.classList.remove('splash-gentle', 'splash-wave', 'splash-surge', 'splash-complete');
+        }, 1200);
+      }
+    }
+  }
+
+  function openGoalModal(goal) {
+    editingGoalId = goal ? goal.id : null;
+    pendingDeleteGoalId = null;
+    selectedGoalIcon = (goal && goal.icon) || '💰';
+    goalModalTitle.textContent = goal ? 'دەستکاریکردنی دەخیلە' : 'دروستکردنی دەخیلەی نوێ';
+    goalNameInput.value = goal ? goal.name : '';
+    goalTargetInput.value = goal ? String(goal.target) : '';
+    goalDeleteBtn.classList.toggle('hidden', !goal);
+    goalDeleteBtn.textContent = 'سڕینەوە';
+    goalIconPicker.querySelectorAll('.icon-choice').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.icon === selectedGoalIcon);
+    });
+    goalModal.classList.remove('hidden');
+    setTimeout(() => goalNameInput.focus(), 80);
+  }
+
+  function closeGoalModal() {
+    goalModal.classList.add('hidden');
+    editingGoalId = null;
+    pendingDeleteGoalId = null;
+  }
+
+  function updateGoalTxPreview() {
+    const goal = savingsGoals.find((g) => g.id === txGoalId);
+    if (!goal) return;
+    const raw = Number(goalTxAmount.value) || 0;
+    const cur = Number(goal.saved) || 0;
+    const target = Math.max(1, Number(goal.target) || 1);
+    const next = txGoalMode === 'return' ? Math.max(0, cur - raw) : cur + raw;
+    const pct = Math.round((next / target) * 100);
+    const liquid = getLiquidStyle(pct);
+    goalTxPreviewFill.style.width = Math.min(100, (next / target) * 100).toFixed(1) + '%';
+    goalTxPreviewFill.style.background = liquid.bg;
+    goalTxPreviewFill.style.boxShadow = liquid.glow;
+    goalTxPreviewText.textContent =
+      Math.round(next).toLocaleString() + ' / ' + Math.round(target).toLocaleString() + ' IQD (' + pct + '%)';
+  }
+
+  function setGoalTxMode(mode) {
+    txGoalMode = mode;
+    goalTxModal.querySelectorAll('.tx-mode-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.txMode === mode);
+    });
+    if (mode === 'wallet') {
+      goalTxModeHint.textContent =
+        'ئەم بڕە لە باڵانسی سەرەکی دەبڕدرێت و لە ناو دەخیلەکەدا دادەخرێت تاوەکو بە هەڵە سەرف نەکرێت.';
+      goalTxSubmitBtn.textContent = 'تحویل لە باڵانس بۆ دەخیلە';
+    } else if (mode === 'cash') {
+      goalTxModeHint.textContent =
+        'پارەی دەرەکی / کاش ڕاستەوخۆ دەخرێتە ناو دەخیلەکە بەبێ کەمکردنەوەی باڵانسی سەرەکی.';
+      goalTxSubmitBtn.textContent = 'زیادکردن بۆ دەخیلە';
+    } else {
+      goalTxModeHint.textContent =
+        'ئەم بڕە لە دەخیلەکە دەردەهێنرێت و دەگەڕێنرێتەوە سەر باڵانسی سەرەکیت.';
+      goalTxSubmitBtn.textContent = 'گەڕاندنەوە بۆ باڵانسی سەرەکی';
+    }
+    updateGoalTxPreview();
+  }
+
+  function openGoalTxModal(goalId, mode) {
+    const goal = savingsGoals.find((g) => g.id === goalId);
+    if (!goal) return;
+    txGoalId = goalId;
+    goalTxTitle.textContent = (goal.icon || '💰') + ' ' + goal.name;
+    goalTxAmount.value = '';
+    goalTxNote.value = '';
+    setGoalTxMode(mode || 'wallet');
+    goalTxModal.classList.remove('hidden');
+    setTimeout(() => goalTxAmount.focus(), 80);
+  }
+
+  function closeGoalTxModal() {
+    goalTxModal.classList.add('hidden');
+    txGoalId = null;
+  }
+
+  function openBudgetModal() {
+    budgetLimitInput.value = monthlyBudget > 0 ? String(monthlyBudget) : '';
+    budgetModal.classList.remove('hidden');
+    setTimeout(() => budgetLimitInput.focus(), 80);
+  }
+
+  function closeBudgetModal() {
+    budgetModal.classList.add('hidden');
   }
 
   // ---------- Dashboard Data Loading (Firebase + Offline Cache) ----------
@@ -763,9 +1322,11 @@
     }
     syncedTransactions = loadLocalTxCache(uid);
     offlineQueue = loadOfflineQueue(uid);
+    loadSavingsState(uid);
     updateBalanceDisplay();
     updateSyncBanner();
     applySearchFilter();
+    renderSavingsGoals();
 
     // Live Firebase listeners
     activeAndamRef = db.ref('andam/' + uid);
@@ -924,12 +1485,21 @@
     }
   }
 
-  // ---------- Smart Receipt OCR (Arabic, Kurdish, English via Tesseract.js) ----------
+  // ---------- Smart AI Vision Receipt Scanner (+ Explicit Offline Tesseract Fallback) ----------
   function showOcrView(view) {
     ocrPickView.classList.add('hidden');
     ocrLoadingView.classList.add('hidden');
+    ocrErrorView.classList.add('hidden');
     ocrResultView.classList.add('hidden');
     view.classList.remove('hidden');
+  }
+
+  function showOcrError(title, message, allowLocalFallback) {
+    ocrErrorTitle.textContent = title;
+    ocrErrorMsg.textContent = message;
+    ocrLocalFallbackBtn.classList.toggle('hidden', !allowLocalFallback);
+    ocrRetryAiBtn.classList.toggle('hidden', !lastReceiptFile);
+    showOcrView(ocrErrorView);
   }
 
   function openReceiptModal() {
@@ -1188,18 +1758,300 @@
     };
   }
 
-  async function processReceiptFile(file) {
+  // Full-color JPEG resize for AI Vision (keeps faint ink, colors & handwriting crisp)
+  async function compressImageForAi(file) {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('read_failed'));
+      reader.readAsDataURL(file);
+    });
+
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('img_load_failed'));
+      el.src = dataUrl;
+    });
+
+    const maxSide = 1600;
+    const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+    const scale = longest > maxSide ? maxSide / longest : 1;
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const jpegUrl = canvas.toDataURL('image/jpeg', 0.86);
+    const base64 = jpegUrl.replace(/^data:image\/jpeg;base64,/, '');
+    return { previewUrl: jpegUrl, base64, mimeType: 'image/jpeg' };
+  }
+
+  function fmtReceiptNum(n) {
+    const v = Math.round((Number(n) || 0) * 100) / 100;
+    return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+
+  function formatOcrNoteSummary() {
+    const parts = [];
+    for (const it of ocrItemsState) {
+      const name = String(it.name || '').trim();
+      const price = Number(it.lineTotal) || 0;
+      const qty = Number(it.qty) || 1;
+      if (!name && price <= 0) continue;
+      const qtyTag = qty !== 1 ? ' (×' + qty + ')' : '';
+      parts.push('• ' + (name || 'شت') + qtyTag + ': ' + fmtReceiptNum(price));
+    }
+    const discount = Math.max(0, Number(ocrDiscountInput.value) || 0);
+    const tax = Math.max(0, Number(ocrTaxInput.value) || 0);
+    const total = Math.max(0, Number(ocrTotalInput.value) || 0);
+    if (discount > 0) parts.push('داشکاندن: -' + fmtReceiptNum(discount));
+    if (tax > 0) parts.push('باج/خزمەتگوزاری: +' + fmtReceiptNum(tax));
+    if (total > 0) parts.push('کۆی گشتی: ' + fmtReceiptNum(total));
+    return parts.join('\n');
+  }
+
+  function recalculateOcrMath() {
+    const itemsSum = Math.round(
+      ocrItemsState.reduce((sum, it) => sum + Math.max(0, Number(it.lineTotal) || 0), 0) * 100
+    ) / 100;
+    const discount = Math.max(0, Number(ocrDiscountInput.value) || 0);
+    const tax = Math.max(0, Number(ocrTaxInput.value) || 0);
+    const expected = Math.max(0, Math.round((itemsSum - discount + tax) * 100) / 100);
+    const enteredTotal = Math.max(0, Number(ocrTotalInput.value) || 0);
+
+    ocrCalculatedTotal = expected;
+    ocrItemsCount.textContent = String(ocrItemsState.length);
+    ocrItemsSumVal.textContent =
+      fmtReceiptNum(itemsSum) + (ocrCurrentCurrency === 'USD' ? ' $' : ' IQD');
+
+    if (ocrItemsState.length === 0) {
+      ocrMathBanner.classList.add('hidden');
+      return;
+    }
+
+    const diff = Math.round(Math.abs(expected - enteredTotal) * 100) / 100;
+    const tolerance = ocrCurrentCurrency === 'USD' ? 0.05 : 250;
+
+    ocrMathBanner.classList.remove('hidden', 'ok', 'warn');
+    if (enteredTotal > 0 && diff <= tolerance) {
+      ocrMathBanner.classList.add('ok');
+      ocrMathBannerText.textContent = '✓ کۆی گشتی لەگەڵ شتەکان وردە و یەکسانە (' + fmtReceiptNum(expected) + ')';
+      ocrUseCalcBtn.classList.add('hidden');
+    } else {
+      ocrMathBanner.classList.add('warn');
+      ocrMathBannerText.textContent =
+        '⚠ جیاوازی هەیە: حیسابکراو ' +
+        fmtReceiptNum(expected) +
+        ' بەرامبەر کۆی گشتی ' +
+        fmtReceiptNum(enteredTotal);
+      ocrUseCalcBtn.classList.remove('hidden');
+    }
+  }
+
+  function renderOcrItemsEditor() {
+    if (!ocrItemsState.length) {
+      ocrItemsEditor.innerHTML =
+        '<div class="ocr-items-empty">هیچ شتێک زیاد نەکراوە — دەتوانیت لە سەرەوە شت زیاد بکەیت.</div>';
+      recalculateOcrMath();
+      return;
+    }
+
+    ocrItemsEditor.innerHTML = ocrItemsState
+      .map(
+        (it, idx) =>
+          '<div class="ocr-item-row" data-idx="' +
+          idx +
+          '">' +
+          '<input type="text" class="ocr-item-input" data-field="name" value="' +
+          escapeHtml(it.name || '') +
+          '" placeholder="ناوی شت" />' +
+          '<input type="number" class="ocr-item-input ocr-item-num" data-field="qty" min="0.01" step="any" value="' +
+          escapeHtml(String(it.qty != null ? it.qty : 1)) +
+          '" title="دانە" inputmode="decimal" />' +
+          '<input type="number" class="ocr-item-input ocr-item-num" data-field="lineTotal" min="0" step="any" value="' +
+          escapeHtml(String(it.lineTotal != null ? it.lineTotal : 0)) +
+          '" title="نرخی کۆ" inputmode="decimal" />' +
+          '<button type="button" class="ocr-item-del" data-del-idx="' +
+          idx +
+          '" aria-label="سڕینەوە">✕</button>' +
+          '</div>'
+      )
+      .join('');
+
+    recalculateOcrMath();
+  }
+
+  function populateOcrResult(opts) {
+    const isAi = opts.engine === 'ai';
+    ocrEnginePill.textContent = isAi ? '✨ AI Vision — بینینی زیرەک' : '📱 خوێنەری ئۆفڵاین (Tesseract)';
+    ocrEnginePill.classList.toggle('is-local', !isAi);
+
+    if (isAi && opts.confidence) {
+      const confMap = {
+        high: 'دڵنیایی: زۆر بەرز',
+        medium: 'دڵنیایی: مامناوەند',
+        low: 'دڵنیایی: نزم — تکایە بیپشکنە',
+      };
+      ocrConfidenceText.textContent = confMap[opts.confidence] || '';
+    } else {
+      ocrConfidenceText.textContent = isAi ? '' : 'پێویستە نرخەکان بپشکنیت';
+    }
+
+    if (isAi && opts.isReceipt === false) {
+      ocrNotReceiptWarn.textContent =
+        'ئاگاداربە: ئەم وێنەیە وەک وەسڵ یان فاتورە نەبینرا — تکایە وێنەی وەسڵێکی ڕوونتر بگرە.';
+      ocrNotReceiptWarn.classList.remove('hidden');
+    } else {
+      ocrNotReceiptWarn.classList.add('hidden');
+    }
+
+    ocrCurrentCurrency = opts.currency || 'IQD';
+    if (ocrCurrentCurrency === 'USD') {
+      ocrCurrencyWarn.textContent =
+        'ئاگاداربە: ئەم وەسڵە بە دۆلار ($) دیارە؛ تکایە پێش تۆمارکردن بڕەکە بە دینار بگۆڕە یان دڵنیابکەرەوە.';
+      ocrCurrencyWarn.classList.remove('hidden');
+    } else {
+      ocrCurrencyWarn.classList.add('hidden');
+    }
+
+    ocrStoreInput.value = opts.storeName || inpCli.value.trim() || 'مەسرەف / وەسڵ';
+    ocrDateInput.value = opts.receiptDate || '';
+    ocrTotalInput.value = opts.grandTotal > 0 ? String(opts.grandTotal) : '';
+    ocrDiscountInput.value = opts.discount > 0 ? String(opts.discount) : '';
+    ocrTaxInput.value = opts.taxOrService > 0 ? String(opts.taxOrService) : '';
+
+    ocrItemsState = Array.isArray(opts.items)
+      ? opts.items.map((it) => ({
+          name: String(it.name || '').trim(),
+          qty: Number(it.qty) > 0 ? Number(it.qty) : 1,
+          lineTotal: Math.max(0, Number(it.lineTotal) || 0),
+        }))
+      : [];
+
+    if (opts.note) {
+      ocrAiNote.textContent = 'تێبینی AI: ' + opts.note;
+      ocrAiNote.classList.remove('hidden');
+    } else {
+      ocrAiNote.classList.add('hidden');
+    }
+
+    const rawText = opts.rawText || '';
+    ocrRawText.textContent = rawText || formatOcrNoteSummary() || '(پوختە بەردەست نییە)';
+    ocrRawDetails.classList.toggle('hidden', isAi && !rawText);
+
+    renderOcrItemsEditor();
+    showOcrView(ocrResultView);
+  }
+
+  async function processReceiptWithAi(file) {
+    if (!file || isScanning) return;
+    lastReceiptFile = file;
+    isScanning = true;
+    showOcrView(ocrLoadingView);
+    ocrProgressFill.style.width = '14%';
+    ocrProgressText.textContent = 'ئامادەکردنی وێنە بە کوالێتی بەرز...';
+
+    try {
+      const { previewUrl, base64, mimeType } = await compressImageForAi(file);
+      ocrPreviewImg.src = previewUrl;
+
+      if (!navigator.onLine) {
+        showOcrError(
+          'ئینتەرنێت بەردەست نییە',
+          'زیرەکی دەستکرد (AI Vision) پێویستی بە ئینتەرنێت هەیە. دەتوانیت بە ئۆفڵاین خوێنەری ناوخۆیی (Tesseract) بەکاربهێنیت.',
+          true
+        );
+        return;
+      }
+
+      ocrProgressFill.style.width = '42%';
+      ocrProgressText.textContent = 'زیرەکی دەستکرد وەسڵەکە دەبینێت و شتەکان و کۆی گشتی حیساب دەکات...';
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
+      let resp;
+      try {
+        resp = await fetch('/api/scan-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: base64, mimeType }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      // If running on a pure static host without backend API route (e.g., static GitHub Pages)
+      if (resp.status === 404 || resp.status === 405) {
+        showOcrError(
+          'سێرڤەری AI لەم دۆمەینە چالاک نییە',
+          'ئەم لاپەڕە ستاتیکە پەیوەست نەکراوە بە /api/scan-receipt. تکایە ئەپە فەرمییەکە بەکاربهێنە یان بە دوگمەی خوارەوە خوێنەری ناوخۆیی تاقیبکەرەوە.',
+          true
+        );
+        return;
+      }
+
+      ocrProgressFill.style.width = '88%';
+      const data = await resp.json().catch(() => null);
+
+      if (!resp.ok || !data || !data.ok) {
+        const errMsg =
+          (data && data.error) ||
+          'هەڵە لە پەیوەندی لەگەڵ خزمەتگوزاری AI — تکایە کەمێک دواتر هەوڵبدەرەوە.';
+        showOcrError('خوێندنەوەی AI سەرکەوتوو نەبوو', errMsg, true);
+        return;
+      }
+
+      const r = data.receipt || {};
+      ocrProgressFill.style.width = '100%';
+      populateOcrResult({
+        engine: 'ai',
+        isReceipt: r.isReceipt !== false,
+        storeName: r.storeName || '',
+        receiptDate: r.receiptDate || '',
+        currency: r.currency || 'IQD',
+        items: Array.isArray(r.items) ? r.items : [],
+        discount: Number(r.discount) || 0,
+        taxOrService: Number(r.taxOrService) || 0,
+        grandTotal: Number(r.grandTotal) || 0,
+        confidence: r.confidence || 'medium',
+        note: r.notes || '',
+        rawText: '',
+      });
+    } catch (err) {
+      const isAbort = err && err.name === 'AbortError';
+      showOcrError(
+        isAbort ? 'کاتی وەڵامدانەوە تەواو بوو' : 'کێشەی پەیوەندی ڕوویدا',
+        isAbort
+          ? 'خزمەتگوزاری AI درەنگ وەڵامی دایەوە — تکایە دووبارە هەوڵبدەرەوە.'
+          : 'نەتوانرا پەیوەندی بە سێرڤەری AI بکرێت — دڵنیابە لە ئینتەرنێتەکەت یان خوێنەری ئۆفڵاین بەکاربهێنە.',
+        true
+      );
+    } finally {
+      isScanning = false;
+      receiptCameraInput.value = '';
+      receiptGalleryInput.value = '';
+    }
+  }
+
+  // Explicit offline / backup local OCR (Tesseract.js)
+  async function runLocalTesseractOcr(file) {
     if (!file || isScanning) return;
     isScanning = true;
     showOcrView(ocrLoadingView);
     ocrProgressFill.style.width = '8%';
-    ocrProgressText.textContent = 'ئامادەکردنی وێنە...';
+    ocrProgressText.textContent = 'ئامادەکردنی وێنە بۆ خوێنەری ئۆفڵاین...';
 
     try {
       const { previewUrl, processedCanvas } = await preprocessReceiptImage(file);
       ocrPreviewImg.src = previewUrl;
       ocrProgressFill.style.width = '20%';
-      ocrProgressText.textContent = 'بارکردنی خوێنەری وەسڵ (عەرەبی • کوردی • English)...';
+      ocrProgressText.textContent = 'بارکردنی خوێنەری ناوخۆیی (Tesseract)...';
 
       const Tesseract = await loadTesseractScript();
       const result = await Tesseract.recognize(processedCanvas, 'ara+eng', {
@@ -1221,38 +2073,33 @@
       const rawText = (result && result.data && result.data.text) || '';
       const parsed = parseReceiptText(rawText);
 
-      ocrStoreInput.value = parsed.storeName || inpCli.value.trim() || 'مەسرەف / وەسڵ';
-      ocrTotalInput.value = parsed.totalAmount > 0 ? String(parsed.totalAmount) : '';
-
-      const itemLines = parsed.items.map(
-        (it) => '• ' + it.name + ': ' + Number(it.price).toLocaleString()
-      );
-      if (parsed.totalAmount > 0) {
-        itemLines.push('کۆی گشتی: ' + Number(parsed.totalAmount).toLocaleString());
-      }
-      ocrItemsInput.value = itemLines.length ? itemLines.join('\n') : parsed.rawText.slice(0, 400);
-      ocrRawText.textContent = parsed.rawText || '(دەق نەدۆزرایەوە)';
-
-      if (parsed.isUsd) {
-        ocrCurrencyWarn.textContent =
-          'ئاگاداربە: ڕەنگە ئەم وەسڵە بە دۆلار ($) بێت؛ تکایە پێش تۆمارکردن بڕەکە بە دینار دڵنیابکەرەوە.';
-        ocrCurrencyWarn.classList.remove('hidden');
-      } else {
-        ocrCurrencyWarn.classList.add('hidden');
-      }
-
       ocrProgressFill.style.width = '100%';
-      showOcrView(ocrResultView);
-    } catch (err) {
-      showOcrView(ocrPickView);
-      if (!navigator.onLine) {
-        showToast(
-          'بۆ یەکەمجار پێویستە بە ئینتەرنێت وەسڵێک سکان بکەیت تاوەکو مۆدێلی زمانەکە خەزن بێت.',
-          'error'
-        );
-      } else {
-        showToast('خوێندنەوەی وەسڵ سەرکەوتوو نەبوو — تکایە وێنەیەکی ڕوونتر بگرە', 'error');
-      }
+      populateOcrResult({
+        engine: 'local',
+        isReceipt: true,
+        storeName: parsed.storeName || '',
+        receiptDate: '',
+        currency: parsed.isUsd ? 'USD' : 'IQD',
+        items: parsed.items.map((it) => ({
+          name: it.name,
+          qty: 1,
+          lineTotal: it.price,
+        })),
+        discount: 0,
+        taxOrService: 0,
+        grandTotal: parsed.totalAmount || 0,
+        confidence: 'low',
+        note: 'ئەم ئەنجامە بە خوێنەری ئۆفڵاین کراوە؛ تکایە پێش تۆمارکردن نرخ و کۆی گشتی بپشکنە.',
+        rawText: parsed.rawText || '(دەق نەدۆزرایەوە)',
+      });
+    } catch {
+      showOcrError(
+        'خوێنەری ئۆفڵاین سەرکەوتوو نەبوو',
+        !navigator.onLine
+          ? 'بۆ یەکەمجار پێویستە بە ئینتەرنێت وەسڵێک سکان بکەیت تاوەکو مۆدێلی زمانەکە لە مۆبایلەکەتدا خەزن بێت.'
+          : 'خوێندنەوەی ناوخۆیی سەرکەوتوو نەبوو — تکایە وێنەیەکی ڕوونتر بگرە.',
+        false
+      );
     } finally {
       isScanning = false;
       receiptCameraInput.value = '';
@@ -1263,7 +2110,7 @@
   function applyOcrToForm() {
     const store = ocrStoreInput.value.trim();
     const total = ocrTotalInput.value.trim();
-    const itemsText = ocrItemsInput.value
+    const itemsText = formatOcrNoteSummary()
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
@@ -1375,6 +2222,9 @@
     if (e.key === 'Escape') {
       if (priceMenu.classList.contains('active')) togglePriceMenu(false);
       if (!receiptModal.classList.contains('hidden')) closeReceiptModal();
+      if (!goalModal.classList.contains('hidden')) closeGoalModal();
+      if (!goalTxModal.classList.contains('hidden')) closeGoalTxModal();
+      if (!budgetModal.classList.contains('hidden')) closeBudgetModal();
       if (!iosInstallModal.classList.contains('hidden')) iosInstallModal.classList.add('hidden');
     }
   });
@@ -1465,13 +2315,60 @@
   ocrOpenCameraBtn.addEventListener('click', () => receiptCameraInput.click());
   ocrOpenGalleryBtn.addEventListener('click', () => receiptGalleryInput.click());
   ocrRescanBtn.addEventListener('click', () => showOcrView(ocrPickView));
+  ocrErrorRescanBtn.addEventListener('click', () => showOcrView(ocrPickView));
+  ocrRetryAiBtn.addEventListener('click', () => {
+    if (lastReceiptFile) processReceiptWithAi(lastReceiptFile);
+  });
+  ocrLocalFallbackBtn.addEventListener('click', () => {
+    if (lastReceiptFile) runLocalTesseractOcr(lastReceiptFile);
+  });
   receiptCameraInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) processReceiptFile(file);
+    if (file) processReceiptWithAi(file);
   });
   receiptGalleryInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) processReceiptFile(file);
+    if (file) processReceiptWithAi(file);
+  });
+
+  ocrTotalInput.addEventListener('input', recalculateOcrMath);
+  ocrDiscountInput.addEventListener('input', recalculateOcrMath);
+  ocrTaxInput.addEventListener('input', recalculateOcrMath);
+  ocrUseCalcBtn.addEventListener('click', () => {
+    if (ocrCalculatedTotal > 0) {
+      ocrTotalInput.value = String(ocrCalculatedTotal);
+      recalculateOcrMath();
+    }
+  });
+  ocrAddItemBtn.addEventListener('click', () => {
+    ocrItemsState.push({ name: '', qty: 1, lineTotal: 0 });
+    renderOcrItemsEditor();
+    const lastInput = ocrItemsEditor.querySelector('.ocr-item-row:last-child input[data-field="name"]');
+    if (lastInput) lastInput.focus();
+  });
+  ocrItemsEditor.addEventListener('input', (e) => {
+    const target = e.target;
+    const row = target.closest('.ocr-item-row');
+    if (!row) return;
+    const idx = Number(row.dataset.idx);
+    const field = target.dataset.field;
+    if (!Number.isInteger(idx) || !ocrItemsState[idx] || !field) return;
+    if (field === 'name') {
+      ocrItemsState[idx].name = target.value;
+    } else if (field === 'qty') {
+      ocrItemsState[idx].qty = Math.max(0.01, Number(target.value) || 1);
+    } else if (field === 'lineTotal') {
+      ocrItemsState[idx].lineTotal = Math.max(0, Number(target.value) || 0);
+      recalculateOcrMath();
+    }
+  });
+  ocrItemsEditor.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-del-idx]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.delIdx);
+    if (!Number.isInteger(idx)) return;
+    ocrItemsState.splice(idx, 1);
+    renderOcrItemsEditor();
   });
 
   ocrFillOnlyBtn.addEventListener('click', () => {
@@ -1483,7 +2380,7 @@
   ocrSaveExpenseBtn.addEventListener('click', async () => {
     const total = Number(ocrTotalInput.value);
     const store = ocrStoreInput.value.trim() || 'مەسرەف / وەسڵ';
-    const note = ocrItemsInput.value
+    const note = formatOcrNoteSummary()
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
@@ -1576,9 +2473,234 @@
       pinLoaded = false;
       syncedTransactions = [];
       offlineQueue = [];
+      savingsGoals = [];
+      switchView('wallet');
       logPass.value = '';
       pinInput.value = '';
       showScreen(loginScreen);
+    }
+  });
+
+  // View Switcher & Savings Jar Events
+  tabWalletBtn.addEventListener('click', () => switchView('wallet'));
+  tabSavingsBtn.addEventListener('click', () => switchView('savings'));
+  quickSavingsJump.addEventListener('click', () => switchView('savings'));
+  walletBudgetAlert.addEventListener('click', () => switchView('savings'));
+
+  editBudgetBtn.addEventListener('click', openBudgetModal);
+  budgetModalClose.addEventListener('click', closeBudgetModal);
+  budgetModal.addEventListener('click', (e) => {
+    if (e.target === budgetModal) closeBudgetModal();
+  });
+  budgetModal.querySelectorAll('[data-budget-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      budgetLimitInput.value = btn.dataset.budgetPreset;
+    });
+  });
+  budgetSaveBtn.addEventListener('click', () => {
+    const val = Number(budgetLimitInput.value);
+    if (!Number.isFinite(val) || val < 0) {
+      showToast('تکایە بڕی بودجەی دروست بنووسە', 'error');
+      return;
+    }
+    monthlyBudget = Math.round(val);
+    persistSavingsState();
+    updateSpendingGuardian();
+    closeBudgetModal();
+    showToast('بودجەی مانگانە پاشەکەوتکرا ✓', 'success');
+  });
+
+  newGoalBtn.addEventListener('click', () => openGoalModal(null));
+  goalModalClose.addEventListener('click', closeGoalModal);
+  goalModal.addEventListener('click', (e) => {
+    if (e.target === goalModal) closeGoalModal();
+  });
+  goalIconPicker.addEventListener('click', (e) => {
+    const btn = e.target.closest('.icon-choice');
+    if (!btn) return;
+    selectedGoalIcon = btn.dataset.icon || '💰';
+    goalIconPicker.querySelectorAll('.icon-choice').forEach((el) => {
+      el.classList.toggle('active', el === btn);
+    });
+  });
+  goalModal.querySelectorAll('[data-goal-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      goalTargetInput.value = btn.dataset.goalPreset;
+    });
+  });
+  goalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = goalNameInput.value.trim();
+    const target = Number(goalTargetInput.value);
+    if (!name) {
+      showToast('تکایە ناوی دەخیلە بنووسە', 'error');
+      goalNameInput.focus();
+      return;
+    }
+    if (!Number.isFinite(target) || target <= 0) {
+      showToast('تکایە ئامانجێکی دروست بنووسە', 'error');
+      goalTargetInput.focus();
+      return;
+    }
+
+    if (editingGoalId) {
+      const idx = savingsGoals.findIndex((g) => g.id === editingGoalId);
+      if (idx !== -1) {
+        savingsGoals[idx] = Object.assign({}, savingsGoals[idx], {
+          name,
+          target: Math.round(target),
+          icon: selectedGoalIcon,
+        });
+      }
+      showToast('دەخیلە نوێکرایەوە ✓', 'success');
+    } else {
+      savingsGoals.push({
+        id: 'goal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        target: Math.round(target),
+        saved: 0,
+        icon: selectedGoalIcon,
+        logs: [],
+        createdAt: Date.now(),
+      });
+      showToast('دەخیلەی نوێ دروستکرا ✓', 'success');
+    }
+    persistSavingsState();
+    updateBalanceDisplay();
+    renderSavingsGoals();
+    closeGoalModal();
+  });
+
+  goalDeleteBtn.addEventListener('click', () => {
+    if (!editingGoalId) return;
+    if (pendingDeleteGoalId !== editingGoalId) {
+      pendingDeleteGoalId = editingGoalId;
+      goalDeleteBtn.textContent = 'دڵنیایت؟ دووبارە دابگرە';
+      return;
+    }
+    savingsGoals = savingsGoals.filter((g) => g.id !== editingGoalId);
+    expandedGoalLogs.delete(editingGoalId);
+    persistSavingsState();
+    updateBalanceDisplay();
+    renderSavingsGoals();
+    closeGoalModal();
+    showToast('دەخیلە سڕایەوە', 'success');
+  });
+
+  savingsGoalsList.addEventListener('click', (e) => {
+    const firstBtn = e.target.closest('[data-action="create-first-goal"]');
+    if (firstBtn) {
+      openGoalModal(null);
+      return;
+    }
+    const actBtn = e.target.closest('[data-goal-action]');
+    if (!actBtn) return;
+    const id = actBtn.dataset.id;
+    const action = actBtn.dataset.goalAction;
+    if (action === 'deposit') openGoalTxModal(id, 'wallet');
+    else if (action === 'return') openGoalTxModal(id, 'return');
+    else if (action === 'edit') {
+      const g = savingsGoals.find((x) => x.id === id);
+      if (g) openGoalModal(g);
+    } else if (action === 'logs') {
+      if (expandedGoalLogs.has(id)) expandedGoalLogs.delete(id);
+      else expandedGoalLogs.add(id);
+      renderSavingsGoals();
+    }
+  });
+
+  goalTxClose.addEventListener('click', closeGoalTxModal);
+  goalTxModal.addEventListener('click', (e) => {
+    if (e.target === goalTxModal) closeGoalTxModal();
+  });
+  goalTxModal.querySelectorAll('.tx-mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setGoalTxMode(btn.dataset.txMode));
+  });
+  goalTxModal.querySelectorAll('[data-tx-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      goalTxAmount.value = btn.dataset.txPreset;
+      updateGoalTxPreview();
+    });
+  });
+  goalTxAmount.addEventListener('input', updateGoalTxPreview);
+
+  goalTxSubmitBtn.addEventListener('click', async () => {
+    const goal = savingsGoals.find((g) => g.id === txGoalId);
+    if (!goal) return;
+    const amt = Number(goalTxAmount.value);
+    const note = goalTxNote.value.trim();
+
+    if (!Number.isFinite(amt) || amt <= 0) {
+      showToast('تکایە بڕی پارەی دروست بنووسە', 'error');
+      goalTxAmount.focus();
+      return;
+    }
+
+    const prevSaved = Number(goal.saved) || 0;
+    const target = Math.max(1, Number(goal.target) || 1);
+    const prevPct = (prevSaved / target) * 100;
+
+    if (txGoalMode === 'return' && amt > prevSaved) {
+      showToast('ئەم بڕە زیاترە لە پارەی ناو دەخیلەکە', 'error');
+      return;
+    }
+
+    goalTxSubmitBtn.disabled = true;
+    try {
+      if (txGoalMode === 'wallet') {
+        const ok = await saveRecord('سحب', {
+          amount: amt,
+          client: 'دەخیلە: ' + goal.name,
+          note: note || 'تحویل بۆ دەخیلە (داخراو)',
+        });
+        if (!ok) return;
+      } else if (txGoalMode === 'return') {
+        const ok = await saveRecord('مضاف', {
+          amount: amt,
+          client: 'گەڕاندنەوە لە دەخیلە: ' + goal.name,
+          note: note || 'گەڕاندنەوە بۆ باڵانسی سەرەکی',
+        });
+        if (!ok) return;
+      }
+
+      const now = new Date();
+      const timeStr =
+        now.toLocaleDateString('en-GB') +
+        ' | ' +
+        now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+      const nextSaved = txGoalMode === 'return' ? Math.max(0, prevSaved - amt) : prevSaved + amt;
+      const nextPct = (nextSaved / target) * 100;
+
+      goal.saved = nextSaved;
+      if (!Array.isArray(goal.logs)) goal.logs = [];
+      goal.logs.push({ mode: txGoalMode, amount: amt, note, tarex: timeStr });
+
+      lastGoalAnim = {
+        goalId: goal.id,
+        prevPct,
+        nextPct,
+        delta: amt,
+        isReturn: txGoalMode === 'return',
+      };
+
+      persistSavingsState();
+      updateBalanceDisplay();
+      closeGoalTxModal();
+      renderSavingsGoals();
+
+      if (txGoalMode !== 'return' && nextSaved >= target && prevSaved < target) {
+        showToast('پیرۆزە! دەخیلەی "' + goal.name + '" گەیشتە ئامانجەکەی! 🎉', 'success');
+      } else {
+        showToast(
+          txGoalMode === 'return'
+            ? 'پارە گەڕێندرایەوە سەر باڵانسی سەرەکی ✓'
+            : 'پارە بە سەرکەوتوویی خرایە ناو دەخیلە ✓',
+          'success'
+        );
+      }
+    } finally {
+      goalTxSubmitBtn.disabled = false;
     }
   });
 

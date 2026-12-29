@@ -1,14 +1,14 @@
 /* ==========================================================================
-   Hisabat Pro (ayoubi.site/hisaby/) Service Worker
+   Hisabat Pro (ayoubi.site/hisaby/) Service Worker — v2
    Enables offline opening, static asset caching, and OCR library caching.
    ========================================================================== */
 
-const CACHE_NAME = 'hisaby-pwa-v1';
+const CACHE_NAME = 'hisaby-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
-  './hisaby.css?v=20261229p',
-  './hisaby.js?v=20261229p',
+  './hisaby.css?v=20261229h',
+  './hisaby.js?v=20261229h',
   './manifest.webmanifest?v=1',
   './icon.svg?v=1',
   './pwa-192x192.png?v=1',
@@ -63,10 +63,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept Firebase Realtime Database / Auth / live gold price APIs
+  // Never intercept API routes, Firebase Realtime Database / Auth, or live gold price APIs
   if (
+    url.pathname.startsWith('/api/') ||
     url.hostname.includes('firebaseio.com') ||
-    url.hostname.includes('googleapis.com') && url.hostname !== 'fonts.googleapis.com' ||
+    (url.hostname.includes('googleapis.com') && url.hostname !== 'fonts.googleapis.com') ||
     url.hostname.includes('firebaseapp.com') ||
     url.hostname === 'api.gold-api.com'
   ) {

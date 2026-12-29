@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>حسابات Pro | حسابی — ayoubi.site/hisaby</title>
-  <meta name="description" content="سیستەمی حسابات و نرخی ڕاستەوخۆی زێڕ و زیو — به‌ڕێوەبردنی باڵانس، مامەڵەکان، زیادکردن و سەرفکردن لەسەر Firebase." />
-  <meta name="theme-color" content="#F7971E" />
+  <meta name="description" content="سیستەمی حسابات بە شوشەی تەڵخی ڕاستی، دەخیلەی ئامانج، چاودێری مەسرەفیات، نرخی ڕاستەوخۆی زێڕ و زیو و سکانکردنی وەسڵ." />
+  <meta name="theme-color" content="#F59E0B" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -19,14 +19,14 @@
   <meta property="og:locale" content="ckb_IQ" />
   <meta property="og:site_name" content="Hisabat Pro" />
   <meta property="og:title" content="حسابات Pro | حسابی" />
-  <meta property="og:description" content="بەڕێوەبردنی باڵانس، کڕیارەکان و نرخی ڕاستەوخۆی زێڕ و زیو لەسەر ayoubi.site/hisaby" />
+  <meta property="og:description" content="بەڕێوەبردنی باڵانس، دەخیلەی ئامانج، چاودێری مەسرەفیات و نرخی ڕاستەوخۆی زێڕ و زیو لەسەر ayoubi.site/hisaby" />
   <meta property="og:url" content="https://ayoubi.site/hisaby/" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261229p" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229h" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -34,14 +34,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
+  <!-- Ambient light orbs refracted through real frosted glass cards -->
+  <div class="ambient-scene" aria-hidden="true">
+    <span class="orb orb-gold"></span>
+    <span class="orb orb-sky"></span>
+    <span class="orb orb-emerald"></span>
+    <span class="orb orb-peach"></span>
+  </div>
+
   <div id="boot_screen" class="boot-screen">
-    <div class="boot-brand">حسابات</div>
-    <div class="boot-sub">چاوەڕێ بە...</div>
+    <div class="boot-glass glass-card">
+      <div class="boot-brand">حسابات</div>
+      <div class="boot-sub">چاوەڕێ بە...</div>
+    </div>
   </div>
 
   <!-- Login Screen -->
   <section id="login_screen" class="screen login-screen hidden">
-    <div class="login-card">
+    <div class="login-card glass-card">
       <h1 class="brand-title">حسابات</h1>
       <p class="brand-subtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
 
@@ -96,7 +106,7 @@
   <main id="main_screen" class="screen main-screen hidden">
     <div class="main-container">
       <!-- Top Bar -->
-      <header class="topbar">
+      <header class="topbar glass-bar">
         <div id="user_name" class="user-badge">...</div>
 
         <div class="topbar-center">
@@ -180,98 +190,193 @@
         </div>
       </header>
 
-      <!-- Offline / Pending Sync Banner (only visible when offline or queue > 0) -->
+      <!-- Offline / Pending Sync Banner -->
       <div id="sync_banner" class="sync-banner hidden" role="status" aria-live="polite">
         <span id="sync_banner_text" class="sync-banner-text"></span>
         <button type="button" id="sync_retry_btn" class="sync-retry-btn hidden">ناردنەوە</button>
       </div>
 
-      <!-- Gold Balance Card -->
+      <!-- Frosted Gold Balance Card -->
       <section class="gold-card" aria-label="ڕەسیدی ئێستا">
-        <div class="gold-card-glow"></div>
-        <p class="balance-label">ڕەسیدی ئێستا</p>
+        <div class="gold-card-sheen" aria-hidden="true"></div>
+        <div class="gold-card-glow" aria-hidden="true"></div>
+        <p class="balance-label">باڵانسی بەردەست بۆ سەرف</p>
         <h2 id="balance" class="balance-amount">0 IQD</h2>
-        <div class="usd-rate-pill">
-          <span class="usd-rate-prefix">١٠٠$ =</span>
-          <input
-            type="number"
-            id="web_usd_rate"
-            class="usd-rate-input"
-            value="150000"
-            inputmode="numeric"
-            aria-label="نرخی ١٠٠ دۆلار بە دینار"
-          />
+        <div class="gold-card-footer">
+          <div class="usd-rate-pill">
+            <span class="usd-rate-prefix">١٠٠$ =</span>
+            <input
+              type="number"
+              id="web_usd_rate"
+              class="usd-rate-input"
+              value="150000"
+              inputmode="numeric"
+              aria-label="نرخی ١٠٠ دۆلار بە دینار"
+            />
+          </div>
+          <button type="button" id="quick_savings_jump" class="card-savings-link">
+            <span>دەخیلەکان:</span>
+            <strong id="card_savings_total">0 IQD</strong>
+          </button>
         </div>
       </section>
 
-      <!-- Search & Date Filter -->
-      <div class="filters-panel">
-        <div class="search-wrap">
-          <input
-            type="text"
-            id="search_box"
-            class="search-input"
-            placeholder="گەڕان بۆ ناو، مبلغ یان تێبینی..."
-            aria-label="گەڕان بۆ ناو، مبلغ یان تێبینی"
-          />
-          <button
-            type="button"
-            id="clear_search_btn"
-            class="clear-search-btn hidden"
-            aria-label="سڕینەوەی گەڕان"
-            title="سڕینەوە"
-          >✕</button>
+      <!-- Primary View Switcher: Wallet / Savings & Budget -->
+      <nav class="app-view-tabs glass-card-tight" role="tablist" aria-label="بەشەکانی حسابی">
+        <button type="button" id="tab_wallet_btn" class="app-view-tab active" role="tab" aria-selected="true">
+          حسابات و لیست
+        </button>
+        <button type="button" id="tab_savings_btn" class="app-view-tab" role="tab" aria-selected="false">
+          دەخیلە و بودجە
+        </button>
+      </nav>
+
+      <!-- ============ VIEW 1: WALLET & TRANSACTIONS ============ -->
+      <div id="wallet_view">
+        <!-- Smart Budget Alert Strip (appears only when spending crosses >=70% of monthly budget) -->
+        <button type="button" id="wallet_budget_alert" class="budget-alert-strip hidden">
+          <span id="wallet_budget_alert_text"></span>
+          <span class="budget-alert-arrow">‹</span>
+        </button>
+
+        <!-- Search & Date Filter -->
+        <div class="filters-panel glass-card-soft">
+          <div class="search-wrap">
+            <input
+              type="text"
+              id="search_box"
+              class="search-input"
+              placeholder="گەڕان بۆ ناو، مبلغ یان تێبینی..."
+              aria-label="گەڕان بۆ ناو، مبلغ یان تێبینی"
+            />
+            <button
+              type="button"
+              id="clear_search_btn"
+              class="clear-search-btn hidden"
+              aria-label="سڕینەوەی گەڕان"
+              title="سڕینەوە"
+            >✕</button>
+          </div>
+
+          <div class="filter-tabs" role="tablist" aria-label="فلتەری بەروار">
+            <button type="button" id="filter_month_btn" class="filter-tab active" data-mode="current">
+              ئەم مانگە
+            </button>
+            <button type="button" id="filter_date_btn" class="filter-tab" data-mode="date">
+              بە بەروار
+            </button>
+            <button type="button" id="filter_all_btn" class="filter-tab" data-mode="all">
+              هەمووی
+            </button>
+          </div>
+
+          <div id="date_filter_panel" class="date-filter-panel hidden">
+            <div class="date-field-row">
+              <label class="date-field" for="filter_month_input">
+                <span class="date-field-label">مانگ هەڵبژێرە</span>
+                <input type="month" id="filter_month_input" class="date-input" />
+              </label>
+            </div>
+            <div class="date-range-row">
+              <label class="date-field" for="filter_from_date">
+                <span class="date-field-label">لە بەرواری</span>
+                <input type="date" id="filter_from_date" class="date-input" />
+              </label>
+              <label class="date-field" for="filter_to_date">
+                <span class="date-field-label">تا بەرواری</span>
+                <input type="date" id="filter_to_date" class="date-input" />
+              </label>
+            </div>
+          </div>
+
+          <div class="list-summary">
+            <div class="summary-meta">
+              <span id="filter_status_label" class="summary-range">ئەم مانگە</span>
+              <span class="meta-dot">·</span>
+              <span id="tx_count_badge" class="summary-count">0 مامەڵە</span>
+            </div>
+            <div class="summary-totals">
+              <span class="sum-add">+<strong id="sum_add_val">0</strong></span>
+              <span class="sum-sub">-<strong id="sum_sub_val">0</strong></span>
+            </div>
+          </div>
         </div>
 
-        <div class="filter-tabs" role="tablist" aria-label="فلتەری بەروار">
-          <button type="button" id="filter_month_btn" class="filter-tab active" data-mode="current">
-            ئەم مانگە
-          </button>
-          <button type="button" id="filter_date_btn" class="filter-tab" data-mode="date">
-            بە بەروار
-          </button>
-          <button type="button" id="filter_all_btn" class="filter-tab" data-mode="all">
-            هەمووی
-          </button>
-        </div>
-
-        <div id="date_filter_panel" class="date-filter-panel hidden">
-          <div class="date-field-row">
-            <label class="date-field" for="filter_month_input">
-              <span class="date-field-label">مانگ هەڵبژێرە</span>
-              <input type="month" id="filter_month_input" class="date-input" />
-            </label>
-          </div>
-          <div class="date-range-row">
-            <label class="date-field" for="filter_from_date">
-              <span class="date-field-label">لە بەرواری</span>
-              <input type="date" id="filter_from_date" class="date-input" />
-            </label>
-            <label class="date-field" for="filter_to_date">
-              <span class="date-field-label">تا بەرواری</span>
-              <input type="date" id="filter_to_date" class="date-input" />
-            </label>
-          </div>
-        </div>
-
-        <div class="list-summary">
-          <div class="summary-meta">
-            <span id="filter_status_label" class="summary-range">ئەم مانگە</span>
-            <span id="tx_count_badge" class="summary-count">0 مامەڵە</span>
-          </div>
-          <div class="summary-totals">
-            <span class="sum-add">+<strong id="sum_add_val">0</strong></span>
-            <span class="sum-sub">-<strong id="sum_sub_val">0</strong></span>
-          </div>
-        </div>
+        <!-- Transactions List -->
+        <section id="transaction_list" class="tx-list" aria-live="polite"></section>
       </div>
 
-      <!-- Transactions List -->
-      <section id="transaction_list" class="tx-list" aria-live="polite"></section>
+      <!-- ============ VIEW 2: SAVINGS JARS & SPENDING GUARDIAN ============ -->
+      <div id="savings_view" class="savings-view hidden">
+        <!-- Net Worth Summary Strip -->
+        <section class="glass-card networth-card">
+          <div class="networth-row">
+            <div>
+              <p class="nw-label">کۆی سامانی گشتی (باڵانس + دەخیلەکان)</p>
+              <h3 id="net_worth_val" class="nw-value">0 IQD</h3>
+            </div>
+            <div class="nw-side">
+              <span class="nw-sub-label">پاشەکەوتی داخراو</span>
+              <strong id="locked_savings_val" class="nw-sub-value">0 IQD</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Smart Expense Guardian / Monthly Budget -->
+        <section class="glass-card guardian-card">
+          <div class="guardian-header">
+            <div>
+              <h3 class="section-heading">چاودێری مەسرەفیات</h3>
+              <p id="guardian_status_text" class="guardian-status">خەرجییەکانت لە ژێر کۆنتڕۆڵدان</p>
+            </div>
+            <button type="button" id="edit_budget_btn" class="btn-glass-sm">
+              ڕێکخستنی بودجە
+            </button>
+          </div>
+
+          <div class="budget-track-wrap">
+            <div class="budget-track">
+              <div id="budget_fill" class="budget-fill" style="width: 0%"></div>
+            </div>
+            <div class="budget-track-meta">
+              <span id="budget_spent_label">سەرفکراو: 0 IQD</span>
+              <span id="budget_pct_label">0%</span>
+            </div>
+          </div>
+
+          <div class="guardian-metrics">
+            <div class="gm-item">
+              <span class="gm-label">ئەمڕۆ</span>
+              <strong id="gm_today_val" class="gm-value">0</strong>
+            </div>
+            <div class="gm-item">
+              <span class="gm-label">تێکڕای ڕۆژانە</span>
+              <strong id="gm_avg_val" class="gm-value">0</strong>
+            </div>
+            <div class="gm-item">
+              <span class="gm-label">ماوە لە بودجە</span>
+              <strong id="gm_left_val" class="gm-value">0</strong>
+            </div>
+          </div>
+
+          <p id="gm_biggest_expense" class="gm-footnote hidden"></p>
+        </section>
+
+        <!-- Savings Jars Header -->
+        <div class="jars-header">
+          <h3 class="section-heading">دەخیلەکانم (ئامانجەکان)</h3>
+          <button type="button" id="new_goal_btn" class="btn-new-goal">
+            + دەخیلەی نوێ
+          </button>
+        </div>
+
+        <!-- Savings Jars List -->
+        <section id="savings_goals_list" class="jars-list" aria-live="polite"></section>
+      </div>
     </div>
 
-    <!-- Fixed Bottom Entry Panel -->
-    <div class="bottom-dock glass-panel">
+    <!-- Fixed Bottom Entry Panel (visible on Wallet tab only) -->
+    <div id="bottom_dock" class="bottom-dock glass-panel">
       <div class="bottom-dock-inner">
         <div class="dock-row">
           <input
@@ -319,18 +424,150 @@
   <input type="file" id="receipt_camera_input" accept="image/*" capture="environment" class="hidden" />
   <input type="file" id="receipt_gallery_input" accept="image/*" class="hidden" />
 
-  <!-- Smart Receipt OCR Modal -->
-  <div id="receipt_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="سکانکردنی وەسڵ">
+  <!-- Create / Edit Savings Jar Modal -->
+  <div id="goal_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="دەخیلەی نوێ">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 id="goal_modal_title" class="modal-title">دروستکردنی دەخیلەی نوێ</h3>
+        <button type="button" id="goal_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+      </div>
+
+      <form id="goal_form" class="ocr-view" novalidate>
+        <div class="ocr-field">
+          <span class="ocr-label">ئایکۆنی دەخیلە</span>
+          <div id="goal_icon_picker" class="icon-picker-row">
+            <button type="button" class="icon-choice active" data-icon="💰">💰</button>
+            <button type="button" class="icon-choice" data-icon="🚗">🚗</button>
+            <button type="button" class="icon-choice" data-icon="🏠">🏠</button>
+            <button type="button" class="icon-choice" data-icon="✈️">✈️</button>
+            <button type="button" class="icon-choice" data-icon="📱">📱</button>
+            <button type="button" class="icon-choice" data-icon="💍">💍</button>
+            <button type="button" class="icon-choice" data-icon="🛡️">🛡️</button>
+          </div>
+        </div>
+
+        <label class="ocr-field">
+          <span class="ocr-label">ناوی دەخیلە</span>
+          <input type="text" id="goal_name_input" class="ocr-input" placeholder="بۆ نموونە: کڕینی ئۆتۆمبێل" required />
+        </label>
+
+        <label class="ocr-field">
+          <span class="ocr-label">ئامانج بە دینار (IQD)</span>
+          <input type="number" id="goal_target_input" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="1" placeholder="5000000" required />
+        </label>
+
+        <div class="quick-amt-grid">
+          <button type="button" class="quick-amt-btn" data-goal-preset="1000000">1M</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="2500000">2.5M</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="5000000">5M</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="10000000">10M</button>
+        </div>
+
+        <div class="ocr-actions">
+          <button type="button" id="goal_delete_btn" class="btn-ocr-danger hidden">سڕینەوە</button>
+          <button type="submit" id="goal_save_btn" class="btn-ocr-gold">پاشەکەوتکردن</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Deposit / Transfer / Return Modal for a Savings Jar -->
+  <div id="goal_tx_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="مامەڵەی دەخیلە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 id="goal_tx_title" class="modal-title">تێکردنی پارە بۆ دەخیلە</h3>
+        <button type="button" id="goal_tx_close" class="modal-close" aria-label="داخستن">✕</button>
+      </div>
+
+      <div class="ocr-view">
+        <div class="tx-mode-tabs">
+          <button type="button" class="tx-mode-tab active" data-tx-mode="wallet">لە باڵانسەوە</button>
+          <button type="button" class="tx-mode-tab" data-tx-mode="cash">پارەی دەرەکی</button>
+          <button type="button" class="tx-mode-tab" data-tx-mode="return">گەڕاندنەوە</button>
+        </div>
+
+        <p id="goal_tx_mode_hint" class="ocr-hint">
+          ئەم بڕە لە باڵانسی سەرەکی دەبڕدرێت و لە ناو دەخیلەکەدا دادەخرێت تاوەکو بە هەڵە سەرف نەکرێت.
+        </p>
+
+        <label class="ocr-field">
+          <span class="ocr-label">بڕی پارە (دینار)</span>
+          <input type="number" id="goal_tx_amount" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="1" placeholder="100000" />
+        </label>
+
+        <div class="quick-amt-grid">
+          <button type="button" class="quick-amt-btn" data-tx-preset="25000">25K</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="50000">50K</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="100000">100K</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="250000">250K</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="500000">500K</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="1000000">1M</button>
+        </div>
+
+        <label class="ocr-field">
+          <span class="ocr-label">تێبینی (ئارەزوومەندانە)</span>
+          <input type="text" id="goal_tx_note" class="ocr-input" placeholder="بۆ نموونە: پاشەکەوتی مووچە" />
+        </label>
+
+        <!-- Live preview liquid bar inside modal -->
+        <div class="preview-jar-box">
+          <div class="jar-progress-track">
+            <div id="goal_tx_preview_fill" class="jar-progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="goal_tx_preview_text" class="preview-jar-text">0 / 0 IQD (0%)</p>
+        </div>
+
+        <button type="button" id="goal_tx_submit_btn" class="btn-ocr-gold" style="width:100%">
+          پشتڕاستکردنەوە و تحویل
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Budget Limit Modal -->
+  <div id="budget_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="بودجەی مانگانە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">سنووری مەسرەفیاتی مانگانە</h3>
+        <button type="button" id="budget_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+      </div>
+
+      <div class="ocr-view">
+        <p class="ocr-hint">
+          سنوورێک دابنێ؛ ئەپەکە خۆکارانە ئاگادارت دەکاتەوە کاتێک خەرجییەکانت نزیک دەبنەوە لەو بڕە.
+        </p>
+
+        <label class="ocr-field">
+          <span class="ocr-label">بودجەی مانگانە (دینار)</span>
+          <input type="number" id="budget_limit_input" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="0" placeholder="1000000" />
+        </label>
+
+        <div class="quick-amt-grid">
+          <button type="button" class="quick-amt-btn" data-budget-preset="500000">500K</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="1000000">1M</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="1500000">1.5M</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="2500000">2.5M</button>
+        </div>
+
+        <button type="button" id="budget_save_btn" class="btn-ocr-gold" style="width:100%">پاشەکەوتکردن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart AI Vision Receipt Modal -->
+  <div id="receipt_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="سکانکردنی زیرەکی وەسڵ">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3 class="modal-title">سکانکردنی وەسڵ (عەرەبی • کوردی • English)</h3>
+        <div class="modal-title-wrap">
+          <h3 class="modal-title">سکانکردنی زیرەکی وەسڵ</h3>
+          <span class="ocr-ai-badge">AI Vision</span>
+        </div>
         <button type="button" id="receipt_modal_close" class="modal-close" aria-label="داخستن">✕</button>
       </div>
 
-      <!-- Step 1: Pick camera or gallery -->
       <div id="ocr_pick_view" class="ocr-view">
         <p class="ocr-hint">
-          کامێراکە بکە سەر وەسڵی کاشێر؛ ناوی شتەکان، نرخ و کۆی گشتی خۆکارانە دەخوێنرێتەوە و دەخرێتە ناو مەسرەفکردن.
+          کامێراکە بکە سەر هەر وەسڵێک (کاشێر، مارکێت، دەرمانخانە یان دەستنووس). زیرەکی دەستکرد شتەکان، ژمارە، داشکاندن و کۆی گشتی بە وردی دەبینێت و حیسابی دەکات.
         </p>
         <div class="ocr-source-grid">
           <button type="button" id="ocr_open_camera_btn" class="ocr-source-btn ocr-cam-btn">
@@ -343,13 +580,15 @@
           </button>
         </div>
         <p class="ocr-note-small">
-          وێنەکە تەنها لەناو مۆبایلەکەی خۆتدا دەخوێنرێتەوە و بۆ هیچ سێرڤەرێک نانێردرێت.
+          کوردی • عەرەبی • English — لە کاتی ئۆنڵایندا بە زیرەکی دەستکرد شیدەکرێتەوە؛ لە کاتی ئۆفڵایندا خوێنەری ناوخۆیی بەردەستە.
         </p>
       </div>
 
-      <!-- Step 2: Processing progress -->
       <div id="ocr_loading_view" class="ocr-view hidden">
-        <img id="ocr_preview_img" class="ocr-preview-img" alt="وێنەی وەسڵ" />
+        <div class="ocr-scan-stage">
+          <img id="ocr_preview_img" class="ocr-preview-img" alt="وێنەی وەسڵ" />
+          <div class="ocr-scan-beam" aria-hidden="true"></div>
+        </div>
         <div class="ocr-progress-wrap">
           <div class="ocr-progress-bar">
             <div id="ocr_progress_fill" class="ocr-progress-fill"></div>
@@ -358,27 +597,72 @@
         </div>
       </div>
 
-      <!-- Step 3: Review & Edit extracted receipt -->
+      <div id="ocr_error_view" class="ocr-view hidden">
+        <div class="ocr-error-box">
+          <div id="ocr_error_title" class="ocr-error-title">هەڵە لە خوێندنەوەی AI</div>
+          <p id="ocr_error_msg" class="ocr-error-msg"></p>
+        </div>
+        <div class="ocr-actions">
+          <button type="button" id="ocr_retry_ai_btn" class="btn-ocr-gold">🔄 دووبارە بە AI</button>
+          <button type="button" id="ocr_local_fallback_btn" class="btn-ocr-secondary hidden">خوێندنەوەی ئۆفڵاین</button>
+        </div>
+        <button type="button" id="ocr_error_rescan_btn" class="btn-ocr-rescan">📷 وێنەیەکی تر</button>
+      </div>
+
       <div id="ocr_result_view" class="ocr-view hidden">
+        <div class="ocr-engine-row">
+          <span id="ocr_engine_pill" class="ocr-engine-pill">✨ AI Vision</span>
+          <span id="ocr_confidence_text" class="ocr-confidence-text"></span>
+        </div>
+
+        <div id="ocr_not_receipt_warn" class="ocr-warn hidden"></div>
         <div id="ocr_currency_warn" class="ocr-warn hidden"></div>
+        <div id="ocr_math_banner" class="ocr-math-banner hidden">
+          <span id="ocr_math_banner_text"></span>
+          <button type="button" id="ocr_use_calc_btn" class="ocr-use-calc-btn hidden">بەکارهێنانی کۆی حیسابکراو</button>
+        </div>
 
-        <label class="ocr-field">
-          <span class="ocr-label">ناوی مارکێت / کڕیار</span>
-          <input type="text" id="ocr_store_input" class="ocr-input" placeholder="بۆ نموونە: سوپەرمارکێت" />
-        </label>
+        <div class="ocr-split-row">
+          <label class="ocr-field">
+            <span class="ocr-label">ناوی مارکێت / کڕیار</span>
+            <input type="text" id="ocr_store_input" class="ocr-input" placeholder="بۆ نموونە: سوپەرمارکێت" />
+          </label>
+          <label class="ocr-field">
+            <span class="ocr-label">بەروار</span>
+            <input type="text" id="ocr_date_input" class="ocr-input" placeholder="2026-12-29" dir="ltr" />
+          </label>
+        </div>
 
-        <label class="ocr-field">
-          <span class="ocr-label">کۆی گشتی (پارە)</span>
-          <input type="number" id="ocr_total_input" class="ocr-input ocr-total-input" inputmode="decimal" min="0" placeholder="0" />
-        </label>
+        <div class="ocr-split-row">
+          <label class="ocr-field">
+            <span class="ocr-label">کۆی گشتی (پارە)</span>
+            <input type="number" id="ocr_total_input" class="ocr-input ocr-total-input" inputmode="decimal" min="0" placeholder="0" />
+          </label>
+          <label class="ocr-field">
+            <span class="ocr-label">داشکاندن / باج</span>
+            <div class="ocr-mini-adj">
+              <input type="number" id="ocr_discount_input" class="ocr-input ocr-adj-input" inputmode="decimal" min="0" placeholder="داشکاندن" title="داشکاندن" />
+              <input type="number" id="ocr_tax_input" class="ocr-input ocr-adj-input" inputmode="decimal" min="0" placeholder="باج" title="باج یان خزمەتگوزاری" />
+            </div>
+          </label>
+        </div>
 
-        <label class="ocr-field">
-          <span class="ocr-label">شتەکان و نرخەکان (تێبینی)</span>
-          <textarea id="ocr_items_input" class="ocr-textarea" rows="4" placeholder="لیستی شت و نرخەکان..."></textarea>
-        </label>
+        <div class="ocr-items-card">
+          <div class="ocr-items-head">
+            <span class="ocr-label">شتە دۆزراوەکان (<strong id="ocr_items_count">0</strong>)</span>
+            <button type="button" id="ocr_add_item_btn" class="ocr-add-item-btn">+ زیادکردنی شت</button>
+          </div>
+          <div id="ocr_items_editor" class="ocr-items-editor"></div>
+          <div class="ocr-items-footer">
+            <span>کۆی حیسابکراوی شتەکان:</span>
+            <strong id="ocr_items_sum_val" dir="ltr">0</strong>
+          </div>
+        </div>
 
-        <details class="ocr-raw-details">
-          <summary>بینینی دەقی خاوی وەسڵ</summary>
+        <p id="ocr_ai_note" class="ocr-ai-note hidden"></p>
+
+        <details id="ocr_raw_details" class="ocr-raw-details">
+          <summary>بینینی تێکست / پوختە</summary>
           <pre id="ocr_raw_text" class="ocr-raw-pre"></pre>
         </details>
 
@@ -409,6 +693,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261229p"></script>
+  <script src="./hisaby.js?v=20261229h"></script>
 </body>
 </html>
