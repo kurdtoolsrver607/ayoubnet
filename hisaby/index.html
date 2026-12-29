@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261229l" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229m" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -52,8 +52,13 @@
   <!-- Login Screen -->
   <section id="login_screen" class="screen login-screen hidden">
     <div class="login-card glass-card">
-      <h1 class="brand-title">حسابات</h1>
-      <p class="brand-subtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
+      <div class="lang-switcher lang-switcher-center" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="ckb">کوردی</button>
+        <button type="button" class="lang-btn" data-lang="ar">عربي</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <h1 class="brand-title" data-i18n="brandTitle">حسابات</h1>
+      <p class="brand-subtitle" data-i18n="loginSubtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
 
       <form id="login_form" novalidate>
         <input
@@ -105,6 +110,16 @@
   <!-- Main Dashboard Screen -->
   <main id="main_screen" class="screen main-screen hidden">
     <div class="main-container">
+      <!-- Slim Language & Brand Utility Bar -->
+      <div class="lang-bar">
+        <span class="lang-brand-tag">AYOUBI · HISABY</span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="ckb">کوردی</button>
+          <button type="button" class="lang-btn" data-lang="ar">عربي</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+
       <!-- Top Bar -->
       <header class="topbar glass-bar">
         <div id="user_name" class="user-badge">...</div>
@@ -226,33 +241,33 @@
       <section class="gold-card" aria-label="ڕەسیدی ئێستا">
         <div class="gold-card-sheen" aria-hidden="true"></div>
         <div class="gold-card-glow" aria-hidden="true"></div>
-        <p class="balance-label">باڵانسی بەردەست بۆ سەرف</p>
+        <p class="balance-label" data-i18n="balanceLabel">باڵانسی بەردەست بۆ سەرف</p>
         <h2 id="balance" class="balance-amount">0 IQD</h2>
         <div class="gold-card-footer">
           <div class="usd-rate-pill">
-            <span class="usd-rate-prefix">١٠٠$ =</span>
+            <span class="usd-rate-prefix">$100 =</span>
             <input
               type="number"
               id="web_usd_rate"
               class="usd-rate-input"
               value="150000"
               inputmode="numeric"
-              aria-label="نرخی ١٠٠ دۆلار بە دینار"
+              aria-label="USD rate"
             />
           </div>
           <button type="button" id="quick_savings_jump" class="card-savings-link">
-            <span>دەخیلەکان:</span>
+            <span data-i18n="jarsShort">دەخیلەکان:</span>
             <strong id="card_savings_total">0 IQD</strong>
           </button>
         </div>
       </section>
 
       <!-- Primary View Switcher: Wallet / Savings & Budget -->
-      <nav class="app-view-tabs glass-card-tight" role="tablist" aria-label="بەشەکانی حسابی">
-        <button type="button" id="tab_wallet_btn" class="app-view-tab active" role="tab" aria-selected="true">
+      <nav class="app-view-tabs glass-card-tight" role="tablist" aria-label="Sections">
+        <button type="button" id="tab_wallet_btn" class="app-view-tab active" role="tab" aria-selected="true" data-i18n="tabWallet">
           حسابات و لیست
         </button>
-        <button type="button" id="tab_savings_btn" class="app-view-tab" role="tab" aria-selected="false">
+        <button type="button" id="tab_savings_btn" class="app-view-tab" role="tab" aria-selected="false" data-i18n="tabSavings">
           دەخیلە و بودجە
         </button>
       </nav>
@@ -291,14 +306,14 @@
             </button>
           </div>
 
-          <div class="filter-tabs" role="tablist" aria-label="فلتەری بەروار">
-            <button type="button" id="filter_month_btn" class="filter-tab active" data-mode="current">
+          <div class="filter-tabs" role="tablist" aria-label="Date filter">
+            <button type="button" id="filter_month_btn" class="filter-tab active" data-mode="current" data-i18n="filterMonth">
               ئەم مانگە
             </button>
-            <button type="button" id="filter_date_btn" class="filter-tab" data-mode="date">
+            <button type="button" id="filter_date_btn" class="filter-tab" data-mode="date" data-i18n="filterDate">
               بە بەروار
             </button>
-            <button type="button" id="filter_all_btn" class="filter-tab" data-mode="all">
+            <button type="button" id="filter_all_btn" class="filter-tab" data-mode="all" data-i18n="filterAll">
               هەمووی
             </button>
           </div>
@@ -412,10 +427,53 @@
           <p id="gm_biggest_expense" class="gm-footnote hidden"></p>
         </section>
 
+        <!-- Smart Auto-Save Rule Card -->
+        <section id="savings_rule_card" class="glass-card savings-rule-card">
+          <div class="guardian-header">
+            <div>
+              <h3 class="section-heading" data-i18n="saveRuleTitle">یاسای پاشەکەوتی مانگانە</h3>
+              <p id="save_rule_sub" class="guardian-status">بەشێک لە داهاتی ئەم مانگە بخەرە ناو دەخیلە</p>
+            </div>
+            <div class="rule-pct-row" role="group" aria-label="Saving percentage">
+              <button type="button" class="rule-pct-btn" data-save-pct="10">10%</button>
+              <button type="button" class="rule-pct-btn active" data-save-pct="15">15%</button>
+              <button type="button" class="rule-pct-btn" data-save-pct="20">20%</button>
+              <button type="button" class="rule-pct-btn" data-save-pct="30">30%</button>
+            </div>
+          </div>
+
+          <div class="rule-metrics-row">
+            <div class="rule-stat">
+              <span data-i18n="ruleTargetLabel">پێشنیاری پاشەکەوت</span>
+              <strong id="rule_target_val" dir="ltr">0 IQD</strong>
+            </div>
+            <div class="rule-stat">
+              <span data-i18n="ruleSavedLabel">پاشەکەوتی ئەم مانگە</span>
+              <strong id="rule_saved_val" dir="ltr">0 IQD</strong>
+            </div>
+          </div>
+
+          <button type="button" id="rule_quick_transfer_btn" class="btn-rule-transfer hidden">
+            <span id="rule_transfer_label">گواستنەوەی پاشەکەوتی پێشنیارکراو</span>
+          </button>
+        </section>
+
+        <!-- Spending Insights (Month-over-Month + Top 5 Places) -->
+        <section id="spending_insights_card" class="glass-card insights-card">
+          <div class="guardian-header">
+            <div>
+              <h3 class="section-heading" data-i18n="insightsTitle">شیکاری مەسرەفەکان</h3>
+              <p id="insights_mom_text" class="guardian-status">بەراوردی ئەم مانگە لەگەڵ مانگی پێشوو</p>
+            </div>
+            <span id="insights_mom_badge" class="mom-badge hidden">0%</span>
+          </div>
+          <div id="insights_top_list" class="insights-top-list"></div>
+        </section>
+
         <!-- Savings Jars Header -->
         <div class="jars-header">
-          <h3 class="section-heading">دەخیلەکانم (ئامانجەکان)</h3>
-          <button type="button" id="new_goal_btn" class="btn-new-goal">
+          <h3 class="section-heading" data-i18n="jarsTitle">دەخیلەکانم (ئامانجەکان)</h3>
+          <button type="button" id="new_goal_btn" class="btn-new-goal" data-i18n="newGoalBtn">
             + دەخیلەی نوێ
           </button>
         </div>
@@ -466,8 +524,8 @@
           </button>
         </div>
         <div class="dock-actions">
-          <button type="button" id="btn_add" class="btn-tx btn-add">زیادکردن</button>
-          <button type="button" id="btn_withdraw" class="btn-tx btn-withdraw">سەرفکردن</button>
+          <button type="button" id="btn_add" class="btn-tx btn-add" data-i18n="btnAdd">زیادکردن</button>
+          <button type="button" id="btn_withdraw" class="btn-tx btn-withdraw" data-i18n="btnWithdraw">سەرفکردن</button>
         </div>
       </div>
     </div>
@@ -534,6 +592,16 @@
           <button type="button" class="quick-amt-btn" data-goal-preset="5000000">5M</button>
           <button type="button" class="quick-amt-btn" data-goal-preset="10000000">10M</button>
         </div>
+
+        <label class="ocr-field">
+          <span class="ocr-label" data-i18n="goalTargetDateLabel">بەرواری ئامانج (ئارەزوومەندانە — بۆ حیسابی ڕۆژانە)</span>
+          <input type="date" id="goal_target_date_input" class="ocr-input" />
+        </label>
+
+        <label class="report-check-row goal-lock-row">
+          <input type="checkbox" id="goal_locked_input" />
+          <span data-i18n="goalLockLabel">قوفڵکردنی دەخیلە (ڕێگری لە گەڕاندنەوەی پارە بە هەڵە)</span>
+        </label>
 
         <div class="ocr-actions">
           <button type="button" id="goal_delete_btn" class="btn-ocr-danger hidden">سڕینەوە</button>
@@ -958,22 +1026,29 @@
         <div id="report_preview_content" class="report-sheet"></div>
       </div>
 
-      <div class="report-actions">
-        <button type="button" id="report_download_html_btn" class="btn-ocr-secondary btn-with-icon">
+      <div class="report-actions report-actions-3">
+        <button type="button" id="report_download_pdf_btn" class="btn-report-primary btn-with-icon">
           <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
           </svg>
-          <span>داگرتن وەک فایل</span>
+          <span id="report_pdf_btn_label" data-i18n="reportDownloadPdf">داگرتنی PDF</span>
         </button>
-        <button type="button" id="report_print_pdf_btn" class="btn-report-primary btn-with-icon">
+        <button type="button" id="report_print_pdf_btn" class="btn-ocr-secondary btn-with-icon">
           <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6 9 6 2 18 2 18 9" />
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
             <rect x="6" y="14" width="12" height="8" />
           </svg>
-          <span>داگرتن / چاپکردنی PDF</span>
+          <span data-i18n="reportPrint">چاپکردن</span>
+        </button>
+        <button type="button" id="report_download_html_btn" class="btn-ocr-secondary btn-with-icon">
+          <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+          <span data-i18n="reportDownloadHtml">فایلی HTML</span>
         </button>
       </div>
     </div>
@@ -984,6 +1059,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261229l"></script>
+  <script src="./hisaby.js?v=20261229m"></script>
 </body>
 </html>

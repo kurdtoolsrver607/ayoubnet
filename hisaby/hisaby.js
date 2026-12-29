@@ -76,6 +76,8 @@
       '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>',
     trash:
       '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    lock:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
   };
 
   const LEGACY_ICON_MAP = {
@@ -204,6 +206,8 @@
   const reportTitleInput = document.getElementById('report_title_input');
   const reportIncludeBalance = document.getElementById('report_include_balance');
   const reportPreviewContent = document.getElementById('report_preview_content');
+  const reportDownloadPdfBtn = document.getElementById('report_download_pdf_btn');
+  const reportPdfBtnLabel = document.getElementById('report_pdf_btn_label');
   const reportPrintPdfBtn = document.getElementById('report_print_pdf_btn');
   const reportDownloadHtmlBtn = document.getElementById('report_download_html_btn');
   const printReportRoot = document.getElementById('print_report_root');
@@ -288,7 +292,20 @@
   const goalIconPicker = document.getElementById('goal_icon_picker');
   const goalNameInput = document.getElementById('goal_name_input');
   const goalTargetInput = document.getElementById('goal_target_input');
+  const goalTargetDateInput = document.getElementById('goal_target_date_input');
+  const goalLockedInput = document.getElementById('goal_locked_input');
   const goalDeleteBtn = document.getElementById('goal_delete_btn');
+
+  // Smart Saving Rule & Spending Insights refs
+  const saveRuleSub = document.getElementById('save_rule_sub');
+  const ruleTargetVal = document.getElementById('rule_target_val');
+  const ruleSavedVal = document.getElementById('rule_saved_val');
+  const ruleQuickTransferBtn = document.getElementById('rule_quick_transfer_btn');
+  const ruleTransferLabel = document.getElementById('rule_transfer_label');
+  const insightsMomText = document.getElementById('insights_mom_text');
+  const insightsMomBadge = document.getElementById('insights_mom_badge');
+  const insightsTopList = document.getElementById('insights_top_list');
+  const savingsRuleCard = document.getElementById('savings_rule_card');
 
   // Goal Deposit / Transfer / Return Modal
   const goalTxModal = document.getElementById('goal_tx_modal');
@@ -349,6 +366,12 @@
   let isMutatingTx = false;
   let reportPeriod = 'month'; // 'today' | 'month' | 'custom' | 'all'
   let reportType = 'expense'; // 'expense' | 'income' | 'both'
+  const LS_LANG_KEY = 'hisaby_lang';
+  const LS_SAVE_PCT_PREFIX = 'hisaby_save_pct_';
+  let currentLang = 'ckb';
+  let saveRulePct = 15;
+  let lastSuggestedSaveAmt = 0;
+  let pdfLibsPromise = null;
 
   // Restore last USD rate
   try {
@@ -1056,6 +1079,8 @@
     savingsGoals = Array.isArray(localGoals) ? localGoals : [];
     const localBudget = Number(readJsonStorage(LS_BUDGET_PREFIX + uid, DEFAULT_MONTHLY_BUDGET));
     monthlyBudget = Number.isFinite(localBudget) && localBudget >= 0 ? localBudget : DEFAULT_MONTHLY_BUDGET;
+    const savedPct = Number(readJsonStorage(LS_SAVE_PCT_PREFIX + uid, 15));
+    saveRulePct = [10, 15, 20, 30].includes(savedPct) ? savedPct : 15;
 
     // Best-effort remote sync from daxela/{uid}/web_goals (silently stays local if rules block it)
     if (navigator.onLine) {
@@ -1109,6 +1134,8 @@
     mainScreen.classList.toggle('in-savings', isSavings);
     if (isSavings) {
       updateSpendingGuardian();
+      updateSmartSavingsRule();
+      updateSpendingInsights();
       renderSavingsGoals();
     }
   }
@@ -1231,16 +1258,55 @@
         const isComplete = saved >= target;
         const isNearGold = rawPct >= 65 && !isComplete;
         const isExpanded = expandedGoalLogs.has(goal.id);
+        const isLocked = Boolean(goal.locked);
         const logs = Array.isArray(goal.logs) ? goal.logs.slice().reverse().slice(0, 8) : [];
 
+        // Target date daily/monthly saving calculator
+        let paceHtml = '';
+        if (!isComplete && goal.targetDate) {
+          const tParts = String(goal.targetDate).split('-').map(Number);
+          if (tParts.length === 3) {
+            const targetMs = new Date(tParts[0], tParts[1] - 1, tParts[2]).getTime();
+            const todayNow = new Date();
+            const todayMs = new Date(todayNow.getFullYear(), todayNow.getMonth(), todayNow.getDate()).getTime();
+            const daysLeft = Math.ceil((targetMs - todayMs) / 86400000);
+            if (daysLeft > 0) {
+              const perDay = Math.ceil(remaining / daysLeft);
+              const paceLabel =
+                currentLang === 'en'
+                  ? daysLeft + 'd left · Save ' + perDay.toLocaleString() + '/day'
+                  : currentLang === 'ar'
+                    ? 'متبقي ' + daysLeft + ' يوم · ادخر ' + perDay.toLocaleString() + '/يوم'
+                    : 'ماوە ' + daysLeft + ' ڕۆژ · ڕۆژانە ' + perDay.toLocaleString() + ' IQD';
+              paceHtml = '<div class="jar-pace-pill">' + escapeHtml(paceLabel) + '</div>';
+            } else if (daysLeft === 0) {
+              const dueLabel =
+                currentLang === 'en' ? 'Target date is today' : currentLang === 'ar' ? 'تاريخ الهدف هو اليوم' : 'بەرواری ئامانج ئەمڕۆیە';
+              paceHtml = '<div class="jar-pace-pill is-due">' + escapeHtml(dueLabel) + '</div>';
+            } else {
+              const pastLabel =
+                currentLang === 'en'
+                  ? Math.abs(daysLeft) + 'd past target date'
+                  : currentLang === 'ar'
+                    ? 'تجاوز تاريخ الهدف بـ ' + Math.abs(daysLeft) + ' يوم'
+                    : 'بەرواری ئامانج بە ' + Math.abs(daysLeft) + ' ڕۆژ تێپەڕیوە';
+              paceHtml = '<div class="jar-pace-pill is-due">' + escapeHtml(pastLabel) + '</div>';
+            }
+          }
+        }
+
+        const lockBadgeHtml = isLocked
+          ? '<span class="jar-lock-badge" title="Locked">' + SVG_ICONS.lock + '</span>'
+          : '';
+
         return `
-          <article class="jar-card${isNearGold ? ' is-gold-near' : ''}${isComplete ? ' is-complete' : ''}" data-goal-id="${escapeHtml(goal.id)}">
+          <article class="jar-card${isNearGold ? ' is-gold-near' : ''}${isComplete ? ' is-complete' : ''}${isLocked ? ' is-locked' : ''}" data-goal-id="${escapeHtml(goal.id)}">
             <div class="jar-top">
               <div class="jar-title-group">
                 <span class="jar-icon">${renderGoalIcon(goal.icon)}</span>
                 <div style="min-width:0">
-                  <h4 class="jar-name">${escapeHtml(goal.name || 'دەخیلە')}</h4>
-                  <p class="jar-target-sub">ئامانج: ${Math.round(target).toLocaleString()} IQD</p>
+                  <h4 class="jar-name">${escapeHtml(goal.name || 'دەخیلە')}${lockBadgeHtml}</h4>
+                  <p class="jar-target-sub">${t('goalTargetPrefix')} ${Math.round(target).toLocaleString()} IQD</p>
                 </div>
               </div>
               <div class="jar-pct" style="color:${liquid.textCol}">${isComplete ? SVG_ICONS.award + ' ' + rawPct + '%' : rawPct + '%'}</div>
@@ -1263,14 +1329,16 @@
 
             <div class="jar-meta-line">
               <span class="jar-saved-val">${Math.round(saved).toLocaleString()} IQD</span>
-              <span>${isComplete ? 'پڕبووەوە — ئامانج بەدەستهات' : 'ماوە: ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
+              <span>${isComplete ? t('jarComplete') : t('jarRemaining') + ' ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
             </div>
 
+            ${paceHtml}
+
             <div class="jar-actions">
-              <button type="button" class="jar-btn jar-btn-add" data-goal-action="deposit" data-id="${escapeHtml(goal.id)}">+ تێکردن</button>
-              <button type="button" class="jar-btn jar-btn-return" data-goal-action="return" data-id="${escapeHtml(goal.id)}">گەڕاندنەوە</button>
-              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="logs" data-id="${escapeHtml(goal.id)}" title="مێژوو" aria-label="مێژوو">${SVG_ICONS.history}</button>
-              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="edit" data-id="${escapeHtml(goal.id)}" title="دەستکاری" aria-label="دەستکاری">${SVG_ICONS.edit}</button>
+              <button type="button" class="jar-btn jar-btn-add" data-goal-action="deposit" data-id="${escapeHtml(goal.id)}">+ ${t('jarDeposit')}</button>
+              <button type="button" class="jar-btn jar-btn-return${isLocked ? ' is-locked-btn' : ''}" data-goal-action="return" data-id="${escapeHtml(goal.id)}">${isLocked ? SVG_ICONS.lock + ' ' : ''}${t('jarReturn')}</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="logs" data-id="${escapeHtml(goal.id)}" title="${t('jarHistory')}" aria-label="${t('jarHistory')}">${SVG_ICONS.history}</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="edit" data-id="${escapeHtml(goal.id)}" title="${t('jarEdit')}" aria-label="${t('jarEdit')}">${SVG_ICONS.edit}</button>
             </div>
 
             ${
@@ -1359,8 +1427,10 @@
     goalModalTitle.textContent = goal ? 'دەستکاریکردنی دەخیلە' : 'دروستکردنی دەخیلەی نوێ';
     goalNameInput.value = goal ? goal.name : '';
     goalTargetInput.value = goal ? String(goal.target) : '';
+    if (goalTargetDateInput) goalTargetDateInput.value = (goal && goal.targetDate) || '';
+    if (goalLockedInput) goalLockedInput.checked = Boolean(goal && goal.locked);
     goalDeleteBtn.classList.toggle('hidden', !goal);
-    goalDeleteBtn.textContent = 'سڕینەوە';
+    goalDeleteBtn.textContent = t('delete');
     goalIconPicker.querySelectorAll('.icon-choice').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.icon === selectedGoalIcon);
     });
@@ -1414,6 +1484,10 @@
   function openGoalTxModal(goalId, mode) {
     const goal = savingsGoals.find((g) => g.id === goalId);
     if (!goal) return;
+    if (mode === 'return' && goal.locked) {
+      showToast(t('jarLockedWarning'), 'error');
+      return;
+    }
     txGoalId = goalId;
     goalTxTitle.textContent = goal.name;
     goalTxAmount.value = '';
@@ -2707,6 +2781,9 @@
       return;
     }
 
+    const targetDate = goalTargetDateInput ? goalTargetDateInput.value || '' : '';
+    const locked = goalLockedInput ? Boolean(goalLockedInput.checked) : false;
+
     if (editingGoalId) {
       const idx = savingsGoals.findIndex((g) => g.id === editingGoalId);
       if (idx !== -1) {
@@ -2714,9 +2791,11 @@
           name,
           target: Math.round(target),
           icon: selectedGoalIcon,
+          targetDate,
+          locked,
         });
       }
-      showToast('دەخیلە نوێکرایەوە', 'success');
+      showToast(t('jarUpdated'), 'success');
     } else {
       savingsGoals.push({
         id: 'goal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -2724,10 +2803,12 @@
         target: Math.round(target),
         saved: 0,
         icon: selectedGoalIcon,
+        targetDate,
+        locked,
         logs: [],
         createdAt: Date.now(),
       });
-      showToast('دەخیلەی نوێ دروستکرا', 'success');
+      showToast(t('jarCreated'), 'success');
     }
     persistSavingsState();
     updateBalanceDisplay();
@@ -2803,6 +2884,11 @@
     const prevSaved = Number(goal.saved) || 0;
     const target = Math.max(1, Number(goal.target) || 1);
     const prevPct = (prevSaved / target) * 100;
+
+    if (txGoalMode === 'return' && goal.locked) {
+      showToast(t('jarLockedWarning'), 'error');
+      return;
+    }
 
     if (txGoalMode === 'return' && amt > prevSaved) {
       showToast('ئەم بڕە زیاترە لە پارەی ناو دەخیلەکە', 'error');
@@ -2953,7 +3039,7 @@
     editTxAmount.value = String(Number(item.para) || '');
     editTxName.value = String(item.name || '');
     editTxNote.value = String(item.wasf || '');
-    const iso = parseTxDate(item.tarex);
+    const iso = parseItemDate(item.tarex);
     const now = new Date();
     const todayIso = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
     editTxDate.value = iso || todayIso;
@@ -3224,7 +3310,7 @@
         if (reportType === 'expense' && item.color !== 'سحب') return false;
         if (reportType === 'income' && item.color !== 'مضاف') return false;
         if (rangeFrom || rangeTo) {
-          const d = parseTxDate(item.tarex);
+          const d = parseItemDate(item.tarex);
           if (!d) return false;
           if (rangeFrom && d < rangeFrom) return false;
           if (rangeTo && d > rangeTo) return false;
@@ -3232,8 +3318,8 @@
         return true;
       })
       .sort((a, b) => {
-        const da = parseTxDate(a.tarex) || '';
-        const dbDate = parseTxDate(b.tarex) || '';
+        const da = parseItemDate(a.tarex) || '';
+        const dbDate = parseItemDate(b.tarex) || '';
         if (da !== dbDate) return da.localeCompare(dbDate);
         return extractTime24(a.tarex).localeCompare(extractTime24(b.tarex));
       });
@@ -3468,6 +3554,434 @@
     refreshReportPreview();
   }
 
+  // ---------- Trilingual i18n Engine (Kurdish Sorani / Arabic / English) ----------
+  const I18N = {
+    ckb: {
+      dir: 'rtl',
+      brandTitle: 'حسابات',
+      loginSubtitle: 'بەخێربێیت! تکایە بچۆ ژوورەوە',
+      balanceLabel: 'باڵانسی بەردەست بۆ سەرف',
+      jarsShort: 'دەخیلەکان:',
+      tabWallet: 'حسابات و لیست',
+      tabSavings: 'دەخیلە و بودجە',
+      filterMonth: 'ئەم مانگە',
+      filterDate: 'بە بەروار',
+      filterAll: 'هەمووی',
+      searchPlaceholder: 'گەڕان بۆ ناو، مبلغ یان تێبینی...',
+      amtPlaceholder: 'پارە',
+      cliPlaceholder: 'کڕیار',
+      notePlaceholder: 'مواد / تێبینی',
+      btnAdd: 'زیادکردن',
+      btnWithdraw: 'سەرفکردن',
+      saveRuleTitle: 'یاسای پاشەکەوتی مانگانە',
+      ruleTargetLabel: 'پێشنیاری پاشەکەوت',
+      ruleSavedLabel: 'پاشەکەوتی ئەم مانگە',
+      insightsTitle: 'شیکاری مەسرەفەکان',
+      jarsTitle: 'دەخیلەکانم (ئامانجەکان)',
+      newGoalBtn: '+ دەخیلەی نوێ',
+      goalTargetDateLabel: 'بەرواری ئامانج (ئارەزوومەندانە — بۆ حیسابی ڕۆژانە)',
+      goalLockLabel: 'قوفڵکردنی دەخیلە (ڕێگری لە گەڕاندنەوەی پارە بە هەڵە)',
+      goalTargetPrefix: 'ئامانج:',
+      jarComplete: 'پڕبووەوە — ئامانج بەدەستهات',
+      jarRemaining: 'ماوە:',
+      jarDeposit: 'تێکردن',
+      jarReturn: 'گەڕاندنەوە',
+      jarHistory: 'مێژوو',
+      jarEdit: 'دەستکاری',
+      jarLockedWarning: 'ئەم دەخیلەیە قوفڵکراوە! سەرەتا لە دەستکاری قوفڵەکەی بکەرەوە.',
+      jarCreated: 'دەخیلەی نوێ دروستکرا',
+      jarUpdated: 'دەخیلە نوێکرایەوە',
+      delete: 'سڕینەوە',
+      reportDownloadPdf: 'داگرتنی PDF',
+      reportPrint: 'چاپکردن',
+      reportDownloadHtml: 'فایلی HTML',
+      reportBuildingPdf: 'دروستکردنی PDF...',
+      pdfSavedToast: 'فایلی PDF بە سەرکەوتوویی دروستکرا و داگیرا',
+      pdfErrorToast: 'نەتوانرا PDF دروستبکرێت — دوگمەی HTML بەکاربهێنە',
+      noRowsPrint: 'هیچ مامەڵەیەک نییە لەم ماوەیەدا',
+    },
+    ar: {
+      dir: 'rtl',
+      brandTitle: 'حسابات',
+      loginSubtitle: 'مرحباً! يرجى تسجيل الدخول',
+      balanceLabel: 'الرصيد المتاح للصرف',
+      jarsShort: 'الحصالات:',
+      tabWallet: 'الحسابات والقائمة',
+      tabSavings: 'الحصالات والميزانية',
+      filterMonth: 'هذا الشهر',
+      filterDate: 'حسب التاريخ',
+      filterAll: 'الكل',
+      searchPlaceholder: 'بحث بالاسم أو المبلغ أو الملاحظة...',
+      amtPlaceholder: 'المبلغ',
+      cliPlaceholder: 'العميل / المتجر',
+      notePlaceholder: 'المواد / ملاحظة',
+      btnAdd: 'إيداع',
+      btnWithdraw: 'صرف',
+      saveRuleTitle: 'قاعدة الادخار الشهري',
+      ruleTargetLabel: 'الادخار المقترح',
+      ruleSavedLabel: 'المدخر هذا الشهر',
+      insightsTitle: 'تحليل المصروفات',
+      jarsTitle: 'حصالاتي (الأهداف)',
+      newGoalBtn: '+ حصالة جديدة',
+      goalTargetDateLabel: 'تاريخ الهدف (اختياري — لحساب المبلغ اليومي)',
+      goalLockLabel: 'قفل الحصالة (منع السحب بالخطأ)',
+      goalTargetPrefix: 'الهدف:',
+      jarComplete: 'مكتمل — تم تحقيق الهدف',
+      jarRemaining: 'المتبقي:',
+      jarDeposit: 'إيداع',
+      jarReturn: 'إرجاع',
+      jarHistory: 'السجل',
+      jarEdit: 'تعديل',
+      jarLockedWarning: 'هذه الحصالة مقفلة! افتح القفل من التعديل أولاً.',
+      jarCreated: 'تم إنشاء الحصالة الجديدة',
+      jarUpdated: 'تم تحديث الحصالة',
+      delete: 'حذف',
+      reportDownloadPdf: 'تنزيل PDF',
+      reportPrint: 'طباعة',
+      reportDownloadHtml: 'ملف HTML',
+      reportBuildingPdf: 'جاري إنشاء PDF...',
+      pdfSavedToast: 'تم إنشاء وتنزيل ملف PDF بنجاح',
+      pdfErrorToast: 'تعذر إنشاء PDF — استخدم زر ملف HTML',
+      noRowsPrint: 'لا توجد معاملات في هذه الفترة',
+    },
+    en: {
+      dir: 'ltr',
+      brandTitle: 'Hisaby',
+      loginSubtitle: 'Welcome back! Sign in to continue',
+      balanceLabel: 'Available Balance',
+      jarsShort: 'Savings:',
+      tabWallet: 'Wallet & List',
+      tabSavings: 'Savings & Budget',
+      filterMonth: 'This Month',
+      filterDate: 'By Date',
+      filterAll: 'All',
+      searchPlaceholder: 'Search name, amount, or note...',
+      amtPlaceholder: 'Amount',
+      cliPlaceholder: 'Store / Name',
+      notePlaceholder: 'Items / Note',
+      btnAdd: 'Deposit',
+      btnWithdraw: 'Expense',
+      saveRuleTitle: 'Monthly Saving Rule',
+      ruleTargetLabel: 'Suggested Saving',
+      ruleSavedLabel: 'Saved This Month',
+      insightsTitle: 'Spending Insights',
+      jarsTitle: 'My Savings Jars',
+      newGoalBtn: '+ New Jar',
+      goalTargetDateLabel: 'Target Date (optional — daily saving calc)',
+      goalLockLabel: 'Lock jar (prevent accidental withdrawals)',
+      goalTargetPrefix: 'Target:',
+      jarComplete: 'Completed — Goal reached',
+      jarRemaining: 'Left:',
+      jarDeposit: 'Add',
+      jarReturn: 'Return',
+      jarHistory: 'History',
+      jarEdit: 'Edit',
+      jarLockedWarning: 'This jar is locked! Unlock it inside Edit first.',
+      jarCreated: 'Savings jar created',
+      jarUpdated: 'Savings jar updated',
+      delete: 'Delete',
+      reportDownloadPdf: 'Download PDF',
+      reportPrint: 'Print',
+      reportDownloadHtml: 'HTML File',
+      reportBuildingPdf: 'Generating PDF...',
+      pdfSavedToast: 'PDF statement downloaded successfully',
+      pdfErrorToast: 'Could not generate PDF — try HTML File button',
+      noRowsPrint: 'No transactions found in this period',
+    },
+  };
+
+  function t(key) {
+    const dict = I18N[currentLang] || I18N.ckb;
+    return dict[key] !== undefined ? dict[key] : I18N.ckb[key] || key;
+  }
+
+  function applyLanguage(lang) {
+    if (!I18N[lang]) lang = 'ckb';
+    currentLang = lang;
+    try {
+      localStorage.setItem(LS_LANG_KEY, lang);
+    } catch (_) {}
+    const dir = I18N[lang].dir || 'rtl';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.lang === lang);
+    });
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.dataset.i18n;
+      if (key) el.textContent = t(key);
+    });
+    if (searchBox) searchBox.placeholder = t('searchPlaceholder');
+    if (inpAmt) inpAmt.placeholder = t('amtPlaceholder');
+    if (inpCli) inpCli.placeholder = t('cliPlaceholder');
+    if (inpNote) inpNote.placeholder = t('notePlaceholder');
+    if (activeView === 'savings') {
+      updateSpendingGuardian();
+      updateSmartSavingsRule();
+      updateSpendingInsights();
+      renderSavingsGoals();
+    } else {
+      applySearchFilter();
+    }
+    if (reportModal && !reportModal.classList.contains('hidden')) {
+      refreshReportPreview();
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const langBtn = e.target && e.target.closest ? e.target.closest('.lang-btn[data-lang]') : null;
+    if (langBtn) {
+      applyLanguage(langBtn.dataset.lang);
+    }
+  });
+
+  // ---------- Smart Auto-Save Rule & Spending Insights ----------
+  function getPrevMonthBounds() {
+    const now = new Date();
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return getMonthBounds(prev.getFullYear(), prev.getMonth() + 1);
+  }
+
+  function updateSmartSavingsRule() {
+    if (!ruleTargetVal || !ruleSavedVal) return;
+    const bounds = getCurrentMonthBounds();
+    let monthIncome = 0;
+    let monthSaved = 0;
+    const allTx = getMergedTransactions();
+    allTx.forEach((item) => {
+      const d = parseItemDate(item.tarex);
+      if (!d || d < bounds.from || d > bounds.to) return;
+      const amt = Number(item.para) || 0;
+      const nm = String(item.name || '');
+      if (item.color === 'مضاف' && !/^گەڕاندنەوە لە دەخیلە:/.test(nm)) {
+        monthIncome += amt;
+      }
+      if (item.color === 'سحب' && /^دەخیلە:/.test(nm)) {
+        monthSaved += amt;
+      }
+    });
+
+    const suggested = Math.round((monthIncome * saveRulePct) / 100);
+    const gap = Math.max(0, suggested - Math.round(monthSaved));
+    lastSuggestedSaveAmt = gap;
+
+    ruleTargetVal.textContent = suggested.toLocaleString() + ' IQD';
+    ruleSavedVal.textContent = Math.round(monthSaved).toLocaleString() + ' IQD';
+
+    if (savingsRuleCard) {
+      savingsRuleCard.querySelectorAll('.rule-pct-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.savePct) === saveRulePct);
+      });
+    }
+
+    if (saveRuleSub) {
+      if (monthIncome <= 0) {
+        saveRuleSub.textContent =
+          currentLang === 'en'
+            ? 'Add income this month to calculate your saving target'
+            : currentLang === 'ar'
+              ? 'أضف دخلاً هذا الشهر لحساب هدف الادخار'
+              : 'زیادکردنەکانی ئەم مانگە تۆماربکە بۆ حیسابکردنی پاشەکەوت';
+      } else if (gap === 0) {
+        saveRuleSub.textContent =
+          currentLang === 'en'
+            ? 'Target achieved! Great discipline this month'
+            : currentLang === 'ar'
+              ? 'أحسنت! حققت هدف الادخار لهذا الشهر'
+              : 'دەستخۆش! ئامانجی پاشەکەوتی ئەم مانگەت تەواوکردووە';
+      } else {
+        saveRuleSub.textContent =
+          currentLang === 'en'
+            ? saveRulePct + '% of monthly income (' + Math.round(monthIncome).toLocaleString() + ' IQD)'
+            : currentLang === 'ar'
+              ? saveRulePct + '% من دخل هذا الشهر (' + Math.round(monthIncome).toLocaleString() + ' IQD)'
+              : saveRulePct + '%ـی داهاتی ئەم مانگە (' + Math.round(monthIncome).toLocaleString() + ' IQD)';
+      }
+    }
+
+    if (ruleQuickTransferBtn && ruleTransferLabel) {
+      if (gap > 0) {
+        ruleQuickTransferBtn.classList.remove('hidden');
+        ruleTransferLabel.textContent =
+          currentLang === 'en'
+            ? 'Save ' + gap.toLocaleString() + ' IQD to jar'
+            : currentLang === 'ar'
+              ? 'تحويل ' + gap.toLocaleString() + ' د.ع للحصالة'
+              : 'گواستنەوەی ' + gap.toLocaleString() + ' IQD بۆ دەخیلە';
+      } else {
+        ruleQuickTransferBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  function updateSpendingInsights() {
+    if (!insightsTopList || !insightsMomBadge || !insightsMomText) return;
+    const curBounds = getCurrentMonthBounds();
+    const prevBounds = getPrevMonthBounds();
+    let curSpent = 0;
+    let prevSpent = 0;
+    const byName = new Map();
+
+    getMergedTransactions().forEach((item) => {
+      if (item.color !== 'سحب') return;
+      const nm = String(item.name || '').trim() || '—';
+      if (/^دەخیلە:/.test(nm)) return;
+      const d = parseItemDate(item.tarex);
+      if (!d) return;
+      const amt = Number(item.para) || 0;
+      if (d >= curBounds.from && d <= curBounds.to) {
+        curSpent += amt;
+        byName.set(nm, (byName.get(nm) || 0) + amt);
+      } else if (d >= prevBounds.from && d <= prevBounds.to) {
+        prevSpent += amt;
+      }
+    });
+
+    if (prevSpent > 0) {
+      const diffPct = Math.round(((curSpent - prevSpent) / prevSpent) * 100);
+      insightsMomBadge.classList.remove('hidden', 'is-up', 'is-down');
+      if (diffPct <= 0) {
+        insightsMomBadge.classList.add('is-down');
+        insightsMomBadge.textContent = diffPct + '%';
+        insightsMomText.textContent =
+          currentLang === 'en'
+            ? 'Less than last month (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+            : currentLang === 'ar'
+              ? 'أقل من الشهر السابق (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+              : 'کەمتر لە مانگی پێشوو (' + Math.round(prevSpent).toLocaleString() + ' IQD)';
+      } else {
+        insightsMomBadge.classList.add('is-up');
+        insightsMomBadge.textContent = '+' + diffPct + '%';
+        insightsMomText.textContent =
+          currentLang === 'en'
+            ? 'More than last month (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+            : currentLang === 'ar'
+              ? 'أكثر من الشهر السابق (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+              : 'زیاتر لە مانگی پێشوو (' + Math.round(prevSpent).toLocaleString() + ' IQD)';
+      }
+    } else {
+      insightsMomBadge.classList.add('hidden');
+      insightsMomText.textContent =
+        currentLang === 'en'
+          ? 'Top spending categories this month'
+          : currentLang === 'ar'
+            ? 'أكثر أماكن الصرف هذا الشهر'
+            : 'زۆرترین شوێنەکانی سەرفکردنی ئەم مانگە';
+    }
+
+    const top = Array.from(byName.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    if (!top.length) {
+      insightsTopList.innerHTML =
+        '<p class="insights-empty">' +
+        (currentLang === 'en'
+          ? 'No expenses recorded this month yet.'
+          : currentLang === 'ar'
+            ? 'لا توجد مصروفات هذا الشهر بعد.'
+            : 'هێشتا هیچ مەسرەفێکی ئەم مانگە تۆمار نەکراوە.') +
+        '</p>';
+      return;
+    }
+
+    const maxAmt = top[0][1] || 1;
+    insightsTopList.innerHTML = top
+      .map(([name, total]) => {
+        const share = curSpent > 0 ? Math.round((total / curSpent) * 100) : 0;
+        const barW = Math.max(8, Math.round((total / maxAmt) * 100));
+        return (
+          '<div class="insight-row">' +
+          '<div class="insight-meta">' +
+          '<span class="insight-name">' + escapeHtml(name) + '</span>' +
+          '<span class="insight-val" dir="ltr">' + Math.round(total).toLocaleString() + ' IQD · ' + share + '%</span>' +
+          '</div>' +
+          '<div class="insight-track"><div class="insight-fill" style="width:' + barW + '%"></div></div>' +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  if (savingsRuleCard) {
+    savingsRuleCard.querySelectorAll('.rule-pct-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saveRulePct = Number(btn.dataset.savePct) || 15;
+        if (currentUid) writeJsonStorage(LS_SAVE_PCT_PREFIX + currentUid, saveRulePct);
+        updateSmartSavingsRule();
+      });
+    });
+  }
+
+  if (ruleQuickTransferBtn) {
+    ruleQuickTransferBtn.addEventListener('click', () => {
+      if (!savingsGoals.length) {
+        openGoalModal(null);
+        showToast(
+          currentLang === 'en'
+            ? 'Create your first savings jar first'
+            : currentLang === 'ar'
+              ? 'أنشئ حصالتك الأولى أولاً'
+              : 'سەرەتا یەکەم دەخیلەت دروستبکە',
+          'error'
+        );
+        return;
+      }
+      const targetJar = savingsGoals.find((g) => (Number(g.saved) || 0) < (Number(g.target) || 1)) || savingsGoals[0];
+      openGoalTxModal(targetJar.id, 'wallet');
+      if (lastSuggestedSaveAmt > 0) {
+        goalTxAmount.value = String(lastSuggestedSaveAmt);
+        goalTxNote.value =
+          currentLang === 'en'
+            ? saveRulePct + '% monthly saving rule'
+            : currentLang === 'ar'
+              ? 'قاعدة الادخار ' + saveRulePct + '%'
+              : 'پاشەکەوتی ' + saveRulePct + '% مانگانە';
+        updateGoalTxPreview();
+      }
+    });
+  }
+
+  // ---------- Lazy-Load Real PDF Engine (html2canvas + jsPDF) ----------
+  function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-lazy-src="' + src + '"]');
+      if (existing) {
+        if (existing.dataset.loaded === '1') return resolve();
+        existing.addEventListener('load', resolve, { once: true });
+        existing.addEventListener('error', reject, { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.dataset.lazySrc = src;
+      s.addEventListener('load', () => {
+        s.dataset.loaded = '1';
+        resolve();
+      });
+      s.addEventListener('error', reject);
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensurePdfLibs() {
+    if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) {
+      return Promise.resolve();
+    }
+    if (!pdfLibsPromise) {
+      pdfLibsPromise = Promise.all([
+        loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),
+        loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'),
+      ]).catch((err) => {
+        pdfLibsPromise = null;
+        throw err;
+      });
+    }
+    return pdfLibsPromise;
+  }
+
   function setReportType(type) {
     reportType = type;
     reportModal.querySelectorAll('[data-report-type]').forEach((btn) => {
@@ -3477,7 +3991,6 @@
   }
 
   function openReportModal() {
-    // Inherit current wallet filter as smart default when opening report builder
     if (filterMode === 'date') {
       reportMonthInput.value = filterMonthInput.value || '';
       reportFromDate.value = filterFromDate.value || '';
@@ -3496,10 +4009,89 @@
     reportModal.classList.add('hidden');
   }
 
+  // Real binary A4 PDF download (100% perfect Kurdish/Arabic/English shaping; works inside iframes & mobile!)
+  async function downloadRealPdf() {
+    const data = refreshReportPreview();
+    if (!data.rows.length) {
+      showToast(t('noRowsPrint'), 'error');
+      return;
+    }
+
+    const prevLabel = reportPdfBtnLabel ? reportPdfBtnLabel.textContent : '';
+    if (reportDownloadPdfBtn) reportDownloadPdfBtn.disabled = true;
+    if (reportPdfBtnLabel) reportPdfBtnLabel.textContent = t('reportBuildingPdf');
+
+    let stage = null;
+    try {
+      await ensurePdfLibs();
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      // Mount crisp full-width A4 capture stage offscreen
+      stage = document.createElement('div');
+      stage.className = 'pdf-capture-stage';
+      stage.innerHTML = renderReportHtml(data);
+      document.body.appendChild(stage);
+
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      const docEl = stage.querySelector('.rp-document') || stage;
+      const canvas = await window.html2canvas(docEl, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        windowWidth: 794,
+      });
+
+      const JsPDFCtor = window.jspdf.jsPDF;
+      const pdf = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margin = 8;
+      const usableW = pageW - margin * 2;
+      const usableH = pageH - margin * 2;
+
+      const sliceHeightPx = Math.floor((usableH * canvas.width) / usableW);
+      let renderedPx = 0;
+      let pageIndex = 0;
+
+      while (renderedPx < canvas.height) {
+        const currentSliceH = Math.min(sliceHeightPx, canvas.height - renderedPx);
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = currentSliceH;
+        const ctx = sliceCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+        ctx.drawImage(canvas, 0, renderedPx, canvas.width, currentSliceH, 0, 0, canvas.width, currentSliceH);
+
+        const imgData = sliceCanvas.toDataURL('image/jpeg', 0.94);
+        const drawH = (currentSliceH * usableW) / canvas.width;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', margin, margin, usableW, drawH);
+
+        renderedPx += currentSliceH;
+        pageIndex++;
+      }
+
+      pdf.save(data.fileSlug + '.pdf');
+      showToast(t('pdfSavedToast'), 'success');
+    } catch (_) {
+      showToast(t('pdfErrorToast'), 'error');
+    } finally {
+      if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+      if (reportDownloadPdfBtn) reportDownloadPdfBtn.disabled = false;
+      if (reportPdfBtnLabel) reportPdfBtnLabel.textContent = prevLabel || t('reportDownloadPdf');
+    }
+  }
+
+  // Synchronous print handler (preserves browser user-gesture token!)
   function printReportPdf() {
     const data = refreshReportPreview();
     if (!data.rows.length) {
-      showToast('هیچ مامەڵەیەک نییە بۆ چاپکردن لەم ماوەیەدا', 'error');
+      showToast(t('noRowsPrint'), 'error');
       return;
     }
     printReportRoot.innerHTML = renderReportHtml(data);
@@ -3514,21 +4106,20 @@
     };
     window.addEventListener('afterprint', cleanup);
 
-    setTimeout(() => {
-      try {
-        window.print();
-      } catch (_) {
-        showToast('ئەم براوزەرە چاپی ڕاستەوخۆ ناکات — دوگمەی «داگرتن وەک فایل» بەکاربهێنە', 'error');
-      }
-      setTimeout(cleanup, 1500);
-    }, 120);
+    try {
+      window.print();
+    } catch (_) {
+      showToast(t('pdfErrorToast'), 'error');
+    }
+    setTimeout(cleanup, 1500);
   }
 
   function downloadReportHtml() {
     const data = refreshReportPreview();
+    const docDir = I18N[currentLang].dir || 'rtl';
     const standaloneStyles =
       '*{box-sizing:border-box;margin:0;padding:0;}' +
-      'body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;background:#eef2f7;color:#0f172a;padding:18px;direction:rtl;}' +
+      'body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;background:#eef2f7;color:#0f172a;padding:18px;direction:' + docDir + ';}' +
       '.wrap{max-width:820px;margin:0 auto;}' +
       '.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;}' +
       '.print-btn{background:#0f172a;color:#fde047;border:none;border-radius:10px;padding:10px 18px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;}' +
@@ -3581,13 +4172,13 @@
       '@media print{@page{size:A4 portrait;margin:10mm;}body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.toolbar{display:none;}.rp-document{box-shadow:none;border:none;border-radius:0;}tr{break-inside:avoid;}thead{display:table-header-group;}}';
 
     const docHtml =
-      '<!DOCTYPE html><html lang="ckb" dir="rtl"><head><meta charset="UTF-8" />' +
+      '<!DOCTYPE html><html lang="' + currentLang + '" dir="' + docDir + '"><head><meta charset="UTF-8" />' +
       '<meta name="viewport" content="width=device-width,initial-scale=1.0" />' +
       '<title>' + escapeHtml(data.fileSlug) + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />' +
       '<style>' + standaloneStyles + '</style></head><body><div class="wrap">' +
-      '<div class="toolbar"><span style="font-size:13px;font-weight:800;color:#334155">قائمەی ئامادەکراوی ayoubi.site</span>' +
-      '<button class="print-btn" onclick="window.print()">چاپکردن / خەزنکردن وەک PDF</button></div>' +
+      '<div class="toolbar"><span style="font-size:13px;font-weight:800;color:#334155">ayoubi.site/hisaby</span>' +
+      '<button class="print-btn" onclick="window.print()">' + escapeHtml(t('reportPrint')) + '</button></div>' +
       renderReportHtml(data) +
       '</div></body></html>';
 
@@ -3636,10 +4227,17 @@
   });
   reportTitleInput.addEventListener('input', refreshReportPreview);
   reportIncludeBalance.addEventListener('change', refreshReportPreview);
+  if (reportDownloadPdfBtn) reportDownloadPdfBtn.addEventListener('click', downloadRealPdf);
   reportPrintPdfBtn.addEventListener('click', printReportPdf);
   reportDownloadHtmlBtn.addEventListener('click', downloadReportHtml);
 
   // Boot helpers
+  try {
+    const savedLang = localStorage.getItem(LS_LANG_KEY);
+    applyLanguage(savedLang || 'ckb');
+  } catch (_) {
+    applyLanguage('ckb');
+  }
   initLedCoveLighting();
   initPwaInstall();
   registerServiceWorker();
