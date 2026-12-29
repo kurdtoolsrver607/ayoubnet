@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261229h" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229j" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -117,7 +117,10 @@
             title="نوێکردنەوەی نرخەکان"
             aria-label="نوێکردنەوەی نرخەکان"
           >
-            <span class="refresh-glyph">🔄</span>
+            <svg class="ui-icon refresh-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
           </button>
 
           <button
@@ -127,12 +130,20 @@
             aria-expanded="false"
             aria-controls="price_menu"
           >
-            <span id="trend_icon" class="trend-icon">--</span>
+            <span id="trend_icon" class="trend-icon" aria-hidden="true">
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </span>
             <span class="live-price-meta">
               <span class="live-price-label">Live Price</span>
               <span id="top_price_display" class="live-price-value">$0.00</span>
             </span>
-            <span class="menu-bars">☰</span>
+            <svg class="ui-icon menu-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
           </button>
         </div>
 
@@ -142,7 +153,13 @@
           class="icon-btn btn-logout"
           title="چوونەدەرەوە"
           aria-label="چوونەدەرەوە"
-        >🚪</button>
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
 
         <!-- Dropdown Live Gold & Silver Price Menu -->
         <div id="price_menu" class="price-menu glass-panel" role="dialog" aria-label="نرخەکانی بۆرسە و بازاڕ">
@@ -180,12 +197,21 @@
             </div>
           </div>
 
-          <button type="button" id="copy_telegram_btn" class="btn-telegram">
-            📋 کۆپی بۆ تێلیگرام
+          <button type="button" id="copy_telegram_btn" class="btn-telegram btn-with-icon">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span>کۆپی بۆ تێلیگرام</span>
           </button>
 
-          <button type="button" id="pwa_install_btn" class="btn-install hidden">
-            📲 دامەزراندن وەک ئەپ (ئۆفڵاین)
+          <button type="button" id="pwa_install_btn" class="btn-install btn-with-icon hidden">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>دامەزراندن وەک ئەپ (ئۆفڵاین)</span>
           </button>
         </div>
       </header>
@@ -236,7 +262,9 @@
         <!-- Smart Budget Alert Strip (appears only when spending crosses >=70% of monthly budget) -->
         <button type="button" id="wallet_budget_alert" class="budget-alert-strip hidden">
           <span id="wallet_budget_alert_text"></span>
-          <span class="budget-alert-arrow">‹</span>
+          <svg class="ui-icon-sm budget-alert-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
         </button>
 
         <!-- Search & Date Filter -->
@@ -255,7 +283,12 @@
               class="clear-search-btn hidden"
               aria-label="سڕینەوەی گەڕان"
               title="سڕینەوە"
-            >✕</button>
+            >
+              <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           </div>
 
           <div class="filter-tabs" role="tablist" aria-label="فلتەری بەروار">
@@ -405,10 +438,13 @@
             type="button"
             id="scan_receipt_btn"
             class="btn-scan-receipt"
-            title="سکانکردنی وەسڵ بە کامێرا (عەرەبی، کوردی، ئینگلیزی)"
+            title="سکانکردنی زیرەکی وەسڵ بە کامێرا (کوردی، عەرەبی، ئینگلیزی)"
             aria-label="سکانکردنی وەسڵ بە کامێرا"
           >
-            <span>📷</span>
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
             <span>وەسڵ</span>
           </button>
         </div>
@@ -429,20 +465,39 @@
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-header">
         <h3 id="goal_modal_title" class="modal-title">دروستکردنی دەخیلەی نوێ</h3>
-        <button type="button" id="goal_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+        <button type="button" id="goal_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
       <form id="goal_form" class="ocr-view" novalidate>
         <div class="ocr-field">
           <span class="ocr-label">ئایکۆنی دەخیلە</span>
           <div id="goal_icon_picker" class="icon-picker-row">
-            <button type="button" class="icon-choice active" data-icon="💰">💰</button>
-            <button type="button" class="icon-choice" data-icon="🚗">🚗</button>
-            <button type="button" class="icon-choice" data-icon="🏠">🏠</button>
-            <button type="button" class="icon-choice" data-icon="✈️">✈️</button>
-            <button type="button" class="icon-choice" data-icon="📱">📱</button>
-            <button type="button" class="icon-choice" data-icon="💍">💍</button>
-            <button type="button" class="icon-choice" data-icon="🛡️">🛡️</button>
+            <button type="button" class="icon-choice active" data-icon="wallet" aria-label="جزدان">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" /><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" /><path d="M18 12a2 2 0 0 0 0 4h4v-4Z" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="car" aria-label="ئۆتۆمبێل">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="home" aria-label="خانوو">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10" /><path d="M9 21v-6h6v6" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="plane" aria-label="گەشت">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="phone" aria-label="مۆبایل">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="gem" aria-label="زێڕ">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z" /><path d="M11 3 8 9l4 13 4-13-3-6" /><path d="M2 9h20" /></svg>
+            </button>
+            <button type="button" class="icon-choice" data-icon="shield" aria-label="پاراستن">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+            </button>
           </div>
         </div>
 
@@ -476,7 +531,12 @@
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-header">
         <h3 id="goal_tx_title" class="modal-title">تێکردنی پارە بۆ دەخیلە</h3>
-        <button type="button" id="goal_tx_close" class="modal-close" aria-label="داخستن">✕</button>
+        <button type="button" id="goal_tx_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
       <div class="ocr-view">
@@ -529,7 +589,12 @@
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-header">
         <h3 class="modal-title">سنووری مەسرەفیاتی مانگانە</h3>
-        <button type="button" id="budget_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+        <button type="button" id="budget_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
       <div class="ocr-view">
@@ -562,7 +627,12 @@
           <h3 class="modal-title">سکانکردنی زیرەکی وەسڵ</h3>
           <span class="ocr-ai-badge">AI Vision</span>
         </div>
-        <button type="button" id="receipt_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+        <button type="button" id="receipt_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
       <div id="ocr_pick_view" class="ocr-view">
@@ -571,11 +641,18 @@
         </p>
         <div class="ocr-source-grid">
           <button type="button" id="ocr_open_camera_btn" class="ocr-source-btn ocr-cam-btn">
-            <span class="ocr-source-icon">📷</span>
+            <svg class="ocr-source-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
             <span>کردنەوەی کامێرا</span>
           </button>
           <button type="button" id="ocr_open_gallery_btn" class="ocr-source-btn ocr-gal-btn">
-            <span class="ocr-source-icon">🖼️</span>
+            <svg class="ocr-source-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
             <span>وێنە لە گەلەری</span>
           </button>
         </div>
@@ -603,15 +680,27 @@
           <p id="ocr_error_msg" class="ocr-error-msg"></p>
         </div>
         <div class="ocr-actions">
-          <button type="button" id="ocr_retry_ai_btn" class="btn-ocr-gold">🔄 دووبارە بە AI</button>
+          <button type="button" id="ocr_retry_ai_btn" class="btn-ocr-gold btn-with-icon">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>دووبارە بە AI</span>
+          </button>
           <button type="button" id="ocr_local_fallback_btn" class="btn-ocr-secondary hidden">خوێندنەوەی ئۆفڵاین</button>
         </div>
-        <button type="button" id="ocr_error_rescan_btn" class="btn-ocr-rescan">📷 وێنەیەکی تر</button>
+        <button type="button" id="ocr_error_rescan_btn" class="btn-ocr-rescan btn-with-icon">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <span>وێنەیەکی تر</span>
+        </button>
       </div>
 
       <div id="ocr_result_view" class="ocr-view hidden">
         <div class="ocr-engine-row">
-          <span id="ocr_engine_pill" class="ocr-engine-pill">✨ AI Vision</span>
+          <span id="ocr_engine_pill" class="ocr-engine-pill">AI Vision</span>
           <span id="ocr_confidence_text" class="ocr-confidence-text"></span>
         </div>
 
@@ -670,7 +759,13 @@
           <button type="button" id="ocr_fill_only_btn" class="btn-ocr-secondary">پڕکردنەوە لە فۆرم</button>
           <button type="button" id="ocr_save_expense_btn" class="btn-ocr-primary">سەرفکردنی ڕاستەوخۆ</button>
         </div>
-        <button type="button" id="ocr_rescan_btn" class="btn-ocr-rescan">🔄 وێنەیەکی تر</button>
+        <button type="button" id="ocr_rescan_btn" class="btn-ocr-rescan btn-with-icon">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>وێنەیەکی تر</span>
+        </button>
       </div>
     </div>
   </div>
@@ -680,7 +775,12 @@
     <div class="modal-sheet modal-sheet-sm">
       <div class="modal-header">
         <h3 class="modal-title">دامەزراندن لە ئایفۆن (Safari)</h3>
-        <button type="button" id="ios_modal_close" class="modal-close" aria-label="داخستن">✕</button>
+        <button type="button" id="ios_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
       <div class="ios-steps">
         <p>١. لە خوارەوەی Safari دوگمەی <strong>Share (بەشکردن)</strong> دابگرە.</p>
@@ -693,6 +793,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261229i"></script>
+  <script src="./hisaby.js?v=20261229j"></script>
 </body>
 </html>

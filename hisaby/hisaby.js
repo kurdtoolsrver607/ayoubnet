@@ -38,6 +38,66 @@
     return '/api/scan-receipt';
   }
 
+  // Crisp inline SVG icon library (zero emojis anywhere in the web UI)
+  const SVG_ICONS = {
+    wallet:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>',
+    car:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+    home:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/><path d="M9 21v-6h6v6"/></svg>',
+    plane:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
+    phone:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+    gem:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>',
+    shield:
+      '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    history:
+      '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+    edit:
+      '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+    close:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    check:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    alert:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    sparkles:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+    cpu:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>',
+    award:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+    trendUp:
+      '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    trendDown:
+      '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>',
+  };
+
+  const LEGACY_ICON_MAP = {
+    '💰': 'wallet',
+    '🚗': 'car',
+    '🏠': 'home',
+    '✈️': 'plane',
+    '✈': 'plane',
+    '📱': 'phone',
+    '💍': 'gem',
+    '🛡️': 'shield',
+    '🛡': 'shield',
+  };
+
+  function resolveGoalIconKey(raw) {
+    if (!raw) return 'wallet';
+    if (SVG_ICONS[raw]) return raw;
+    return LEGACY_ICON_MAP[String(raw).trim()] || 'wallet';
+  }
+
+  function renderGoalIcon(raw) {
+    return SVG_ICONS[resolveGoalIconKey(raw)] || SVG_ICONS.wallet;
+  }
+
   // Isolated named app instance prevents conflicts if embedded alongside another Firebase app
   const app =
     firebase.apps.find((a) => a.name === 'hisabyProApp') ||
@@ -236,7 +296,7 @@
   let savingsGoals = [];
   let monthlyBudget = DEFAULT_MONTHLY_BUDGET;
   let editingGoalId = null;
-  let selectedGoalIcon = '💰';
+  let selectedGoalIcon = 'wallet';
   let pendingDeleteGoalId = null;
   let txGoalId = null;
   let txGoalMode = 'wallet'; // 'wallet' | 'cash' | 'return'
@@ -516,7 +576,7 @@
     applySearchFilter();
 
     if (syncedCount > 0) {
-      showToast(syncedCount + ' مامەڵەی ئۆفڵاین نێردرایە Firebase ✓', 'success');
+      showToast(syncedCount + ' مامەڵەی ئۆفڵاین نێردرایە Firebase', 'success');
     } else if (showFeedback && offlineQueue.length > 0) {
       showToast('هێشتا پەیوەندی بە Firebase جێگیر نییە', 'error');
     }
@@ -587,10 +647,10 @@
 
   function updateTrend() {
     if (currentOunce > lastOunce && lastOunce !== 0) {
-      trendIcon.textContent = '▲';
+      trendIcon.innerHTML = SVG_ICONS.trendUp;
       trendIcon.className = 'trend-icon trend-up';
     } else if (currentOunce < lastOunce && lastOunce !== 0) {
-      trendIcon.textContent = '▼';
+      trendIcon.innerHTML = SVG_ICONS.trendDown;
       trendIcon.className = 'trend-icon trend-down';
     }
   }
@@ -614,26 +674,25 @@
       timeZone: 'Asia/Baghdad',
     });
 
-    const trend = currentOunce >= lastOunce ? '🟢 🔺' : '🔴 🔻';
+    const trendLabel = currentOunce >= lastOunce ? 'UP' : 'DOWN';
 
     const text =
-      `✨ **GOLD & SILVER | زێڕ و زیو** ✨\n` +
-      `📊 **دواین گۆڕانکارییەکانی بازاڕ**\n\n` +
-      `─── ─── ─── ─── ───\n` +
-      `**🌍 【 بۆرسەی جیهانی 】**\n` +
-      `🟡 ئۆنسەی زێڕ ⇛ \`${ounce}\` ${trend}\n` +
-      `⚪️ ئۆنسەی زیو ⇛ \`${silverOunce}\` ${trend}\n\n` +
-      `**🇮🇶 【 نرخـی زێڕی عێـراقی 】**\n` +
-      `💰 مسقاڵی ٢٤ ⇛ \`${m24}\` 🟢\n` +
-      `🔶 مسقاڵی ٢٢ ⇛ \`${m22}\` 🟢\n` +
-      `⚜️ مسقاڵی ٢١ ⇛ \`${m21}\` 🟢\n` +
-      `✨ مسقاڵی ١٨ ⇛ \`${m18}\` 🟢\n\n` +
-      `**💿 【 نرخـی زیـوی خـاو 】**\n` +
-      `🔘 مسقاڵی زیو ⇛ \`${mSilver}\` 🟢\n` +
-      `─── ─── ─── ─── ───\n\n` +
-      `⚡️ **نوێبوونەوەی خێرا بە چرکە**\n` +
-      `📅 ${baghdadDate} | ⏰ ${baghdadTime}\n\n` +
-      `📢 @zerwzew1`;
+      `**GOLD & SILVER | زێڕ و زیو**\n` +
+      `دواین گۆڕانکارییەکانی بازاڕ\n\n` +
+      `────────────────────\n` +
+      `**[ بۆرسەی جیهانی ]**\n` +
+      `• ئۆنسەی زێڕ : \`${ounce}\` (${trendLabel})\n` +
+      `• ئۆنسەی زیو : \`${silverOunce}\`\n\n` +
+      `**[ نرخی زێڕی عێراقی ]**\n` +
+      `• مسقاڵی ٢٤ : \`${m24}\`\n` +
+      `• مسقاڵی ٢٢ : \`${m22}\`\n` +
+      `• مسقاڵی ٢١ : \`${m21}\`\n` +
+      `• مسقاڵی ١٨ : \`${m18}\`\n\n` +
+      `**[ نرخی زیوی خاو ]**\n` +
+      `• مسقاڵی زیو : \`${mSilver}\`\n` +
+      `────────────────────\n` +
+      `${baghdadDate} | ${baghdadTime}\n` +
+      `@zerwzew1`;
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1065,7 +1124,7 @@
           'ئاگاداری مەسرەفیات: ' + rawPct + '%ـی بودجەی مانگانەت بەکارهێناوە';
       }
     } else {
-      guardianStatusText.textContent = 'خەرجییەکانت لە ژێر کۆنتڕۆڵدان ✓';
+      guardianStatusText.textContent = 'خەرجییەکانت لە ژێر کۆنتڕۆڵدان';
     }
 
     if (biggest) {
@@ -1119,13 +1178,13 @@
           <article class="jar-card${isNearGold ? ' is-gold-near' : ''}${isComplete ? ' is-complete' : ''}" data-goal-id="${escapeHtml(goal.id)}">
             <div class="jar-top">
               <div class="jar-title-group">
-                <span class="jar-icon">${escapeHtml(goal.icon || '💰')}</span>
+                <span class="jar-icon">${renderGoalIcon(goal.icon)}</span>
                 <div style="min-width:0">
                   <h4 class="jar-name">${escapeHtml(goal.name || 'دەخیلە')}</h4>
                   <p class="jar-target-sub">ئامانج: ${Math.round(target).toLocaleString()} IQD</p>
                 </div>
               </div>
-              <div class="jar-pct" style="color:${liquid.textCol}">${isComplete ? '🎉 ' + rawPct + '%' : rawPct + '%'}</div>
+              <div class="jar-pct" style="color:${liquid.textCol}">${isComplete ? SVG_ICONS.award + ' ' + rawPct + '%' : rawPct + '%'}</div>
             </div>
 
             <div class="jar-progress-shell">
@@ -1145,14 +1204,14 @@
 
             <div class="jar-meta-line">
               <span class="jar-saved-val">${Math.round(saved).toLocaleString()} IQD</span>
-              <span>${isComplete ? 'پڕبووەوە! پیرۆزە' : 'ماوە: ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
+              <span>${isComplete ? 'پڕبووەوە — ئامانج بەدەستهات' : 'ماوە: ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
             </div>
 
             <div class="jar-actions">
               <button type="button" class="jar-btn jar-btn-add" data-goal-action="deposit" data-id="${escapeHtml(goal.id)}">+ تێکردن</button>
               <button type="button" class="jar-btn jar-btn-return" data-goal-action="return" data-id="${escapeHtml(goal.id)}">گەڕاندنەوە</button>
-              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="logs" data-id="${escapeHtml(goal.id)}" title="مێژوو">📜</button>
-              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="edit" data-id="${escapeHtml(goal.id)}" title="دەستکاری">✏️</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="logs" data-id="${escapeHtml(goal.id)}" title="مێژوو" aria-label="مێژوو">${SVG_ICONS.history}</button>
+              <button type="button" class="jar-btn jar-btn-icon" data-goal-action="edit" data-id="${escapeHtml(goal.id)}" title="دەستکاری" aria-label="دەستکاری">${SVG_ICONS.edit}</button>
             </div>
 
             ${
@@ -1237,7 +1296,7 @@
   function openGoalModal(goal) {
     editingGoalId = goal ? goal.id : null;
     pendingDeleteGoalId = null;
-    selectedGoalIcon = (goal && goal.icon) || '💰';
+    selectedGoalIcon = resolveGoalIconKey(goal && goal.icon);
     goalModalTitle.textContent = goal ? 'دەستکاریکردنی دەخیلە' : 'دروستکردنی دەخیلەی نوێ';
     goalNameInput.value = goal ? goal.name : '';
     goalTargetInput.value = goal ? String(goal.target) : '';
@@ -1297,7 +1356,7 @@
     const goal = savingsGoals.find((g) => g.id === goalId);
     if (!goal) return;
     txGoalId = goalId;
-    goalTxTitle.textContent = (goal.icon || '💰') + ' ' + goal.name;
+    goalTxTitle.textContent = goal.name;
     goalTxAmount.value = '';
     goalTxNote.value = '';
     setGoalTxMode(mode || 'wallet');
@@ -1458,7 +1517,7 @@
           inpCli.value = '';
           inpNote.value = '';
         }
-        showToast('بە ئۆفڵاین پاشەکەوتکرا — کە ئینتەرنێت هاتەوە خۆکارانە دەنێردرێت ✓', 'success');
+        showToast('بە ئۆفڵاین پاشەکەوتکرا — کە ئینتەرنێت هاتەوە خۆکارانە دەنێردرێت', 'success');
         return true;
       }
 
@@ -1477,7 +1536,7 @@
         inpCli.value = '';
         inpNote.value = '';
       }
-      showToast(type === 'مضاف' ? 'زیادکردن تۆمارکرا ✓' : 'سەرفکردن تۆمارکرا ✓', 'success');
+      showToast(type === 'مضاف' ? 'زیادکردن تۆمارکرا' : 'سەرفکردن تۆمارکرا', 'success');
       return true;
     } catch (_) {
       queueOfflineRecord(record);
@@ -1561,7 +1620,7 @@
       el.src = dataUrl;
     });
 
-    const maxW = 1500;
+    const maxW = 2000;
     const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -1850,15 +1909,23 @@
     ocrMathBanner.classList.remove('hidden', 'ok', 'warn');
     if (enteredTotal > 0 && diff <= tolerance) {
       ocrMathBanner.classList.add('ok');
-      ocrMathBannerText.textContent = '✓ کۆی گشتی لەگەڵ شتەکان وردە و یەکسانە (' + fmtReceiptNum(expected) + ')';
+      ocrMathBannerText.innerHTML =
+        '<span class="inline-icon-label">' +
+        SVG_ICONS.check +
+        '<span>کۆی گشتی لەگەڵ شتەکان وردە و یەکسانە (' +
+        escapeHtml(fmtReceiptNum(expected)) +
+        ')</span></span>';
       ocrUseCalcBtn.classList.add('hidden');
     } else {
       ocrMathBanner.classList.add('warn');
-      ocrMathBannerText.textContent =
-        '⚠ جیاوازی هەیە: حیسابکراو ' +
-        fmtReceiptNum(expected) +
+      ocrMathBannerText.innerHTML =
+        '<span class="inline-icon-label">' +
+        SVG_ICONS.alert +
+        '<span>جیاوازی هەیە: حیسابکراو ' +
+        escapeHtml(fmtReceiptNum(expected)) +
         ' بەرامبەر کۆی گشتی ' +
-        fmtReceiptNum(enteredTotal);
+        escapeHtml(fmtReceiptNum(enteredTotal)) +
+        '</span></span>';
       ocrUseCalcBtn.classList.remove('hidden');
     }
   }
@@ -1888,7 +1955,9 @@
           '" title="نرخی کۆ" inputmode="decimal" />' +
           '<button type="button" class="ocr-item-del" data-del-idx="' +
           idx +
-          '" aria-label="سڕینەوە">✕</button>' +
+          '" aria-label="سڕینەوە">' +
+          SVG_ICONS.close +
+          '</button>' +
           '</div>'
       )
       .join('');
@@ -1898,7 +1967,9 @@
 
   function populateOcrResult(opts) {
     const isAi = opts.engine === 'ai';
-    ocrEnginePill.textContent = isAi ? '✨ AI Vision — بینینی زیرەک' : '📱 خوێنەری ئۆفڵاین (Tesseract)';
+    ocrEnginePill.innerHTML = isAi
+      ? '<span class="inline-icon-label">' + SVG_ICONS.sparkles + '<span>AI Vision — بینینی زیرەک</span></span>'
+      : '<span class="inline-icon-label">' + SVG_ICONS.cpu + '<span>خوێنەری ئۆفڵاین (Tesseract)</span></span>';
     ocrEnginePill.classList.toggle('is-local', !isAi);
 
     if (isAi && opts.confidence) {
@@ -2162,7 +2233,7 @@
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       pwaInstallBtn.classList.add('hidden');
-      showToast('حسابی وەک ئەپ دامەزرا ✓', 'success');
+      showToast('حسابی وەک ئەپ دامەزرا', 'success');
     });
   }
 
@@ -2392,7 +2463,7 @@
   ocrFillOnlyBtn.addEventListener('click', () => {
     applyOcrToForm();
     closeReceiptModal();
-    showToast('زانیارییەکانی وەسڵ خرایە ناو فۆرم ✓', 'success');
+    showToast('زانیارییەکانی وەسڵ خرایە ناو فۆرم', 'success');
   });
 
   ocrSaveExpenseBtn.addEventListener('click', async () => {
@@ -2525,7 +2596,7 @@
     persistSavingsState();
     updateSpendingGuardian();
     closeBudgetModal();
-    showToast('بودجەی مانگانە پاشەکەوتکرا ✓', 'success');
+    showToast('بودجەی مانگانە پاشەکەوتکرا', 'success');
   });
 
   newGoalBtn.addEventListener('click', () => openGoalModal(null));
@@ -2536,7 +2607,7 @@
   goalIconPicker.addEventListener('click', (e) => {
     const btn = e.target.closest('.icon-choice');
     if (!btn) return;
-    selectedGoalIcon = btn.dataset.icon || '💰';
+    selectedGoalIcon = resolveGoalIconKey(btn.dataset.icon);
     goalIconPicker.querySelectorAll('.icon-choice').forEach((el) => {
       el.classList.toggle('active', el === btn);
     });
@@ -2570,7 +2641,7 @@
           icon: selectedGoalIcon,
         });
       }
-      showToast('دەخیلە نوێکرایەوە ✓', 'success');
+      showToast('دەخیلە نوێکرایەوە', 'success');
     } else {
       savingsGoals.push({
         id: 'goal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -2581,7 +2652,7 @@
         logs: [],
         createdAt: Date.now(),
       });
-      showToast('دەخیلەی نوێ دروستکرا ✓', 'success');
+      showToast('دەخیلەی نوێ دروستکرا', 'success');
     }
     persistSavingsState();
     updateBalanceDisplay();
@@ -2708,12 +2779,12 @@
       renderSavingsGoals();
 
       if (txGoalMode !== 'return' && nextSaved >= target && prevSaved < target) {
-        showToast('پیرۆزە! دەخیلەی "' + goal.name + '" گەیشتە ئامانجەکەی! 🎉', 'success');
+        showToast('پیرۆزە! دەخیلەی "' + goal.name + '" گەیشتە ئامانجەکەی', 'success');
       } else {
         showToast(
           txGoalMode === 'return'
-            ? 'پارە گەڕێندرایەوە سەر باڵانسی سەرەکی ✓'
-            : 'پارە بە سەرکەوتوویی خرایە ناو دەخیلە ✓',
+            ? 'پارە گەڕێندرایەوە سەر باڵانسی سەرەکی'
+            : 'پارە بە سەرکەوتوویی خرایە ناو دەخیلە',
           'success'
         );
       }
@@ -2722,7 +2793,36 @@
     }
   });
 
-  // Boot PWA helpers
+  // Warm recessed Moroccan LED cove lighting controller
+  function initLedCoveLighting() {
+    const LED_TARGETS =
+      '.glass-card, .glass-card-soft, .glass-card-tight, .glass-bar, .glass-panel, .gold-card, .jar-card, .modal-sheet, .tx-item, .bottom-dock, .app-view-tab, .filter-tab, .btn-tx, .icon-btn, .live-price-trigger, .ocr-source-btn, .btn-scan-receipt, .btn-new-goal, .jar-btn';
+
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const el = e.target && e.target.closest ? e.target.closest(LED_TARGETS) : null;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+        const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+        el.style.setProperty('--led-x', x.toFixed(1) + '%');
+        el.style.setProperty('--led-y', y.toFixed(1) + '%');
+        el.classList.remove('led-lit');
+        // Force reflow so rapid consecutive taps re-trigger the warm LED flare cleanly
+        void el.offsetWidth;
+        el.classList.add('led-lit');
+        if (el._ledTimer) clearTimeout(el._ledTimer);
+        el._ledTimer = setTimeout(() => {
+          el.classList.remove('led-lit');
+        }, 950);
+      },
+      { passive: true }
+    );
+  }
+
+  // Boot helpers
+  initLedCoveLighting();
   initPwaInstall();
   registerServiceWorker();
 })();

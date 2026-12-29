@@ -171,6 +171,32 @@ async function callWithRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<
 const app = express();
 app.use(express.json({ limit: '12mb' }));
 
+const ALLOWED_CORS_ORIGINS = new Set([
+  'https://ayoubi.site',
+  'https://www.ayoubi.site',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+app.use('/api/scan-receipt', (req: Request, res: Response, next) => {
+  const origin = String(req.headers.origin || '');
+  if (
+    ALLOWED_CORS_ORIGINS.has(origin) ||
+    origin.endsWith('.ayoubi.site') ||
+    origin.endsWith('.run.app')
+  ) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 // Health check (never returns secrets)
 app.get('/api/scan-receipt/health', (_req: Request, res: Response) => {
   res.json({
