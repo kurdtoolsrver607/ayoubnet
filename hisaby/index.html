@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261229j" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261229l" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -328,9 +328,26 @@
               <span class="meta-dot">·</span>
               <span id="tx_count_badge" class="summary-count">0 مامەڵە</span>
             </div>
-            <div class="summary-totals">
-              <span class="sum-add">+<strong id="sum_add_val">0</strong></span>
-              <span class="sum-sub">-<strong id="sum_sub_val">0</strong></span>
+            <div class="summary-right-group">
+              <div class="summary-totals">
+                <span class="sum-add">+<strong id="sum_add_val">0</strong></span>
+                <span class="sum-sub">-<strong id="sum_sub_val">0</strong></span>
+              </div>
+              <button
+                type="button"
+                id="open_report_btn"
+                class="btn-pdf-trigger"
+                title="دروستکردنی قائمەی PDF"
+                aria-label="دروستکردنی قائمەی PDF"
+              >
+                <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+                <span>PDF</span>
+              </button>
             </div>
           </div>
         </div>
@@ -791,8 +808,182 @@
     </div>
   </div>
 
+  <!-- Edit Transaction Modal -->
+  <div id="edit_tx_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="دەستکاریکردنی مامەڵە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">دەستکاریکردنی مامەڵە</h3>
+        <button type="button" id="edit_tx_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="tx-edit-type-row" role="tablist" aria-label="جۆری مامەڵە">
+        <button type="button" id="edit_tx_type_expense" class="tx-type-pill active-expense" data-type="سحب">سەرفکردن</button>
+        <button type="button" id="edit_tx_type_income" class="tx-type-pill" data-type="مضاف">زیادکردن</button>
+      </div>
+
+      <div class="ocr-form-grid">
+        <label class="ocr-field">
+          <span class="ocr-label">بڕی پارە (IQD)</span>
+          <input type="number" id="edit_tx_amount" class="ocr-input" inputmode="decimal" min="1" placeholder="نموونە: 25000" />
+        </label>
+        <label class="ocr-field">
+          <span class="ocr-label">ناو / کڕیار</span>
+          <input type="text" id="edit_tx_name" class="ocr-input" placeholder="ناوی شوێن یان کەس" />
+        </label>
+      </div>
+
+      <label class="ocr-field" style="margin-bottom:0.65rem">
+        <span class="ocr-label">مواد / تێبینی</span>
+        <textarea id="edit_tx_note" class="ocr-input tx-edit-textarea" rows="3" placeholder="وردەکاری کڕین یان تێبینی..."></textarea>
+      </label>
+
+      <div class="ocr-form-grid">
+        <label class="ocr-field">
+          <span class="ocr-label">بەروار</span>
+          <input type="date" id="edit_tx_date" class="ocr-input" />
+        </label>
+        <label class="ocr-field">
+          <span class="ocr-label">کات</span>
+          <input type="time" id="edit_tx_time" class="ocr-input" />
+        </label>
+      </div>
+
+      <p id="edit_tx_savings_note" class="tx-modal-hint hidden">
+        تێبینی: ئەم مامەڵەیە پەیوەستە بە دەخیلەوە. گۆڕینی تەنها باڵانسی جزدان و ئەم تۆمارە دەگۆڕێت، بڕی ناو دەخیلەکە خۆی ناگۆڕێت.
+      </p>
+
+      <div class="ocr-actions" style="margin-top:0.75rem">
+        <button type="button" id="edit_tx_cancel" class="btn-ocr-secondary">پاشگەزبوونەوە</button>
+        <button type="button" id="edit_tx_save" class="btn-ocr-primary">پاشەکەوتکردن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Transaction Confirm Modal -->
+  <div id="delete_tx_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="سڕینەوەی مامەڵە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">سڕینەوەی مامەڵە</h3>
+        <button type="button" id="delete_tx_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="delete_tx_summary" class="tx-delete-summary"></div>
+      <p id="delete_tx_balance_note" class="tx-delete-effect"></p>
+      <p id="delete_tx_savings_note" class="tx-modal-hint hidden">
+        تێبینی: ئەم مامەڵەیە پەیوەستە بە دەخیلەوە. سڕینەوەی تەنها لە لیستی جزدان دەیبات و باڵانس ڕاست دەکاتەوە، دەخیلەکە دەستکاری ناکات.
+      </p>
+
+      <div class="ocr-actions" style="margin-top:0.8rem">
+        <button type="button" id="delete_tx_cancel" class="btn-ocr-secondary">پاشگەزبوونەوە</button>
+        <button type="button" id="delete_tx_confirm" class="btn-danger-solid">بەڵێ، بیسڕەوە</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Branded PDF Statement / Report Modal -->
+  <div id="report_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="دروستکردنی قائمەی PDF">
+    <div class="modal-sheet modal-sheet-report">
+      <div class="modal-header">
+        <h3 class="modal-title">قائمەی فەرمی PDF</h3>
+        <button type="button" id="report_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="report-controls">
+        <div class="report-control-group">
+          <span class="ocr-label">ماوەی قائمە</span>
+          <div class="report-seg-row" role="tablist" aria-label="ماوەی قائمە">
+            <button type="button" class="report-seg-btn" data-report-period="today">ئەمڕۆ</button>
+            <button type="button" class="report-seg-btn active" data-report-period="month">ئەم مانگە</button>
+            <button type="button" class="report-seg-btn" data-report-period="custom">بە بەروار</button>
+            <button type="button" class="report-seg-btn" data-report-period="all">هەمووی</button>
+          </div>
+        </div>
+
+        <div id="report_custom_dates" class="report-custom-dates hidden">
+          <div class="date-field-row" style="margin-bottom:0.45rem">
+            <label class="date-field" for="report_month_input">
+              <span class="date-field-label">مانگ هەڵبژێرە</span>
+              <input type="month" id="report_month_input" class="date-input" />
+            </label>
+          </div>
+          <div class="date-range-row">
+            <label class="date-field" for="report_from_date">
+              <span class="date-field-label">لە بەرواری</span>
+              <input type="date" id="report_from_date" class="date-input" />
+            </label>
+            <label class="date-field" for="report_to_date">
+              <span class="date-field-label">تا بەرواری</span>
+              <input type="date" id="report_to_date" class="date-input" />
+            </label>
+          </div>
+        </div>
+
+        <div class="report-control-group">
+          <span class="ocr-label">جۆری تۆمارەکان</span>
+          <div class="report-seg-row" role="tablist" aria-label="جۆری تۆمارەکان">
+            <button type="button" class="report-seg-btn active" data-report-type="expense">مەسرەفیات</button>
+            <button type="button" class="report-seg-btn" data-report-type="income">زیادکردنەکان</button>
+            <button type="button" class="report-seg-btn" data-report-type="both">هەردووکی</button>
+          </div>
+        </div>
+
+        <div class="report-inline-opts">
+          <label class="ocr-field" style="flex:1">
+            <span class="ocr-label">سەردێڕی قائمە (ئارەزوومەندانە)</span>
+            <input type="text" id="report_title_input" class="ocr-input" placeholder="خۆکارانە دروستدەکرێت..." />
+          </label>
+        </div>
+        <label class="report-check-row">
+          <input type="checkbox" id="report_include_balance" checked />
+          <span>پیشاندانی باڵانسی ئێستا و دەخیلەکان لە خوارەوەی قائمەکە</span>
+        </label>
+      </div>
+
+      <div class="report-preview-frame">
+        <div id="report_preview_content" class="report-sheet"></div>
+      </div>
+
+      <div class="report-actions">
+        <button type="button" id="report_download_html_btn" class="btn-ocr-secondary btn-with-icon">
+          <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>داگرتن وەک فایل</span>
+        </button>
+        <button type="button" id="report_print_pdf_btn" class="btn-report-primary btn-with-icon">
+          <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          <span>داگرتن / چاپکردنی PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Printable A4 Report Root (hidden on screen, sole content in print/PDF) -->
+  <div id="print_report_root" class="print-report-root" aria-hidden="true"></div>
+
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261229j"></script>
+  <script src="./hisaby.js?v=20261229l"></script>
 </body>
 </html>

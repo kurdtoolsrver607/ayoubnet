@@ -74,6 +74,8 @@
       '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
     trendDown:
       '<svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>',
+    trash:
+      '<svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
   };
 
   const LEGACY_ICON_MAP = {
@@ -167,7 +169,44 @@
   const scanReceiptBtn = document.getElementById('scan_receipt_btn');
   const btnAdd = document.getElementById('btn_add');
   const btnWithdraw = document.getElementById('btn_withdraw');
+  const openReportBtn = document.getElementById('open_report_btn');
   const toastRoot = document.getElementById('toast_root');
+
+  // Edit / Delete Transaction Modal refs
+  const editTxModal = document.getElementById('edit_tx_modal');
+  const editTxClose = document.getElementById('edit_tx_close');
+  const editTxCancel = document.getElementById('edit_tx_cancel');
+  const editTxSave = document.getElementById('edit_tx_save');
+  const editTxTypeExpense = document.getElementById('edit_tx_type_expense');
+  const editTxTypeIncome = document.getElementById('edit_tx_type_income');
+  const editTxAmount = document.getElementById('edit_tx_amount');
+  const editTxName = document.getElementById('edit_tx_name');
+  const editTxNote = document.getElementById('edit_tx_note');
+  const editTxDate = document.getElementById('edit_tx_date');
+  const editTxTime = document.getElementById('edit_tx_time');
+  const editTxSavingsNote = document.getElementById('edit_tx_savings_note');
+
+  const deleteTxModal = document.getElementById('delete_tx_modal');
+  const deleteTxClose = document.getElementById('delete_tx_close');
+  const deleteTxCancel = document.getElementById('delete_tx_cancel');
+  const deleteTxConfirm = document.getElementById('delete_tx_confirm');
+  const deleteTxSummary = document.getElementById('delete_tx_summary');
+  const deleteTxBalanceNote = document.getElementById('delete_tx_balance_note');
+  const deleteTxSavingsNote = document.getElementById('delete_tx_savings_note');
+
+  // Branded PDF Report Modal refs
+  const reportModal = document.getElementById('report_modal');
+  const reportModalClose = document.getElementById('report_modal_close');
+  const reportCustomDates = document.getElementById('report_custom_dates');
+  const reportMonthInput = document.getElementById('report_month_input');
+  const reportFromDate = document.getElementById('report_from_date');
+  const reportToDate = document.getElementById('report_to_date');
+  const reportTitleInput = document.getElementById('report_title_input');
+  const reportIncludeBalance = document.getElementById('report_include_balance');
+  const reportPreviewContent = document.getElementById('report_preview_content');
+  const reportPrintPdfBtn = document.getElementById('report_print_pdf_btn');
+  const reportDownloadHtmlBtn = document.getElementById('report_download_html_btn');
+  const printReportRoot = document.getElementById('print_report_root');
 
   // Receipt AI Vision & OCR Modal refs
   const receiptCameraInput = document.getElementById('receipt_camera_input');
@@ -302,6 +341,14 @@
   let txGoalMode = 'wallet'; // 'wallet' | 'cash' | 'return'
   let expandedGoalLogs = new Set();
   let lastGoalAnim = null;
+  let editingTxKey = null;
+  let editingTxIsPending = false;
+  let editingTxType = 'سحب';
+  let deletingTxKey = null;
+  let deletingTxIsPending = false;
+  let isMutatingTx = false;
+  let reportPeriod = 'month'; // 'today' | 'month' | 'custom' | 'all'
+  let reportType = 'expense'; // 'expense' | 'income' | 'both'
 
   // Restore last USD rate
   try {
@@ -828,6 +875,8 @@
         const tarex = escapeHtml(item.tarex || '');
         const wasf = escapeHtml(item.wasf || '');
         const amt = (Number(item.para) || 0).toLocaleString();
+        const keyAttr = escapeHtml(item.key || '');
+        const pendingAttr = isPending ? '1' : '0';
         return `
           <article class="tx-card${isExpense ? ' is-expense' : ''}${isSavingsTx ? ' is-savings' : ''}${isPending ? ' is-pending' : ''}">
             <div class="tx-info">
@@ -836,7 +885,17 @@
               ${wasf ? `<p class="tx-note">${wasf}</p>` : ''}
               ${isPending ? '<span class="tx-pending-meta">چاوەڕێی ئینتەرنێت (Sync)</span>' : ''}
             </div>
-            <div class="tx-amount">${amt}</div>
+            <div class="tx-side">
+              <div class="tx-amount">${isExpense ? '-' : '+'}${amt}</div>
+              ${
+                keyAttr
+                  ? `<div class="tx-actions">
+                      <button type="button" class="tx-act-btn tx-act-edit" data-action="edit-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="دەستکاریکردن" aria-label="دەستکاریکردن">${SVG_ICONS.edit}</button>
+                      <button type="button" class="tx-act-btn tx-act-del" data-action="delete-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="سڕینەوە" aria-label="سڕینەوە">${SVG_ICONS.trash}</button>
+                    </div>`
+                  : ''
+              }
+            </div>
           </article>
         `;
       })
@@ -1429,7 +1488,7 @@
         snap.forEach((child) => {
           const val = child.val();
           if (val && val.uid === uid) {
-            list.push(val);
+            list.push(Object.assign({}, val, { key: val.key || child.key }));
           }
         });
         syncedTransactions = list;
@@ -2388,9 +2447,25 @@
   });
 
   txListEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-action="show-all"]');
-    if (btn) setFilterMode('all');
+    const showAllBtn = e.target.closest('[data-action="show-all"]');
+    if (showAllBtn) {
+      setFilterMode('all');
+      return;
+    }
+    const editBtn = e.target.closest('[data-action="edit-tx"]');
+    if (editBtn) {
+      openEditTxModal(editBtn.dataset.key, editBtn.dataset.pending === '1');
+      return;
+    }
+    const delBtn = e.target.closest('[data-action="delete-tx"]');
+    if (delBtn) {
+      openDeleteTxModal(delBtn.dataset.key, delBtn.dataset.pending === '1');
+    }
   });
+
+  if (openReportBtn) {
+    openReportBtn.addEventListener('click', openReportModal);
+  }
 
   btnAdd.addEventListener('click', () => saveRecord('مضاف'));
   btnWithdraw.addEventListener('click', () => saveRecord('سحب'));
@@ -2820,6 +2895,749 @@
       { passive: true }
     );
   }
+
+  // ---------- Edit & Delete Transactions (Exact Balance Deltas + Offline Queue Safe) ----------
+  function isSavingsTxRecord(item) {
+    return /^(دەخیلە:|گەڕاندنەوە لە دەخیلە:)/.test(String((item && item.name) || ''));
+  }
+
+  function findTransactionByKey(key, isPendingHint) {
+    if (!key) return null;
+    if (isPendingHint) {
+      const q = offlineQueue.find((t) => t.key === key);
+      if (q) return { item: q, isPending: true };
+    }
+    const s = syncedTransactions.find((t) => t.key === key);
+    if (s) return { item: s, isPending: false };
+    const qFallback = offlineQueue.find((t) => t.key === key);
+    if (qFallback) return { item: qFallback, isPending: true };
+    return null;
+  }
+
+  function formatDisplayDateTime(isoDate, time24) {
+    const parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) return '';
+    const dStr = parts[2] + '/' + parts[1] + '/' + parts[0];
+    const tStr = time24 && /^\d{2}:\d{2}$/.test(time24) ? time24 : '12:00';
+    return dStr + ' | ' + tStr;
+  }
+
+  function extractTime24(tarex) {
+    const m = normalizeDigits(tarex || '').match(/(\d{1,2}):(\d{2})/);
+    if (!m) return '12:00';
+    const hh = Math.min(23, Math.max(0, Number(m[1])));
+    const mm = Math.min(59, Math.max(0, Number(m[2])));
+    return pad2(hh) + ':' + pad2(mm);
+  }
+
+  function setEditTxType(type) {
+    editingTxType = type === 'مضاف' ? 'مضاف' : 'سحب';
+    editTxTypeExpense.classList.toggle('active-expense', editingTxType === 'سحب');
+    editTxTypeIncome.classList.toggle('active-income', editingTxType === 'مضاف');
+  }
+
+  function openEditTxModal(key, isPendingHint) {
+    const found = findTransactionByKey(key, isPendingHint);
+    if (!found) {
+      showToast('ئەم مامەڵەیە نەدۆزرایەوە', 'error');
+      return;
+    }
+    if (!found.isPending && !navigator.onLine) {
+      showToast('بۆ دەستکاریکردنی مامەڵەی پاشەکەوتکراوی سێرڤەر، پێویستت بە ئینتەرنێتە', 'error');
+      return;
+    }
+    const item = found.item;
+    editingTxKey = item.key;
+    editingTxIsPending = found.isPending;
+    setEditTxType(item.color === 'مضاف' ? 'مضاف' : 'سحب');
+    editTxAmount.value = String(Number(item.para) || '');
+    editTxName.value = String(item.name || '');
+    editTxNote.value = String(item.wasf || '');
+    const iso = parseTxDate(item.tarex);
+    const now = new Date();
+    const todayIso = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    editTxDate.value = iso || todayIso;
+    editTxTime.value = extractTime24(item.tarex);
+    editTxSavingsNote.classList.toggle('hidden', !isSavingsTxRecord(item));
+    editTxModal.classList.remove('hidden');
+    setTimeout(() => editTxAmount.focus(), 60);
+  }
+
+  function closeEditTxModal() {
+    editTxModal.classList.add('hidden');
+    editingTxKey = null;
+    editingTxIsPending = false;
+  }
+
+  async function saveEditedTransaction() {
+    if (isMutatingTx || !currentUid || !editingTxKey) return;
+    const found = findTransactionByKey(editingTxKey, editingTxIsPending);
+    if (!found) {
+      closeEditTxModal();
+      showToast('مامەڵەکە نەدۆزرایەوە', 'error');
+      return;
+    }
+
+    const newAmt = Number(editTxAmount.value);
+    const newName = editTxName.value.trim();
+    const newNote = editTxNote.value.trim();
+    const newDate = editTxDate.value;
+    const newTime = editTxTime.value || '12:00';
+    const newColor = editingTxType;
+
+    if (!Number.isFinite(newAmt) || newAmt <= 0) {
+      showToast('تکایە بڕی پارەی دروست بنووسە', 'error');
+      editTxAmount.focus();
+      return;
+    }
+    if (!newName) {
+      showToast('تکایە ناو / کڕیار بنووسە', 'error');
+      editTxName.focus();
+      return;
+    }
+
+    const oldItem = found.item;
+    const newTarex = newDate ? formatDisplayDateTime(newDate, newTime) : oldItem.tarex;
+    const updatedRecord = {
+      name: newName,
+      para: String(newAmt),
+      wasf: newNote,
+      tarex: newTarex,
+      color: newColor,
+      uid: currentUid,
+      key: oldItem.key,
+    };
+
+    if (found.isPending) {
+      offlineQueue = offlineQueue.map((q) =>
+        q.key === oldItem.key ? Object.assign({}, q, updatedRecord) : q
+      );
+      saveOfflineQueue(currentUid, offlineQueue);
+      updateBalanceDisplay();
+      updateSyncBanner();
+      applySearchFilter();
+      closeEditTxModal();
+      showToast('مامەڵەی ئۆفڵاین دەستکاریکرا', 'success');
+      return;
+    }
+
+    if (!navigator.onLine) {
+      showToast('ئینتەرنێت پچڕاوە — دەستکاریکردن جێبەجێ نەکرا', 'error');
+      return;
+    }
+
+    const oldAmt = Number(oldItem.para) || 0;
+    const oldSigned = oldItem.color === 'مضاف' ? oldAmt : -oldAmt;
+    const newSigned = newColor === 'مضاف' ? newAmt : -newAmt;
+    const balanceDelta = newSigned - oldSigned;
+
+    isMutatingTx = true;
+    editTxSave.disabled = true;
+    try {
+      await withTimeout(db.ref('casher/' + oldItem.key).set(updatedRecord), 6000);
+      if (balanceDelta !== 0) {
+        await withTimeout(
+          db.ref('andam/' + currentUid + '/para').transaction((curr) => {
+            return (Number(curr) || 0) + balanceDelta;
+          }),
+          6000
+        );
+      }
+      syncedTransactions = syncedTransactions.map((t) =>
+        t.key === oldItem.key ? updatedRecord : t
+      );
+      saveLocalTxCache(currentUid, syncedTransactions);
+      updateBalanceDisplay();
+      applySearchFilter();
+      closeEditTxModal();
+      showToast('گۆڕانکارییەکان پاشەکەوتکران و باڵانس نوێکرایەوە', 'success');
+    } catch (_) {
+      showToast('کێشە لە پاشەکەوتکردن — تکایە دووبارە تاقیبکەرەوە', 'error');
+    } finally {
+      isMutatingTx = false;
+      editTxSave.disabled = false;
+    }
+  }
+
+  function openDeleteTxModal(key, isPendingHint) {
+    const found = findTransactionByKey(key, isPendingHint);
+    if (!found) {
+      showToast('ئەم مامەڵەیە نەدۆزرایەوە', 'error');
+      return;
+    }
+    if (!found.isPending && !navigator.onLine) {
+      showToast('بۆ سڕینەوەی مامەڵەی پاشەکەوتکراوی سێرڤەر، پێویستت بە ئینتەرنێتە', 'error');
+      return;
+    }
+    const item = found.item;
+    deletingTxKey = item.key;
+    deletingTxIsPending = found.isPending;
+
+    const amt = Number(item.para) || 0;
+    const isExpense = item.color === 'سحب';
+    deleteTxSummary.innerHTML =
+      '<div class="del-row"><span class="del-label">ناو:</span><strong>' + escapeHtml(item.name || '') + '</strong></div>' +
+      '<div class="del-row"><span class="del-label">بڕ:</span><strong dir="ltr" class="' + (isExpense ? 'sum-sub' : 'sum-add') + '">' + (isExpense ? '-' : '+') + amt.toLocaleString() + ' IQD</strong></div>' +
+      '<div class="del-row"><span class="del-label">بەروار:</span><span dir="ltr">' + escapeHtml(item.tarex || '') + '</span></div>' +
+      (item.wasf ? '<div class="del-row"><span class="del-label">تێبینی:</span><span>' + escapeHtml(item.wasf) + '</span></div>' : '');
+
+    deleteTxBalanceNote.textContent = isExpense
+      ? 'بە سڕینەوەی ئەم مەسرەفە، بڕی ' + amt.toLocaleString() + ' IQD دەگەڕێتەوە سەر باڵانسەکەت.'
+      : 'بە سڕینەوەی ئەم زیادکردنە، بڕی ' + amt.toLocaleString() + ' IQD لە باڵانسەکەت کەم دەکرێتەوە.';
+
+    deleteTxSavingsNote.classList.toggle('hidden', !isSavingsTxRecord(item));
+    deleteTxModal.classList.remove('hidden');
+  }
+
+  function closeDeleteTxModal() {
+    deleteTxModal.classList.add('hidden');
+    deletingTxKey = null;
+    deletingTxIsPending = false;
+  }
+
+  async function confirmDeleteTransaction() {
+    if (isMutatingTx || !currentUid || !deletingTxKey) return;
+    const found = findTransactionByKey(deletingTxKey, deletingTxIsPending);
+    if (!found) {
+      closeDeleteTxModal();
+      showToast('مامەڵەکە نەدۆزرایەوە', 'error');
+      return;
+    }
+
+    const item = found.item;
+    if (found.isPending) {
+      offlineQueue = offlineQueue.filter((q) => q.key !== item.key);
+      saveOfflineQueue(currentUid, offlineQueue);
+      updateBalanceDisplay();
+      updateSyncBanner();
+      applySearchFilter();
+      closeDeleteTxModal();
+      showToast('مامەڵە سڕایەوە', 'success');
+      return;
+    }
+
+    if (!navigator.onLine) {
+      showToast('ئینتەرنێت پچڕاوە — سڕینەوە جێبەجێ نەکرا', 'error');
+      return;
+    }
+
+    const amt = Number(item.para) || 0;
+    const balanceDelta = item.color === 'مضاف' ? -amt : amt;
+
+    isMutatingTx = true;
+    deleteTxConfirm.disabled = true;
+    try {
+      await withTimeout(db.ref('casher/' + item.key).remove(), 6000);
+      if (balanceDelta !== 0) {
+        await withTimeout(
+          db.ref('andam/' + currentUid + '/para').transaction((curr) => {
+            return (Number(curr) || 0) + balanceDelta;
+          }),
+          6000
+        );
+      }
+      syncedTransactions = syncedTransactions.filter((t) => t.key !== item.key);
+      saveLocalTxCache(currentUid, syncedTransactions);
+      updateBalanceDisplay();
+      applySearchFilter();
+      closeDeleteTxModal();
+      showToast('مامەڵەکە سڕایەوە و باڵانس ڕاستکرایەوە', 'success');
+    } catch (_) {
+      showToast('کێشە لە سڕینەوە — تکایە دووبارە تاقیبکەرەوە', 'error');
+    } finally {
+      isMutatingTx = false;
+      deleteTxConfirm.disabled = false;
+    }
+  }
+
+  // Edit / Delete Modal Events
+  editTxTypeExpense.addEventListener('click', () => setEditTxType('سحب'));
+  editTxTypeIncome.addEventListener('click', () => setEditTxType('مضاف'));
+  editTxClose.addEventListener('click', closeEditTxModal);
+  editTxCancel.addEventListener('click', closeEditTxModal);
+  editTxSave.addEventListener('click', saveEditedTransaction);
+  editTxModal.addEventListener('click', (e) => {
+    if (e.target === editTxModal) closeEditTxModal();
+  });
+
+  deleteTxClose.addEventListener('click', closeDeleteTxModal);
+  deleteTxCancel.addEventListener('click', closeDeleteTxModal);
+  deleteTxConfirm.addEventListener('click', confirmDeleteTransaction);
+  deleteTxModal.addEventListener('click', (e) => {
+    if (e.target === deleteTxModal) closeDeleteTxModal();
+  });
+
+  // ---------- Branded Ayoubi PDF Statement / Report Generator ----------
+  function getTodayIso() {
+    const now = new Date();
+    return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+  }
+
+  function buildReportData() {
+    const todayIso = getTodayIso();
+    let rangeFrom = '';
+    let rangeTo = '';
+    let periodLabel = '';
+    let fileSlug = todayIso;
+
+    if (reportPeriod === 'today') {
+      rangeFrom = todayIso;
+      rangeTo = todayIso;
+      periodLabel = 'ئەمڕۆ (' + todayIso + ')';
+      fileSlug = 'today-' + todayIso;
+    } else if (reportPeriod === 'month') {
+      const bounds = getCurrentMonthBounds();
+      rangeFrom = bounds.from;
+      rangeTo = bounds.to;
+      periodLabel = bounds.label;
+      fileSlug = bounds.monthValue;
+    } else if (reportPeriod === 'custom') {
+      rangeFrom = reportFromDate.value || '';
+      rangeTo = reportToDate.value || '';
+      if (rangeFrom && rangeTo && rangeFrom > rangeTo) {
+        const tmp = rangeFrom;
+        rangeFrom = rangeTo;
+        rangeTo = tmp;
+      }
+      if (rangeFrom && rangeTo) {
+        periodLabel = rangeFrom + ' تا ' + rangeTo;
+        fileSlug = rangeFrom + '-to-' + rangeTo;
+      } else if (rangeFrom) {
+        periodLabel = 'لە ' + rangeFrom + ' بەدواوە';
+        fileSlug = 'from-' + rangeFrom;
+      } else if (rangeTo) {
+        periodLabel = 'تا ' + rangeTo;
+        fileSlug = 'until-' + rangeTo;
+      } else {
+        periodLabel = 'هەموو مێژوو';
+        fileSlug = 'all-history';
+      }
+    } else {
+      periodLabel = 'هەموو مێژوو';
+      fileSlug = 'all-history';
+    }
+
+    const allMerged = getMergedTransactions().slice();
+    // Sort chronologically ascending for crisp statement reading (oldest to newest)
+    const filtered = allMerged
+      .filter((item) => {
+        if (reportType === 'expense' && item.color !== 'سحب') return false;
+        if (reportType === 'income' && item.color !== 'مضاف') return false;
+        if (rangeFrom || rangeTo) {
+          const d = parseTxDate(item.tarex);
+          if (!d) return false;
+          if (rangeFrom && d < rangeFrom) return false;
+          if (rangeTo && d > rangeTo) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const da = parseTxDate(a.tarex) || '';
+        const dbDate = parseTxDate(b.tarex) || '';
+        if (da !== dbDate) return da.localeCompare(dbDate);
+        return extractTime24(a.tarex).localeCompare(extractTime24(b.tarex));
+      });
+
+    let totalExpense = 0;
+    let totalIncome = 0;
+    filtered.forEach((item) => {
+      const amt = Number(item.para) || 0;
+      if (item.color === 'مضاف') totalIncome += amt;
+      else totalExpense += amt;
+    });
+
+    const autoTitleMap = {
+      expense:
+        reportPeriod === 'today'
+          ? 'قائمەی مەسرەفیاتی ئەمڕۆ'
+          : reportPeriod === 'month'
+            ? 'قائمەی مەسرەفیاتی مانگانە'
+            : reportPeriod === 'all'
+              ? 'قائمەی گشتی مەسرەفیات'
+              : 'قائمەی مەسرەفیات بە بەروار',
+      income:
+        reportPeriod === 'today'
+          ? 'قائمەی زیادکردنەکانی ئەمڕۆ'
+          : reportPeriod === 'month'
+            ? 'قائمەی زیادکردنەکانی مانگانە'
+            : reportPeriod === 'all'
+              ? 'قائمەی گشتی زیادکردنەکان'
+              : 'قائمەی زیادکردنەکان بە بەروار',
+      both:
+        reportPeriod === 'today'
+          ? 'کەشفی حیسابی ئەمڕۆ'
+          : reportPeriod === 'month'
+            ? 'کەشفی حیسابی مانگانە'
+            : reportPeriod === 'all'
+              ? 'کەشفی حیسابی گشتی'
+              : 'کەشفی حیساب بە بەروار',
+    };
+
+    const customTitle = (reportTitleInput.value || '').trim();
+    const title = customTitle || autoTitleMap[reportType] || 'قائمەی حسابی';
+
+    const now = new Date();
+    const issuedAt =
+      now.toLocaleDateString('en-GB') +
+      ' · ' +
+      now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    const pendingQueueBalance = offlineQueue.reduce(
+      (sum, q) => sum + (q.color === 'مضاف' ? Number(q.para) || 0 : -(Number(q.para) || 0)),
+      0
+    );
+    const spendableBalance = Math.round(serverBalance + pendingQueueBalance);
+    const lockedSavings = Math.round(getTotalLockedSavings());
+
+    return {
+      title,
+      periodLabel,
+      fileSlug: 'Ayoubi-Hisaby-' + reportType + '-' + fileSlug,
+      rows: filtered,
+      totalExpense: Math.round(totalExpense),
+      totalIncome: Math.round(totalIncome),
+      net: Math.round(totalIncome - totalExpense),
+      issuedAt,
+      accountName: (userNameEl.textContent || 'بەکارهێنەر').trim(),
+      includeBalance: Boolean(reportIncludeBalance.checked),
+      spendableBalance,
+      lockedSavings,
+      typeLabel:
+        reportType === 'expense'
+          ? 'مەسرەفیات بە تەنها'
+          : reportType === 'income'
+            ? 'زیادکردنەکان بە تەنها'
+            : 'مەسرەف و زیادکردن پێکەوە',
+    };
+  }
+
+  function renderReportHtml(data) {
+    const brandSvg =
+      '<svg class="rp-logo-svg" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="40" height="40" rx="11" fill="url(#ayGrad)"/>' +
+      '<path d="M20 9L30 29H24.8L22.6 24.3H17.4L15.2 29H10L20 9ZM19.1 20.3H20.9L20 18.2L19.1 20.3Z" fill="#0f172a"/>' +
+      '<circle cx="20" cy="29.2" r="2.2" fill="#0f172a"/>' +
+      '<defs><linearGradient id="ayGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">' +
+      '<stop stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/>' +
+      '</linearGradient></defs></svg>';
+
+    let kpiHtml = '';
+    if (reportType === 'expense') {
+      kpiHtml =
+        '<div class="rp-kpi rp-kpi-expense">' +
+        '<span class="rp-kpi-label">کۆی گشتی مەسرەفیات</span>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + data.totalExpense.toLocaleString() + ' IQD</strong>' +
+        '</div>' +
+        '<div class="rp-kpi">' +
+        '<span class="rp-kpi-label">ژمارەی مامەڵەکان</span>' +
+        '<strong class="rp-kpi-val">' + data.rows.length + ' مامەڵە</strong>' +
+        '</div>';
+    } else if (reportType === 'income') {
+      kpiHtml =
+        '<div class="rp-kpi rp-kpi-income">' +
+        '<span class="rp-kpi-label">کۆی گشتی زیادکردنەکان</span>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + data.totalIncome.toLocaleString() + ' IQD</strong>' +
+        '</div>' +
+        '<div class="rp-kpi">' +
+        '<span class="rp-kpi-label">ژمارەی مامەڵەکان</span>' +
+        '<strong class="rp-kpi-val">' + data.rows.length + ' مامەڵە</strong>' +
+        '</div>';
+    } else {
+      kpiHtml =
+        '<div class="rp-kpi rp-kpi-income">' +
+        '<span class="rp-kpi-label">کۆی زیادکردن</span>' +
+        '<strong class="rp-kpi-val" dir="ltr">+' + data.totalIncome.toLocaleString() + '</strong>' +
+        '</div>' +
+        '<div class="rp-kpi rp-kpi-expense">' +
+        '<span class="rp-kpi-label">کۆی مەسرەف</span>' +
+        '<strong class="rp-kpi-val" dir="ltr">-' + data.totalExpense.toLocaleString() + '</strong>' +
+        '</div>' +
+        '<div class="rp-kpi rp-kpi-net">' +
+        '<span class="rp-kpi-label">جیاوازی (پاکتاو)</span>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + (data.net >= 0 ? '+' : '') + data.net.toLocaleString() + ' IQD</strong>' +
+        '</div>' +
+        '<div class="rp-kpi">' +
+        '<span class="rp-kpi-label">مامەڵەکان</span>' +
+        '<strong class="rp-kpi-val">' + data.rows.length + '</strong>' +
+        '</div>';
+    }
+
+    const rowsHtml = data.rows.length
+      ? data.rows
+          .map((item, idx) => {
+            const isExp = item.color !== 'مضاف';
+            const amt = Math.round(Number(item.para) || 0).toLocaleString();
+            const isPend = Boolean(item.pendingSync);
+            return (
+              '<tr class="' + (idx % 2 === 1 ? 'rp-row-alt' : '') + '">' +
+              '<td class="rp-col-idx" dir="ltr">' + (idx + 1) + '</td>' +
+              '<td class="rp-col-date" dir="ltr">' + escapeHtml(item.tarex || '-') + '</td>' +
+              '<td class="rp-col-name">' + escapeHtml(item.name || '-') + (isPend ? ' <span class="rp-pend-tag">ئۆفڵاین</span>' : '') + '</td>' +
+              '<td class="rp-col-note">' + escapeHtml(item.wasf || '-') + '</td>' +
+              '<td class="rp-col-type"><span class="rp-badge ' + (isExp ? 'rp-badge-exp' : 'rp-badge-inc') + '">' + (isExp ? 'سەرف' : 'زیادکردن') + '</span></td>' +
+              '<td class="rp-col-amt ' + (isExp ? 'rp-amt-exp' : 'rp-amt-inc') + '" dir="ltr">' + (isExp ? '-' : '+') + amt + '</td>' +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="6" class="rp-empty-row">هیچ مامەڵەیەک لەم ماوەیەدا نییە بۆ پیشاندان.</td></tr>';
+
+    const footTotal =
+      reportType === 'expense'
+        ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی مەسرەفیات (IQD)</td><td class="rp-col-amt rp-amt-exp" dir="ltr">-' + data.totalExpense.toLocaleString() + '</td></tr>'
+        : reportType === 'income'
+          ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی زیادکردنەکان (IQD)</td><td class="rp-col-amt rp-amt-inc" dir="ltr">+' + data.totalIncome.toLocaleString() + '</td></tr>'
+          : '<tr class="rp-tfoot-row"><td colspan="5">پاکتاوی کۆتایی (زیادکردن - مەسرەف)</td><td class="rp-col-amt" dir="ltr">' + (data.net >= 0 ? '+' : '') + data.net.toLocaleString() + ' IQD</td></tr>';
+
+    const balanceStrip = data.includeBalance
+      ? '<div class="rp-balance-strip">' +
+        '<div><span>باڵانسی بەردەست بۆ سەرف:</span> <strong dir="ltr">' + data.spendableBalance.toLocaleString() + ' IQD</strong></div>' +
+        '<div><span>دەخیلە و پاشەکەوت:</span> <strong dir="ltr">' + data.lockedSavings.toLocaleString() + ' IQD</strong></div>' +
+        '<div><span>کۆی سامانی گشتی:</span> <strong dir="ltr">' + (data.spendableBalance + data.lockedSavings).toLocaleString() + ' IQD</strong></div>' +
+        '</div>'
+      : '';
+
+    return (
+      '<article class="rp-document" dir="rtl">' +
+      '<div class="rp-gold-bar"></div>' +
+      '<header class="rp-header">' +
+      '<div class="rp-brand">' +
+      brandSvg +
+      '<div class="rp-brand-text">' +
+      '<div class="rp-brand-en">AYOUBI <span class="rp-brand-dot">·</span> ayoubi.site</div>' +
+      '<div class="rp-brand-ku">حسێبی ئەیوبی — سیستەمی جزدان و مەسرەفیات</div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rp-doc-meta">' +
+      '<div class="rp-doc-badge">' + escapeHtml(data.typeLabel) + '</div>' +
+      '<div class="rp-doc-date" dir="ltr">' + escapeHtml(data.issuedAt) + '</div>' +
+      '</div>' +
+      '</header>' +
+      '<section class="rp-title-band">' +
+      '<div>' +
+      '<h2 class="rp-title">' + escapeHtml(data.title) + '</h2>' +
+      '<p class="rp-subtitle">ماوە: <strong>' + escapeHtml(data.periodLabel) + '</strong></p>' +
+      '</div>' +
+      '<div class="rp-holder">' +
+      '<span>هەژمار:</span>' +
+      '<strong>' + escapeHtml(data.accountName) + '</strong>' +
+      '</div>' +
+      '</section>' +
+      '<section class="rp-kpi-grid">' + kpiHtml + '</section>' +
+      '<div class="rp-table-wrap">' +
+      '<table class="rp-table">' +
+      '<thead><tr>' +
+      '<th class="rp-col-idx">#</th>' +
+      '<th class="rp-col-date">بەروار و کات</th>' +
+      '<th class="rp-col-name">ناو / کڕیار</th>' +
+      '<th class="rp-col-note">وردەکاری و مواد</th>' +
+      '<th class="rp-col-type">جۆر</th>' +
+      '<th class="rp-col-amt">بڕ (IQD)</th>' +
+      '</tr></thead>' +
+      '<tbody>' + rowsHtml + '</tbody>' +
+      '<tfoot>' + footTotal + '</tfoot>' +
+      '</table>' +
+      '</div>' +
+      balanceStrip +
+      '<footer class="rp-footer">' +
+      '<div>ئەم قائمەیە بە شێوەی ئەلیکترۆنی ئامادەکراوە لەلایەن <strong>ayoubi.site/hisaby</strong></div>' +
+      '<div dir="ltr">© ' + new Date().getFullYear() + ' Ayoubi</div>' +
+      '</footer>' +
+      '</article>'
+    );
+  }
+
+  function refreshReportPreview() {
+    const data = buildReportData();
+    reportPreviewContent.innerHTML = renderReportHtml(data);
+    return data;
+  }
+
+  function setReportPeriod(period) {
+    reportPeriod = period;
+    reportModal.querySelectorAll('[data-report-period]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.reportPeriod === period);
+    });
+    reportCustomDates.classList.toggle('hidden', period !== 'custom');
+    if (period === 'custom' && !reportFromDate.value && !reportToDate.value) {
+      const b = getCurrentMonthBounds();
+      reportMonthInput.value = b.monthValue;
+      reportFromDate.value = b.from;
+      reportToDate.value = b.to;
+    }
+    refreshReportPreview();
+  }
+
+  function setReportType(type) {
+    reportType = type;
+    reportModal.querySelectorAll('[data-report-type]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.reportType === type);
+    });
+    refreshReportPreview();
+  }
+
+  function openReportModal() {
+    // Inherit current wallet filter as smart default when opening report builder
+    if (filterMode === 'date') {
+      reportMonthInput.value = filterMonthInput.value || '';
+      reportFromDate.value = filterFromDate.value || '';
+      reportToDate.value = filterToDate.value || '';
+      setReportPeriod('custom');
+    } else if (filterMode === 'all') {
+      setReportPeriod('all');
+    } else {
+      setReportPeriod('month');
+    }
+    setReportType('expense');
+    reportModal.classList.remove('hidden');
+  }
+
+  function closeReportModal() {
+    reportModal.classList.add('hidden');
+  }
+
+  function printReportPdf() {
+    const data = refreshReportPreview();
+    if (!data.rows.length) {
+      showToast('هیچ مامەڵەیەک نییە بۆ چاپکردن لەم ماوەیەدا', 'error');
+      return;
+    }
+    printReportRoot.innerHTML = renderReportHtml(data);
+    const prevTitle = document.title;
+    document.title = data.fileSlug;
+    document.body.classList.add('is-printing-report');
+
+    const cleanup = () => {
+      document.body.classList.remove('is-printing-report');
+      document.title = prevTitle;
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    setTimeout(() => {
+      try {
+        window.print();
+      } catch (_) {
+        showToast('ئەم براوزەرە چاپی ڕاستەوخۆ ناکات — دوگمەی «داگرتن وەک فایل» بەکاربهێنە', 'error');
+      }
+      setTimeout(cleanup, 1500);
+    }, 120);
+  }
+
+  function downloadReportHtml() {
+    const data = refreshReportPreview();
+    const standaloneStyles =
+      '*{box-sizing:border-box;margin:0;padding:0;}' +
+      'body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;background:#eef2f7;color:#0f172a;padding:18px;direction:rtl;}' +
+      '.wrap{max-width:820px;margin:0 auto;}' +
+      '.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;}' +
+      '.print-btn{background:#0f172a;color:#fde047;border:none;border-radius:10px;padding:10px 18px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;}' +
+      '.rp-document{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 18px 40px -20px rgba(15,23,42,.25);}' +
+      '.rp-gold-bar{height:6px;background:linear-gradient(90deg,#f59e0b,#fde047,#f59e0b);}' +
+      '.rp-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px;background:#0f172a;color:#fff;flex-wrap:wrap;}' +
+      '.rp-brand{display:flex;align-items:center;gap:12px;}' +
+      '.rp-logo-svg{width:42px;height:42px;flex-shrink:0;}' +
+      '.rp-brand-en{font-size:16px;font-weight:900;letter-spacing:.03em;color:#fde047;}' +
+      '.rp-brand-dot{color:#94a3b8;margin:0 4px;}' +
+      '.rp-brand-ku{font-size:11.5px;color:#cbd5e1;margin-top:2px;}' +
+      '.rp-doc-meta{text-align:left;}' +
+      '.rp-doc-badge{display:inline-block;background:rgba(250,204,21,.16);color:#fde047;border:1px solid rgba(250,204,21,.4);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800;}' +
+      '.rp-doc-date{font-size:11px;color:#94a3b8;margin-top:5px;}' +
+      '.rp-title-band{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid #e2e8f0;background:#fffbeb;flex-wrap:wrap;}' +
+      '.rp-title{font-size:19px;font-weight:900;color:#0f172a;}' +
+      '.rp-subtitle{font-size:12.5px;color:#475569;margin-top:3px;}' +
+      '.rp-holder{background:#fff;border:1px solid #fde68a;border-radius:10px;padding:7px 12px;font-size:12.5px;color:#475569;display:flex;gap:6px;align-items:center;}' +
+      '.rp-holder strong{color:#0f172a;font-weight:800;}' +
+      '.rp-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:16px 22px;}' +
+      '.rp-kpi{border:1px solid #e2e8f0;border-radius:12px;padding:11px 13px;background:#f8fafc;}' +
+      '.rp-kpi-expense{border-color:#fecaca;background:#fef2f2;}' +
+      '.rp-kpi-income{border-color:#bfdbfe;background:#eff6ff;}' +
+      '.rp-kpi-net{border-color:#fde68a;background:#fffbeb;}' +
+      '.rp-kpi-label{display:block;font-size:11px;color:#64748b;font-weight:700;}' +
+      '.rp-kpi-val{display:block;font-size:16px;font-weight:900;color:#0f172a;margin-top:4px;}' +
+      '.rp-kpi-expense .rp-kpi-val{color:#b91c1c;}' +
+      '.rp-kpi-income .rp-kpi-val{color:#1d4ed8;}' +
+      '.rp-kpi-net .rp-kpi-val{color:#b45309;}' +
+      '.rp-table-wrap{padding:0 22px 16px;}' +
+      '.rp-table{width:100%;border-collapse:collapse;font-size:12.5px;}' +
+      '.rp-table thead th{background:#1e293b;color:#f8fafc;padding:9px 8px;text-align:right;font-weight:800;font-size:11.5px;}' +
+      '.rp-table tbody td{padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top;}' +
+      '.rp-row-alt{background:#f8fafc;}' +
+      '.rp-col-idx{width:34px;text-align:center !important;color:#64748b;}' +
+      '.rp-col-date{width:118px;font-size:11.5px;color:#475569;white-space:nowrap;}' +
+      '.rp-col-name{font-weight:800;color:#0f172a;}' +
+      '.rp-col-note{color:#475569;line-height:1.45;}' +
+      '.rp-col-type{width:76px;text-align:center !important;}' +
+      '.rp-col-amt{width:106px;text-align:left !important;font-weight:900;white-space:nowrap;}' +
+      '.rp-amt-exp{color:#dc2626;}.rp-amt-inc{color:#1d4ed8;}' +
+      '.rp-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;}' +
+      '.rp-badge-exp{background:#fee2e2;color:#b91c1c;}.rp-badge-inc{background:#dbeafe;color:#1d4ed8;}' +
+      '.rp-pend-tag{display:inline-block;font-size:10px;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px;margin-right:4px;}' +
+      '.rp-tfoot-row td{background:#f1f5f9;font-weight:900;padding:10px 8px;border-top:2px solid #0f172a;font-size:13px;}' +
+      '.rp-empty-row{text-align:center !important;padding:24px !important;color:#64748b;}' +
+      '.rp-balance-strip{margin:0 22px 16px;padding:10px 14px;border-radius:10px;background:#f8fafc;border:1px dashed #cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12px;color:#334155;}' +
+      '.rp-balance-strip strong{color:#0f172a;font-weight:900;}' +
+      '.rp-footer{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;flex-wrap:wrap;gap:8px;}' +
+      '@media print{@page{size:A4 portrait;margin:10mm;}body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.toolbar{display:none;}.rp-document{box-shadow:none;border:none;border-radius:0;}tr{break-inside:avoid;}thead{display:table-header-group;}}';
+
+    const docHtml =
+      '<!DOCTYPE html><html lang="ckb" dir="rtl"><head><meta charset="UTF-8" />' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1.0" />' +
+      '<title>' + escapeHtml(data.fileSlug) + '</title>' +
+      '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800;900&display=swap" rel="stylesheet" />' +
+      '<style>' + standaloneStyles + '</style></head><body><div class="wrap">' +
+      '<div class="toolbar"><span style="font-size:13px;font-weight:800;color:#334155">قائمەی ئامادەکراوی ayoubi.site</span>' +
+      '<button class="print-btn" onclick="window.print()">چاپکردن / خەزنکردن وەک PDF</button></div>' +
+      renderReportHtml(data) +
+      '</div></body></html>';
+
+    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = data.fileSlug + '.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('فایلی قائمە داگیرا — دەتوانیت لە هەر شوێنێک بیکەیتەوە و بیکەیتە PDF', 'success');
+  }
+
+  // Report Modal Events
+  reportModalClose.addEventListener('click', closeReportModal);
+  reportModal.addEventListener('click', (e) => {
+    if (e.target === reportModal) closeReportModal();
+  });
+  reportModal.querySelectorAll('[data-report-period]').forEach((btn) => {
+    btn.addEventListener('click', () => setReportPeriod(btn.dataset.reportPeriod));
+  });
+  reportModal.querySelectorAll('[data-report-type]').forEach((btn) => {
+    btn.addEventListener('click', () => setReportType(btn.dataset.reportType));
+  });
+  reportMonthInput.addEventListener('change', () => {
+    const val = reportMonthInput.value;
+    if (val) {
+      const [y, m] = val.split('-').map(Number);
+      if (y && m) {
+        const b = getMonthBounds(y, m);
+        reportFromDate.value = b.from;
+        reportToDate.value = b.to;
+      }
+    }
+    refreshReportPreview();
+  });
+  reportFromDate.addEventListener('change', () => {
+    reportMonthInput.value = '';
+    refreshReportPreview();
+  });
+  reportToDate.addEventListener('change', () => {
+    reportMonthInput.value = '';
+    refreshReportPreview();
+  });
+  reportTitleInput.addEventListener('input', refreshReportPreview);
+  reportIncludeBalance.addEventListener('change', refreshReportPreview);
+  reportPrintPdfBtn.addEventListener('click', printReportPdf);
+  reportDownloadHtmlBtn.addEventListener('click', downloadReportHtml);
 
   // Boot helpers
   initLedCoveLighting();
