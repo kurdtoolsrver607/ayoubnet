@@ -1,0 +1,9 @@
+name = "hisaby-receipt-ai"
+main = "hisaby-receipt-ai-worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "hisabat-5b935"
+
+# Set secret via CLI (NEVER commit key in git):
+# npx wrangler secret put GEMINI_API_KEY --config wrangler-hisaby-ai.toml

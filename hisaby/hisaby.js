@@ -27,6 +27,16 @@
   const LS_BUDGET_PREFIX = 'hisaby_budget_v1_';
   const DEFAULT_MONTHLY_BUDGET = 1000000;
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  // Optional: paste your deployed Cloudflare Worker URL for static GitHub Pages (ayoubi.site/hisaby/),
+  // e.g. 'https://hisaby-receipt-ai.<your-subdomain>.workers.dev/api/scan-receipt'
+  const AI_RECEIPT_WORKER_URL = '';
+
+  function getScanApiUrl() {
+    const h = window.location.hostname || '';
+    const isStaticGhPages = h === 'ayoubi.site' || h === 'www.ayoubi.site' || h.endsWith('.github.io');
+    if (isStaticGhPages && AI_RECEIPT_WORKER_URL) return AI_RECEIPT_WORKER_URL;
+    return '/api/scan-receipt';
+  }
 
   // Isolated named app instance prevents conflicts if embedded alongside another Firebase app
   const app =
@@ -1972,13 +1982,21 @@
       ocrProgressFill.style.width = '42%';
       ocrProgressText.textContent = 'زیرەکی دەستکرد وەسڵەکە دەبینێت و شتەکان و کۆی گشتی حیساب دەکات...';
 
+      const headers = { 'Content-Type': 'application/json' };
+      try {
+        if (auth.currentUser) {
+          const token = await auth.currentUser.getIdToken();
+          if (token) headers.Authorization = 'Bearer ' + token;
+        }
+      } catch {}
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 35000);
       let resp;
       try {
-        resp = await fetch('/api/scan-receipt', {
+        resp = await fetch(getScanApiUrl(), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ imageBase64: base64, mimeType }),
           signal: controller.signal,
         });
@@ -1990,7 +2008,7 @@
       if (resp.status === 404 || resp.status === 405) {
         showOcrError(
           'سێرڤەری AI لەم دۆمەینە چالاک نییە',
-          'ئەم لاپەڕە ستاتیکە پەیوەست نەکراوە بە /api/scan-receipt. تکایە ئەپە فەرمییەکە بەکاربهێنە یان بە دوگمەی خوارەوە خوێنەری ناوخۆیی تاقیبکەرەوە.',
+          'ayoubi.site لەسەر GitHub Pages ستاتیکە، بۆیە بۆ بەکارهێنانی AI Vision دەتوانیت ئەپە ڕاستەوخۆیەکە بکەیتەوە یان Cloudflare Worker چالاک بکەیت. ئێستا دەتوانیت بە دوگمەی خوارەوە خوێنەری ناوخۆیی (Tesseract) بەکاربهێنیت.',
           true
         );
         return;
