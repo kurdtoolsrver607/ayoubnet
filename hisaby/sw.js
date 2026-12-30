@@ -3,12 +3,12 @@
    Enables offline opening, static asset caching, and OCR library caching.
    ========================================================================== */
 
-const CACHE_NAME = 'hisaby-pwa-v8';
+const CACHE_NAME = 'hisaby-pwa-v9';
 const APP_SHELL = [
   './',
   './index.html',
-  './hisaby.css?v=20261229m',
-  './hisaby.js?v=20261229m',
+  './hisaby.css?v=20261230a',
+  './hisaby.js?v=20261230a',
   './manifest.webmanifest?v=1',
   './icon.svg?v=1',
   './pwa-192x192.png?v=1',
