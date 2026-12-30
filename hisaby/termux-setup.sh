@@ -26,11 +26,14 @@ fi
 
 mkdir -p "$APP_DIR"
 
-# Save Gemini API key privately in ~/.hisaby_ai.env (chmod 600)
-if [ -f "$ENV_FILE" ] && grep -q '^GEMINI_API_KEY=.\+' "$ENV_FILE"; then
-  echo "[2/4] Existing GEMINI_API_KEY found in $ENV_FILE (keeping it)."
-else
-  echo "[2/4] Enter your GEMINI_API_KEY (hidden while typing, press Enter):"
+RESET_KEY=0
+if [ "${1:-}" = "--reset-key" ]; then
+  RESET_KEY=1
+fi
+
+prompt_and_save_key() {
+  echo "[2/4] Paste your Gemini API key from https://aistudio.google.com/app/apikey"
+  echo "      (it starts with AIza... | hidden while pasting, press Enter):"
   if [ -r /dev/tty ]; then
     read -r -s -p "GEMINI_API_KEY: " INPUT_KEY < /dev/tty
     echo ""
@@ -38,14 +41,32 @@ else
     read -r -s INPUT_KEY
     echo ""
   fi
-  INPUT_KEY="$(printf '%s' "$INPUT_KEY" | tr -d '\r\n ')"
+  # Strip spaces, quotes, CR/LF, and zero-width characters from Android paste
+  INPUT_KEY="$(python3 -c '
+import re, sys
+k = sys.stdin.read()
+k = re.sub(r"[\s\u200b-\u200f\ufeff]", "", k).strip("\"\x27")
+sys.stdout.write(k)
+' <<< "$INPUT_KEY")"
   if [ -z "$INPUT_KEY" ]; then
     echo "Error: GEMINI_API_KEY cannot be empty."
     exit 1
   fi
+  if [[ "$INPUT_KEY" != AIza* ]]; then
+    echo "Warning: This key does not start with 'AIza' (length: ${#INPUT_KEY})."
+    echo "         Make sure you copied a Gemini API key from https://aistudio.google.com/app/apikey"
+  fi
   printf 'GEMINI_API_KEY=%s\n' "$INPUT_KEY" > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-  echo "Saved key privately to $ENV_FILE (chmod 600)."
+  echo "Saved key privately to $ENV_FILE (chmod 600, length: ${#INPUT_KEY})."
+}
+
+# Save Gemini API key privately in ~/.hisaby_ai.env (chmod 600)
+if [ "$RESET_KEY" -eq 0 ] && [ -f "$ENV_FILE" ] && grep -qE '^(export[[:space:]]+)?GEMINI_API_KEY=.+' "$ENV_FILE"; then
+  echo "[2/4] Existing GEMINI_API_KEY found in $ENV_FILE (keeping it)."
+  echo "      To change it anytime, run: hisabykey"
+else
+  prompt_and_save_key
 fi
 
 echo "[3/4] Writing pure-Python server to $SERVER_PY..."
@@ -130,8 +151,12 @@ RECEIPT_RESPONSE_SCHEMA = {
 }
 
 
+def _clean_key(raw: str) -> str:
+    return re.sub(r"[\s\u200b-\u200f\ufeff]", "", raw or "").strip().strip('"').strip("'")
+
+
 def load_api_key() -> str:
-    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    env_key = _clean_key(os.environ.get("GEMINI_API_KEY", ""))
     if env_key:
         return env_key
     env_path = os.path.expanduser("~/.hisaby_ai.env")
@@ -140,11 +165,39 @@ def load_api_key() -> str:
             with open(env_path, "r", encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
+                    if line.startswith("export "):
+                        line = line[7:].strip()
                     if line.startswith("GEMINI_API_KEY="):
-                        return line.split("=", 1)[1].strip()
+                        return _clean_key(line.split("=", 1)[1])
         except Exception:
             pass
     return ""
+
+
+def sanitize_error_text(raw_text: str, api_key: str = "") -> str:
+    text = raw_text or ""
+    try:
+        data = json.loads(text)
+        err = data.get("error") if isinstance(data, dict) else None
+        if isinstance(err, dict) and err.get("message"):
+            text = str(err.get("message"))
+        elif isinstance(err, str):
+            text = err
+    except Exception:
+        pass
+    if api_key:
+        text = text.replace(api_key, "[REDACTED]")
+    text = re.sub(r"AIza[0-9A-Za-z_\-]{10,}", "[REDACTED]", text)
+    text = re.sub(r"[\r\n\t]+", " ", text).strip()
+    return text[:180]
+
+
+def log_err(message: str):
+    try:
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        print(f"[{ts}] {message}", flush=True)
+    except Exception:
+        pass
 
 
 def clean_num(val, fallback=0.0) -> float:
@@ -239,12 +292,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.split("?")[0] == "/api/scan-receipt/health":
+            key = load_api_key()
             self._send_json(
                 200,
                 {
                     "ok": True,
                     "provider": "termux",
-                    "aiConfigured": bool(load_api_key()),
+                    "version": "20261230b",
+                    "model": RECEIPT_MODEL,
+                    "aiConfigured": bool(key),
+                    "keyLength": len(key),
+                    "keyPrefixOk": key.startswith("AIza"),
                 },
             )
             return
@@ -323,6 +381,7 @@ class Handler(BaseHTTPRequestHandler):
             headers={
                 "Content-Type": "application/json",
                 "x-goog-api-key": api_key,
+                "User-Agent": "hisaby-termux/1.0",
             },
             method="POST",
         )
@@ -331,16 +390,57 @@ class Handler(BaseHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=35) as resp:
                 api_json = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
-            msg = (
-                "ژمارەی داواکارییەکانی AI گەیشتووەتە سنوور — کەمێک دواتر هەوڵبدەرەوە."
-                if exc.code == 429
-                else "خوێندنەوەی AI سەرکەوتوو نەبوو — تکایە کلیلەکەت و ئینتەرنێت بپشکنە."
+            raw_err = ""
+            try:
+                raw_err = exc.read().decode("utf-8", "replace")
+            except Exception:
+                pass
+            safe_reason = sanitize_error_text(raw_err, api_key)
+            log_err(f"Gemini HTTPError {exc.code}: {safe_reason or 'no message'}")
+            low = safe_reason.lower()
+            is_invalid_key = (
+                "api_key_invalid" in low
+                or "api key not valid" in low
+                or "api key expired" in low
+                or exc.code == 401
             )
+            if is_invalid_key:
+                msg = (
+                    "کلیلەکە هەڵەیە یان بەسەرچووە — کلیلێکی نوێ لە "
+                    "aistudio.google.com/app/apikey بهێنە و لە Termux بنووسە: hisabykey "
+                    f"(HTTP {exc.code})"
+                )
+            elif exc.code == 429:
+                msg = (
+                    "ژمارەی داواکارییەکانی AI گەیشتووەتە سنوور — کەمێک دواتر هەوڵبدەرەوە "
+                    f"(HTTP 429{': ' + safe_reason if safe_reason else ''})"
+                )
+            elif exc.code == 403:
+                msg = (
+                    "ڕێگەپێدان بۆ ئەم کلیلە نییە — دڵنیابە کلیلی Gemini APIـیە و سنووردار نەکراوە "
+                    f"(HTTP 403{': ' + safe_reason if safe_reason else ''})"
+                )
+            elif exc.code == 404:
+                msg = (
+                    "مۆدێل یان لینکەکەی Gemini نەدۆزرایەوە "
+                    f"(HTTP 404{': ' + safe_reason if safe_reason else ''})"
+                )
+            else:
+                msg = (
+                    "خوێندنەوەی AI سەرکەوتوو نەبوو "
+                    f"(HTTP {exc.code}{': ' + safe_reason if safe_reason else ''})"
+                )
             self._send_json(exc.code, {"ok": False, "error": msg})
             return
-        except Exception:
+        except Exception as exc:
+            safe_exc = sanitize_error_text(str(exc), api_key)
+            log_err(f"Gemini network error {type(exc).__name__}: {safe_exc}")
             self._send_json(
-                502, {"ok": False, "error": "کێشە لە پەیوەندی لەگەڵ سێرڤەری Gemini."}
+                502,
+                {
+                    "ok": False,
+                    "error": f"کێشە لە پەیوەندی لەگەڵ سێرڤەری Gemini ({type(exc).__name__}).",
+                },
             )
             return
 
@@ -439,7 +539,7 @@ if __name__ == "__main__":
     server.serve_forever()
 PYEOF
 
-echo "[4/4] Installing starthisaby and stophisaby commands..."
+echo "[4/4] Installing starthisaby, stophisaby, and hisabykey commands..."
 mkdir -p "$BIN_DIR"
 
 cat <<EOF > "$BIN_DIR/starthisaby"
@@ -510,6 +610,71 @@ fi
 EOF
 chmod +x "$BIN_DIR/stophisaby"
 
+cat <<EOF > "$BIN_DIR/hisabykey"
+#!/usr/bin/env bash
+set -euo pipefail
+ENV_FILE="$ENV_FILE"
+echo "Paste your NEW Gemini API key from https://aistudio.google.com/app/apikey"
+echo "(it starts with AIza... | hidden while pasting, press Enter):"
+if [ -r /dev/tty ]; then
+  read -r -s -p "GEMINI_API_KEY: " INPUT_KEY < /dev/tty
+  echo ""
+else
+  read -r -s INPUT_KEY
+  echo ""
+fi
+INPUT_KEY="\$(python3 -c '
+import re, sys
+k = sys.stdin.read()
+k = re.sub(r"[\s\u200b-\u200f\ufeff]", "", k).strip("\"\x27")
+sys.stdout.write(k)
+' <<< "\$INPUT_KEY")"
+if [ -z "\$INPUT_KEY" ]; then
+  echo "Error: Key cannot be empty."
+  exit 1
+fi
+if [[ "\$INPUT_KEY" != AIza* ]]; then
+  echo "Warning: Key does not start with 'AIza' (length: \${#INPUT_KEY})."
+fi
+printf 'GEMINI_API_KEY=%s\n' "\$INPUT_KEY" > "\$ENV_FILE"
+chmod 600 "\$ENV_FILE"
+echo "Saved new key (length: \${#INPUT_KEY}) to \$ENV_FILE."
+
+echo "Testing key against Gemini API..."
+CHECK_OUT="\$(GEMINI_API_KEY="\$INPUT_KEY" python3 - <<'PYCHECK'
+import json, os, re, urllib.error, urllib.request
+k = os.environ["GEMINI_API_KEY"]
+req = urllib.request.Request(
+    "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+    headers={"x-goog-api-key": k, "User-Agent": "hisaby-termux/1.0"},
+)
+try:
+    with urllib.request.urlopen(req, timeout=15) as r:
+        print(f"KEY_OK (HTTP {r.status})")
+except urllib.error.HTTPError as e:
+    body = e.read().decode("utf-8", "replace")
+    msg = body
+    try:
+        j = json.loads(body)
+        if isinstance(j, dict) and isinstance(j.get("error"), dict):
+            msg = str(j["error"].get("message", body))
+    except Exception:
+        pass
+    msg = msg.replace(k, "[REDACTED]")
+    msg = re.sub(r"AIza[0-9A-Za-z_\-]{10,}", "[REDACTED]", msg)
+    msg = re.sub(r"[\r\n\t]+", " ", msg).strip()[:160]
+    print(f"KEY_FAILED (HTTP {e.code}): {msg}")
+except Exception as e:
+    print(f"NETWORK_ERROR ({type(e).__name__}): check internet connection")
+PYCHECK
+)"
+echo "\$CHECK_OUT"
+"$BIN_DIR/stophisaby" >/dev/null 2>&1 || true
+"$BIN_DIR/starthisaby"
+EOF
+chmod +x "$BIN_DIR/hisabykey"
+
 echo ""
-echo "Setup complete! Commands ready: starthisaby | stophisaby"
+echo "Setup complete! Commands ready: starthisaby | stophisaby | hisabykey"
+"$BIN_DIR/stophisaby" >/dev/null 2>&1 || true
 "$BIN_DIR/starthisaby"
