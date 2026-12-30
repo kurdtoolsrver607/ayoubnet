@@ -250,6 +250,7 @@
   const ocrDiscountInput = document.getElementById('ocr_discount_input');
   const ocrTaxInput = document.getElementById('ocr_tax_input');
   const ocrItemsCount = document.getElementById('ocr_items_count');
+  const ocrLayoutTag = document.getElementById('ocr_layout_tag');
   const ocrAddItemBtn = document.getElementById('ocr_add_item_btn');
   const ocrItemsEditor = document.getElementById('ocr_items_editor');
   const ocrItemsSumVal = document.getElementById('ocr_items_sum_val');
@@ -1693,7 +1694,7 @@
     }
   }
 
-  // ---------- Smart AI Vision Receipt Scanner (+ Explicit Offline Tesseract Fallback) ----------
+  // ---------- Smart Offline Table-Aware Receipt Scanner (Tesseract.js + Spatial Grid) ----------
   function showOcrView(view) {
     ocrPickView.classList.add('hidden');
     ocrLoadingView.classList.add('hidden');
@@ -1702,11 +1703,11 @@
     view.classList.remove('hidden');
   }
 
-  function showOcrError(title, message, allowLocalFallback) {
+  function showOcrError(title, message, allowRetryLocal) {
     ocrErrorTitle.textContent = title;
     ocrErrorMsg.textContent = message;
-    ocrLocalFallbackBtn.classList.toggle('hidden', !allowLocalFallback);
-    ocrRetryAiBtn.classList.toggle('hidden', !lastReceiptFile);
+    ocrLocalFallbackBtn.classList.toggle('hidden', !allowRetryLocal || !lastReceiptFile);
+    ocrRetryAiBtn.classList.toggle('hidden', !AI_RECEIPT_WORKER_URL || !lastReceiptFile);
     showOcrView(ocrErrorView);
   }
 
@@ -1743,7 +1744,7 @@
     return tesseractLoadPromise;
   }
 
-  // Resize + grayscale + contrast boost improves thermal cashier receipt readability
+  // Upscale small photos + local adaptive thresholding (handles shadows/glare on thermal paper)
   async function preprocessReceiptImage(file) {
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1759,39 +1760,75 @@
       el.src = dataUrl;
     });
 
-    const maxW = 2000;
-    const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
-    const w = Math.max(1, Math.round(img.naturalWidth * scale));
-    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const natW = Math.max(1, img.naturalWidth || 1);
+    const natH = Math.max(1, img.naturalHeight || 1);
+    let scale = 1;
+    if (natW > 2100) scale = 2100 / natW;
+    else if (natW < 1300) scale = Math.min(2, 1500 / natW);
+
+    const w = Math.max(1, Math.round(natW * scale));
+    const h = Math.max(1, Math.round(natH * scale));
 
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, w, h);
 
     const imgData = ctx.getImageData(0, 0, w, h);
     const d = imgData.data;
 
-    // Grayscale & mild contrast stretch
-    let minL = 255;
-    let maxL = 0;
+    // Grayscale + 2D integral image for fast local adaptive contrast
     const grays = new Uint8Array(w * h);
-    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-      const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-      grays[p] = g;
-      if (g < minL) minL = g;
-      if (g > maxL) maxL = g;
+    const integral = new Float64Array((w + 1) * (h + 1));
+    const stride = w + 1;
+    for (let y = 0; y < h; y++) {
+      let rowSum = 0;
+      const rowOff = y * w;
+      const intRow = (y + 1) * stride;
+      const intPrev = y * stride;
+      for (let x = 0; x < w; x++) {
+        const p = rowOff + x;
+        const idx = p * 4;
+        const g = Math.round(0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]);
+        grays[p] = g;
+        rowSum += g;
+        integral[intRow + x + 1] = integral[intPrev + x + 1] + rowSum;
+      }
     }
 
-    const span = Math.max(1, maxL - minL);
-    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-      let v = ((grays[p] - minL) / span) * 255;
-      // Gently push light paper cleaner and dark ink crisper
-      v = v > 175 ? 255 : Math.max(0, v * 0.92);
-      d[i] = v;
-      d[i + 1] = v;
-      d[i + 2] = v;
+    const halfWin = Math.max(12, Math.min(34, Math.round(Math.min(w, h) / 48)));
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - halfWin);
+      const y1 = Math.min(h - 1, y + halfWin);
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - halfWin);
+        const x1 = Math.min(w - 1, x + halfWin);
+        const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+        const sum =
+          integral[(y1 + 1) * stride + (x1 + 1)] -
+          integral[y0 * stride + (x1 + 1)] -
+          integral[(y1 + 1) * stride + x0] +
+          integral[y0 * stride + x0];
+        const mean = sum / area;
+        const p = rowOff + x;
+        const g = grays[p];
+        // Clean paper to pure white while keeping dark ink & dots crisp
+        let v;
+        if (g >= mean * 0.91 || g > 215) {
+          v = 255;
+        } else {
+          const ratio = g / Math.max(1, mean * 0.91);
+          v = Math.max(0, Math.min(255, Math.round(Math.pow(ratio, 1.55) * 235)));
+        }
+        const idx = p * 4;
+        d[idx] = v;
+        d[idx + 1] = v;
+        d[idx + 2] = v;
+      }
     }
     ctx.putImageData(imgData, 0, 0);
 
@@ -1800,8 +1837,9 @@
 
   function parseNumberToken(token) {
     if (!token) return null;
-    let t = normalizeDigits(token)
+    let t = normalizeDigits(String(token))
       .replace(/[Oo]/g, '0')
+      .replace(/[Il|]/g, '1')
       .replace(/[^\d.,]/g, '');
     if (!t || !/\d/.test(t)) return null;
 
@@ -1835,46 +1873,383 @@
 
     const num = Number(t);
     if (!Number.isFinite(num) || num <= 0 || num > 500000000) return null;
-    return num;
+    return Math.round(num * 100) / 100;
+  }
+
+  function isLikelyNoiseNumber(raw) {
+    const clean = normalizeDigits(String(raw || ''));
+    const digitsOnly = clean.replace(/[^\d]/g, '');
+    if (!digitsOnly) return true;
+    // Barcodes, phone numbers (0750...), or 10+ digit IDs
+    if (digitsOnly.length >= 10) return true;
+    if (/^07\d{7,}$/.test(digitsOnly)) return true;
+    return false;
   }
 
   function extractLineAmounts(line) {
-    const clean = normalizeDigits(line);
+    // Join Iraqi space-separated thousands inside a text line (e.g. "25 000" -> "25000")
+    const clean = normalizeDigits(String(line || '')).replace(
+      /\b(\d{1,3})\s+(000|250|500|750)\b/g,
+      '$1$2'
+    );
     const matches = clean.match(/\d[\d.,]{0,14}/g) || [];
     const results = [];
     for (const raw of matches) {
-      // Skip barcodes, phone numbers (0750...), or pure 10+ digit IDs
-      const digitsOnly = raw.replace(/[.,]/g, '');
-      if (digitsOnly.length >= 10) continue;
-      if (/^07\d{7,}$/.test(digitsOnly)) continue;
+      if (isLikelyNoiseNumber(raw)) continue;
       const val = parseNumberToken(raw);
       if (val !== null) results.push(val);
     }
     return results;
   }
 
-  function parseReceiptText(rawText) {
-    const lines = String(rawText || '')
-      .split(/\r?\n/)
-      .map((l) => l.replace(/\s+/g, ' ').trim())
-      .filter((l) => l.length > 0);
+  // Group Tesseract bounding-box words into visual horizontal rows & spatial columns
+  function buildVisualRows(ocrData) {
+    const rawWords = [];
+    if (ocrData && Array.isArray(ocrData.words) && ocrData.words.length) {
+      for (const w of ocrData.words) rawWords.push(w);
+    } else if (ocrData && Array.isArray(ocrData.lines)) {
+      for (const ln of ocrData.lines) {
+        if (ln && Array.isArray(ln.words)) {
+          for (const w of ln.words) rawWords.push(w);
+        }
+      }
+    }
+
+    const words = rawWords
+      .filter((w) => w && typeof w.text === 'string' && w.text.trim() && w.bbox)
+      .map((w) => {
+        const text = w.text.trim();
+        const x0 = Number(w.bbox.x0) || 0;
+        const y0 = Number(w.bbox.y0) || 0;
+        const x1 = Number(w.bbox.x1) || x0 + 1;
+        const y1 = Number(w.bbox.y1) || y0 + 1;
+        return {
+          text,
+          x0,
+          y0,
+          x1,
+          y1,
+          cx: (x0 + x1) / 2,
+          cy: (y0 + y1) / 2,
+          h: Math.max(4, y1 - y0),
+          conf: Number(w.confidence) || 0,
+        };
+      })
+      .filter((w) => w.h >= 4 && w.h < 220);
+
+    // Fallback to flat text splitting if Tesseract returned no word bounding boxes
+    if (!words.length) {
+      const textLines = String((ocrData && ocrData.text) || '')
+        .split(/\r?\n/)
+        .map((l) => l.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+      return {
+        medianH: 20,
+        rows: textLines.map((line, i) => ({
+          idx: i,
+          y0: i * 28,
+          y1: i * 28 + 20,
+          cy: i * 28 + 10,
+          words: [],
+          cells: line.split(/\s{2,}/).map((c, j) => ({ text: c, x0: j * 100, x1: j * 100 + 80, cx: j * 100 + 40 })),
+          rawLine: line,
+          hasBbox: false,
+        })),
+      };
+    }
+
+    // Median word height sets vertical row-clustering tolerance
+    const heights = words.map((w) => w.h).sort((a, b) => a - b);
+    const medianH = heights[Math.floor(heights.length / 2)] || 20;
+    const rowTol = Math.max(medianH * 0.56, 8);
+
+    const sorted = words.slice().sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
+    const rows = [];
+    for (const w of sorted) {
+      let bestRow = null;
+      let bestDist = Infinity;
+      for (let i = rows.length - 1; i >= Math.max(0, rows.length - 4); i--) {
+        const d = Math.abs(w.cy - rows[i].cy);
+        if (d <= rowTol && d < bestDist) {
+          bestDist = d;
+          bestRow = rows[i];
+        }
+      }
+      if (bestRow) {
+        bestRow.words.push(w);
+        const n = bestRow.words.length;
+        bestRow.cy = (bestRow.cy * (n - 1) + w.cy) / n;
+        bestRow.y0 = Math.min(bestRow.y0, w.y0);
+        bestRow.y1 = Math.max(bestRow.y1, w.y1);
+      } else {
+        rows.push({
+          idx: rows.length,
+          y0: w.y0,
+          y1: w.y1,
+          cy: w.cy,
+          words: [w],
+          cells: [],
+          rawLine: '',
+          hasBbox: true,
+        });
+      }
+    }
+
+    const colGapTol = Math.max(medianH * 1.15, 18);
+    rows.sort((a, b) => a.cy - b.cy);
+    rows.forEach((row, rIdx) => {
+      row.idx = rIdx;
+      row.words.sort((a, b) => a.x0 - b.x0);
+      // Merge adjacent words into visual cells (separated by true column gaps)
+      const cells = [];
+      for (const w of row.words) {
+        const prev = cells[cells.length - 1];
+        if (prev && w.x0 - prev.x1 <= colGapTol) {
+          prev.text += ' ' + w.text;
+          prev.x1 = Math.max(prev.x1, w.x1);
+          prev.cx = (prev.x0 + prev.x1) / 2;
+          prev.words.push(w);
+        } else {
+          cells.push({ text: w.text, x0: w.x0, x1: w.x1, cx: w.cx, words: [w] });
+        }
+      }
+      row.cells = cells;
+      row.rawLine = row.words.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim();
+    });
+
+    return { medianH, rows };
+  }
+
+  function isPureNumericToken(text) {
+    const norm = normalizeDigits(String(text || '')).trim();
+    if (!norm) return false;
+    // Strip currency symbols / punctuation around numbers
+    const stripped = norm.replace(/(IQD|ID|USD|د\.?ع|دينار|دینار|\$|€|£)/gi, '').trim();
+    return /^\d[\d.,]*$/.test(stripped);
+  }
+
+  function extractRowNumericTokens(row) {
+    const tokens = [];
+    if (row.hasBbox && row.words.length) {
+      for (let i = 0; i < row.words.length; i++) {
+        const w = row.words[i];
+        const norm = normalizeDigits(w.text).replace(/(IQD|ID|USD|د\.?ع|دينار|دینار|\$|€|£|:|=)/gi, '').trim();
+        // Join split Iraqi thousand pair like "25" + "000" when closely spaced
+        if (
+          /^\d{1,3}$/.test(norm) &&
+          i + 1 < row.words.length
+        ) {
+          const next = row.words[i + 1];
+          const nextNorm = normalizeDigits(next.text).replace(/(IQD|ID|USD|د\.?ع|دينار|دینار|\$|€|£|:|=)/gi, '').trim();
+          const gap = next.x0 - w.x1;
+          if (/^(000|250|500|750)$/.test(nextNorm) && gap >= -4 && gap < w.h * 0.9) {
+            const joined = norm + nextNorm;
+            const val = parseNumberToken(joined);
+            if (val !== null) {
+              tokens.push({ val, raw: joined, x0: w.x0, x1: next.x1, cx: (w.x0 + next.x1) / 2, wordIdx: [i, i + 1] });
+              i++;
+              continue;
+            }
+          }
+        }
+        if (/^\d[\d.,]{0,14}$/.test(norm) && !isLikelyNoiseNumber(norm)) {
+          const val = parseNumberToken(norm);
+          if (val !== null) {
+            tokens.push({ val, raw: norm, x0: w.x0, x1: w.x1, cx: w.cx, wordIdx: [i] });
+          }
+        }
+      }
+      return tokens;
+    }
+
+    // Flat-line fallback
+    const clean = normalizeDigits(row.rawLine).replace(/\b(\d{1,3})\s+(000|250|500|750)\b/g, '$1$2');
+    const matches = clean.match(/\d[\d.,]{0,14}/g) || [];
+    matches.forEach((raw, i) => {
+      if (isLikelyNoiseNumber(raw)) return;
+      const val = parseNumberToken(raw);
+      if (val !== null) tokens.push({ val, raw, x0: i * 100, x1: i * 100 + 60, cx: i * 100 + 30, wordIdx: [] });
+    });
+    return tokens;
+  }
+
+  function extractRowNameText(row, skipWordIdxSet) {
+    let raw;
+    if (row.hasBbox && row.words.length && skipWordIdxSet && skipWordIdxSet.size) {
+      raw = row.words
+        .filter((_, idx) => !skipWordIdxSet.has(idx))
+        .map((w) => w.text)
+        .join(' ');
+    } else {
+      raw = row.rawLine;
+    }
+    return normalizeDigits(raw)
+      .replace(/^\s*\d{1,3}\s*[.)\-–—#]\s*/g, '')
+      .replace(/(\d[\d.,]{0,14}\s*[*xX×]\s*\d[\d.,]{0,14}(?:\s*=\s*\d[\d.,]{0,14})?)/g, ' ')
+      .replace(/\b\d[\d.,]{0,14}\b/g, ' ')
+      .replace(/[=$€£:|*×_~^`]+/g, ' ')
+      .replace(/\b(IQD|ID|USD|د\.?ع|دينار|دینار)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function detectHeaderRole(text) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    // Never treat footer/meta phrases as a column header
+    if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|ناونیشان|کۆمپانیا|مشتريات|grand\s*total|net\s*total|sub\s*total)/i.test(t)) {
+      return null;
+    }
+    const pad = ' ' + t.replace(/[|/\\:•\-(),.]/g, ' ') + ' ';
+    if (/(سعری?\s*تاک|نرخی?\s*تاک|سعر\s*المفرد|سعر\s*الوحدة|سعر\s*البيع|\s(السعر|سعر|نرخ|مفرد)\s|\b(unit\s*price|u\.?price|price|rate|each)\b)/i.test(pad)) {
+      return 'unit';
+    }
+    if (/(\s(الكمية|كمية|العدد|عدد|بڕ|ژمارە|دانە|كم)\s|\b(qty|quantity|count|pcs|nos)\b)/i.test(pad)) {
+      return 'qty';
+    }
+    if (/(\s(المجموع|مجموع|الاجمالي|الإجمالي|اجمالي|القيمة|المبلغ|الصافي|کۆی|کۆ|كۆ)\s|\b(amount|total|sum|value|net)\b)/i.test(pad)) {
+      return 'total';
+    }
+    if (/(\s(الصنف|المادة|المواد|المنتج|البيان|البند|الاسم|الوصف|التفاصيل|تفاصيل|ئایتم|ئایتەم|کاڵا|مواد|بەرهەم|ناو|شت)\s|\b(item|items|desc|description|product|goods|name|article)\b)/i.test(pad)) {
+      return 'name';
+    }
+    return null;
+  }
+
+  function detectTableHeader(rows) {
+    const scanLimit = Math.min(rows.length, Math.max(8, Math.ceil(rows.length * 0.55)));
+    let best = null;
+    for (let i = 0; i < scanLimit; i++) {
+      const row = rows[i];
+      // A real table column header row contains NO prices/numbers and is NOT a grand total row
+      const nums = extractRowNumericTokens(row);
+      if (nums.length > 0) continue;
+      if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|grand\s*total|net\s*total)/i.test(row.rawLine)) continue;
+
+      const found = [];
+      const seenRoles = new Set();
+      if (row.hasBbox && row.cells.length >= 2) {
+        for (const cell of row.cells) {
+          const role = detectHeaderRole(cell.text);
+          if (role && !seenRoles.has(role)) {
+            seenRoles.add(role);
+            found.push({ role, cx: cell.cx, x0: cell.x0, x1: cell.x1, text: cell.text });
+          }
+        }
+        // Also inspect individual words if adjacent headers merged into one cell
+        if (found.length < 2) {
+          found.length = 0;
+          seenRoles.clear();
+          for (const w of row.words) {
+            const role = detectHeaderRole(w.text);
+            if (role && !seenRoles.has(role)) {
+              seenRoles.add(role);
+              found.push({ role, cx: w.cx, x0: w.x0, x1: w.x1, text: w.text });
+            }
+          }
+        }
+      }
+      if (found.length >= 2) {
+        if (!best || found.length > best.columns.length) {
+          found.sort((a, b) => a.cx - b.cx);
+          best = { rowIdx: i, columns: found };
+        }
+      }
+    }
+    return best;
+  }
+
+  function buildLayoutLabel(colsOrMode) {
+    const roleName = {
+      name: 'ناو',
+      unit: 'سعر',
+      qty: 'عدد',
+      total: 'مجموع',
+    };
+    if (Array.isArray(colsOrMode) && colsOrMode.length >= 2) {
+      // Display in RTL reading order if it's an Arabic/Kurdish receipt
+      const ordered = colsOrMode.slice().reverse().map((c) => roleName[c.role || c] || c).filter(Boolean);
+      return 'خشتەی ' + ordered.length + ' ستوون: ' + ordered.join(' • ');
+    }
+    return String(colsOrMode || 'خوێندنەوەی زیرەکی خشتە');
+  }
+
+  // Test inline expressions like "2 x 1,500 = 3,000", "1,500 × 2", "2 * 1500"
+  function parseInlineMultiply(line, isUsd) {
+    const clean = normalizeDigits(String(line || '')).replace(
+      /\b(\d{1,3})\s+(000|250|500|750)\b/g,
+      '$1$2'
+    );
+    const re = /(\d[\d.,]{0,10})\s*[*xX×]\s*(\d[\d.,]{0,10})(?:\s*=\s*(\d[\d.,]{0,12}))?/;
+    const m = clean.match(re);
+    if (!m) return null;
+    const a = parseNumberToken(m[1]);
+    const b = parseNumberToken(m[2]);
+    const c = m[3] ? parseNumberToken(m[3]) : null;
+    if (a === null || b === null) return null;
+
+    let qty = a;
+    let unitPrice = b;
+    // In IQD receipts, the larger number (>= 250) is almost always unitPrice
+    if (!isUsd && a > b && b <= 100 && a >= 250) {
+      qty = b;
+      unitPrice = a;
+    } else if (isUsd && a > 20 && b <= 20 && !Number.isInteger(a)) {
+      qty = b;
+      unitPrice = a;
+    }
+    const lineTotal = c !== null ? c : Math.round(qty * unitPrice * 100) / 100;
+    return { qty, unitPrice, lineTotal };
+  }
+
+  function extractReceiptDate(text) {
+    const clean = normalizeDigits(String(text || ''));
+    const iso = clean.match(/\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
+    if (iso) {
+      return iso[1] + '-' + String(iso[2]).padStart(2, '0') + '-' + String(iso[3]).padStart(2, '0');
+    }
+    const dmy = clean.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d{2})\b/);
+    if (dmy) {
+      return dmy[3] + '-' + String(dmy[2]).padStart(2, '0') + '-' + String(dmy[1]).padStart(2, '0');
+    }
+    return '';
+  }
+
+  function parseReceiptSmart(ocrData) {
+    const { medianH, rows } = buildVisualRows(ocrData);
+    const fullText = rows.map((r) => r.rawLine).join('\n');
 
     const strongTotalRe =
-      /(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|الاجمالي|الإجمالي|الصافي|المطلوب|مبلغ\s*الدفع|grand\s*total|net\s*total|amount\s*due|total\s*due|total\s*payable)/i;
+      /(کۆی\s*گشتی|كۆی\s*گشتی|کۆی\s*نهایی|المجموع\s*الكلي|المجموع\s*النهائي|الاجمالي|الإجمالي|اجمالي|الصافي|المطلوب|المستحق|مبلغ\s*الدفع|grand\s*total|net\s*total|amount\s*due|total\s*due|total\s*payable|final\s*total)/i;
     const generalTotalRe =
-      /(\btotal\b|\bsum\b|\bpaid\b|\bamount\b|المجموع|مجموع|کۆ\b|كۆ\b|المدفوع|نقد|مبلغ)/i;
-    const ignoreAsTotalRe =
-      /(subtotal|sub-total|sub\s*total|tax|vat|discount|change|الباقي|باقی|خصم|داشکاندن|ضريبة|باج|تعداد|qty|items|عدد)/i;
+      /(\btotal\b|\bsum\b|\bamount\b|المجموع|مجموع|کۆ\b|كۆ\b|المبلغ\s*الكلي|نقدي|كاش)/i;
+    const subtotalRe =
+      /(sub\s*-?\s*total|المجموع\s*الفرعي|مجموع\s*فرعي|کۆی\s*سەرەتایی)/i;
+    const discountRe =
+      /(داشکاندن|خصم|تخفیض|تخفيض|حسم|discount|\bdisc\b)/i;
+    const taxRe =
+      /(باج|خزمەتگوزاری|خزمەت|گەیاندن|دلیڤەری|دیلیڤەری|ضريبة|ضريبه|خدمة|توصيل|\btax\b|\bvat\b|\bservice\b|\bdelivery\b)/i;
+    const paidRe =
+      /(المدفوع|مدفوع|پارەی\s*دراو|دراوە|المستلم|\bpaid\b|\btendered\b|\bcash\s*paid\b)/i;
+    const changeRe =
+      /(الباقي|باقی|باقي|ماوە|المتبقي|\bchange\b|\breturn\b)/i;
     const metaNoiseRe =
-      /(\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b|\b\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\b|\b\d{1,2}:\d{2}\b|tel|phone|mobile|fax|whatsapp|instagram|facebook|receipt|invoice|فاتورة|پسوڵە|وەسڵ|بەروار|تاريخ|التاريخ|رقم|ژمارە|address|عنوان|ناونیشان|welcome|thank|شكرا|سوپاس|بەخێربێن)/i;
+      /(\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b|\b\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\b|\b\d{1,2}:\d{2}\b|\btel\b|\bphone\b|\bmobile\b|\bfax\b|whatsapp|instagram|facebook|tiktok|receipt|invoice|فاتورة|پسوڵە|وەسڵ|بەروار|تاريخ|التاريخ|رقم\s*الفاتورة|رقم\s*الوصل|ژمارە|كاشير|کاشێر|cashier|address|عنوان|ناونیشان|welcome|thank|شكرا|شكراً|سوپاس|بەخێربێن|تلفون|موبايل|هاتف)/i;
 
-    const isUsd = /(\$|usd|dollar|دۆلار|دولار)/i.test(rawText);
+    const isUsd = /(\$|usd|dollar|دۆلار|دولار)/i.test(fullText);
+    const tolerance = isUsd ? 0.1 : 250;
+    const currency = isUsd ? 'USD' : 'IQD';
+    const receiptDate = extractReceiptDate(fullText);
 
-    // 1. Guess Store / Shop Name from top header lines
+    // 1. Detect table header row (if present)
+    const tableHeader = detectTableHeader(rows);
+
+    // 2. Guess Store Name from top rows (above header)
     let storeName = '';
-    for (let i = 0; i < Math.min(4, lines.length); i++) {
-      const l = lines[i];
-      if (metaNoiseRe.test(l) || generalTotalRe.test(l) || strongTotalRe.test(l)) continue;
+    const storeLimit = tableHeader ? Math.min(tableHeader.rowIdx, 5) : Math.min(4, rows.length);
+    for (let i = 0; i < storeLimit; i++) {
+      const l = rows[i].rawLine;
+      if (metaNoiseRe.test(l) || strongTotalRe.test(l) || generalTotalRe.test(l)) continue;
       const letters = l.replace(/[\d\s.,:;*#\-_/\\|()]/g, '');
       if (letters.length >= 3) {
         storeName = l.slice(0, 60);
@@ -1882,91 +2257,413 @@
       }
     }
 
-    // 2. Extract Grand Total
-    let totalAmount = 0;
-    let totalFoundByKeyword = false;
+    // 3. Extract footer totals: grandTotal, subtotal, discount, taxOrService
+    let grandTotal = 0;
+    let grandTotalRowIdx = -1;
+    let subtotal = 0;
+    let discount = 0;
+    let taxOrService = 0;
+    const summaryRowSet = new Set();
 
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const l = lines[i];
-      if (ignoreAsTotalRe.test(l)) continue;
-      if (strongTotalRe.test(l)) {
-        let nums = extractLineAmounts(l);
-        if (!nums.length && i + 1 < lines.length) {
-          nums = extractLineAmounts(lines[i + 1]);
+    const pickFooterNumber = (idx) => {
+      const nums = extractLineAmounts(rows[idx].rawLine);
+      if (nums.length) return nums[nums.length - 1] >= nums[0] ? Math.max(...nums) : nums[nums.length - 1];
+      if (idx + 1 < rows.length) {
+        const nextNums = extractLineAmounts(rows[idx + 1].rawLine);
+        if (nextNums.length === 1) return nextNums[0];
+      }
+      return 0;
+    };
+
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (tableHeader && i === tableHeader.rowIdx) continue;
+      const l = rows[i].rawLine;
+      if (discountRe.test(l)) {
+        const v = pickFooterNumber(i);
+        if (v > 0 && discount === 0) discount = v;
+        summaryRowSet.add(i);
+        continue;
+      }
+      if (taxRe.test(l)) {
+        const v = pickFooterNumber(i);
+        if (v > 0 && taxOrService === 0) taxOrService = v;
+        summaryRowSet.add(i);
+        continue;
+      }
+      if (subtotalRe.test(l)) {
+        const v = pickFooterNumber(i);
+        if (v > 0 && subtotal === 0) subtotal = v;
+        summaryRowSet.add(i);
+        continue;
+      }
+      if (changeRe.test(l) || paidRe.test(l)) {
+        summaryRowSet.add(i);
+        continue;
+      }
+      if (strongTotalRe.test(l) && grandTotal === 0) {
+        const v = pickFooterNumber(i);
+        if (v > 0) {
+          grandTotal = v;
+          grandTotalRowIdx = i;
         }
-        if (nums.length) {
-          totalAmount = Math.max(...nums);
-          totalFoundByKeyword = true;
-          break;
-        }
+        summaryRowSet.add(i);
+        continue;
       }
     }
 
-    if (!totalFoundByKeyword) {
-      for (let i = lines.length - 1; i >= 0; i--) {
-        const l = lines[i];
-        if (ignoreAsTotalRe.test(l)) continue;
-        if (generalTotalRe.test(l)) {
-          let nums = extractLineAmounts(l);
-          if (!nums.length && i + 1 < lines.length) {
-            nums = extractLineAmounts(lines[i + 1]);
-          }
-          if (nums.length) {
-            totalAmount = Math.max(...nums);
-            totalFoundByKeyword = true;
+    if (grandTotal === 0) {
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if (tableHeader && i === tableHeader.rowIdx) continue;
+        if (summaryRowSet.has(i)) continue;
+        const l = rows[i].rawLine;
+        if (generalTotalRe.test(l) && !/عدد|qty|items|تعداد/i.test(l)) {
+          const v = pickFooterNumber(i);
+          if (v > 0) {
+            grandTotal = v;
+            grandTotalRowIdx = i;
+            summaryRowSet.add(i);
             break;
           }
         }
       }
     }
 
-    // 3. Extract line items + prices
+    // 4. Collect candidate item rows (between header and grand total footer)
+    const startIdx = tableHeader ? tableHeader.rowIdx + 1 : 0;
+    const endIdx = grandTotalRowIdx >= startIdx ? grandTotalRowIdx : rows.length;
+    const candidateRows = [];
+    for (let i = startIdx; i < endIdx; i++) {
+      const row = rows[i];
+      if (summaryRowSet.has(i)) continue;
+      if (tableHeader && i === tableHeader.rowIdx) continue;
+      const l = row.rawLine;
+      if (!l) continue;
+      if (metaNoiseRe.test(l) && !parseInlineMultiply(l, isUsd)) continue;
+      if (strongTotalRe.test(l) || paidRe.test(l) || changeRe.test(l)) continue;
+      candidateRows.push(row);
+    }
+
+    // 5. Parse items via Path A (Header-locked spatial columns) OR Path B (Arithmetic inference)
     const items = [];
-    for (const l of lines) {
-      if (strongTotalRe.test(l) || generalTotalRe.test(l) || ignoreAsTotalRe.test(l) || metaNoiseRe.test(l)) {
-        continue;
+    let layoutLabel = '';
+
+    const numericCols = tableHeader
+      ? tableHeader.columns.filter((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total')
+      : [];
+
+    if (tableHeader && numericCols.length >= 2) {
+      // Path A: Spatial column mapping from detected header row
+      layoutLabel = buildLayoutLabel(tableHeader.columns);
+      let pendingName = '';
+      for (const row of candidateRows) {
+        const inline = parseInlineMultiply(row.rawLine, isUsd);
+        const tokens = extractRowNumericTokens(row);
+        const skipWords = new Set();
+        const roleVals = { qty: null, unit: null, total: null };
+
+        if (inline && tokens.length >= 2) {
+          const name = extractRowNameText(row) || pendingName;
+          pendingName = '';
+          if (name.length >= 1 && inline.lineTotal > 0) {
+            items.push({ name, qty: inline.qty, unitPrice: inline.unitPrice, lineTotal: inline.lineTotal });
+          }
+          continue;
+        }
+
+        if (!tokens.length) {
+          const txt = extractRowNameText(row);
+          if (txt.length >= 2 && !/^\W+$/.test(txt)) pendingName = txt;
+          continue;
+        }
+
+        // Assign each numeric token to its nearest header column center
+        for (const tok of tokens) {
+          let bestCol = null;
+          let bestDist = Infinity;
+          for (const col of numericCols) {
+            const d = Math.abs(tok.cx - col.cx);
+            if (d < bestDist) {
+              bestDist = d;
+              bestCol = col;
+            }
+          }
+          if (bestCol && bestDist < Math.max(medianH * 5.5, 160)) {
+            roleVals[bestCol.role] = tok.val;
+            tok.wordIdx.forEach((wi) => skipWords.add(wi));
+          }
+        }
+
+        let name = extractRowNameText(row, skipWords);
+        if (name.length < 2 && pendingName) {
+          name = pendingName;
+          pendingName = '';
+        } else if (name.length >= 2) {
+          pendingName = '';
+        }
+        if (name.length < 1) continue;
+
+        let qty = roleVals.qty !== null && roleVals.qty > 0 ? roleVals.qty : null;
+        let unitPrice = roleVals.unit !== null && roleVals.unit > 0 ? roleVals.unit : null;
+        let lineTotal = roleVals.total !== null && roleVals.total > 0 ? roleVals.total : null;
+
+        if (unitPrice !== null && qty !== null && lineTotal === null) {
+          lineTotal = Math.round(unitPrice * qty * 100) / 100;
+        } else if (lineTotal !== null && qty !== null && unitPrice === null) {
+          unitPrice = Math.round((lineTotal / qty) * 100) / 100;
+        } else if (lineTotal !== null && unitPrice !== null && qty === null) {
+          const ratio = lineTotal / unitPrice;
+          qty = ratio > 0 && Math.abs(ratio - Math.round(ratio)) < 0.05 ? Math.round(ratio) : 1;
+        } else if (lineTotal === null && unitPrice !== null && qty === null) {
+          qty = 1;
+          lineTotal = unitPrice;
+        } else if (lineTotal !== null && unitPrice === null && qty === null) {
+          qty = 1;
+          unitPrice = lineTotal;
+        } else if (lineTotal !== null && unitPrice !== null && qty !== null) {
+          // Cross-check if OCR swapped unit & total OR misread one number
+          const calc = Math.round(qty * unitPrice * 100) / 100;
+          if (Math.abs(calc - lineTotal) > tolerance && Math.abs(qty * lineTotal - unitPrice) <= tolerance) {
+            const tmp = unitPrice;
+            unitPrice = lineTotal;
+            lineTotal = tmp;
+          }
+        }
+
+        if (lineTotal !== null && lineTotal > 0) {
+          items.push({
+            name,
+            qty: qty && qty > 0 ? qty : 1,
+            unitPrice: unitPrice && unitPrice > 0 ? unitPrice : lineTotal,
+            lineTotal,
+          });
+        }
       }
-      const nums = extractLineAmounts(l);
-      if (!nums.length) continue;
-
-      const labelPart = l
-        .replace(/(\d[\d.,]{0,14}\s*[*xX×]\s*\d[\d.,]{0,14})/g, ' ')
-        .replace(/\d[\d.,]{0,14}/g, ' ')
-        .replace(/[=$€£:|]/g, ' ')
-        .replace(/\b(IQD|ID|USD|د\.?ع|دينار|دینار)\b/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      if (labelPart.length < 2) continue;
-      const price = nums[nums.length - 1];
-      if (!isUsd && price < 100 && nums.length > 1) continue;
-      items.push({ name: labelPart, price });
     }
 
-    // 4. Fallback total if keyword not found
-    if (!totalAmount && items.length > 0) {
-      totalAmount = items.reduce((sum, it) => sum + it.price, 0);
-    } else if (!totalAmount) {
+    // Path B: Headerless / fallback smart arithmetic inference
+    const pathBItems = [];
+    let pathBLabel = '';
+    {
+      const parsedRows = [];
+      let pendingName = '';
+      for (const row of candidateRows) {
+        const inline = parseInlineMultiply(row.rawLine, isUsd);
+        const tokens = extractRowNumericTokens(row);
+        const skipWords = new Set();
+        tokens.forEach((t) => t.wordIdx.forEach((wi) => skipWords.add(wi)));
+        const namePart = extractRowNameText(row, skipWords);
+
+        if (inline) {
+          const finalName = namePart.length >= 2 ? namePart : pendingName;
+          pendingName = '';
+          if (finalName && finalName.length >= 1) {
+            parsedRows.push({ type: 'inline', name: finalName, ...inline });
+          }
+          continue;
+        }
+
+        if (!tokens.length) {
+          if (namePart.length >= 2) pendingName = namePart;
+          continue;
+        }
+
+        // Wrapped 2-line item: Line 1 was item name only, Line 2 is numbers only
+        const finalName = namePart.length >= 2 ? namePart : pendingName;
+        pendingName = '';
+        if (!finalName || finalName.length < 1) continue;
+
+        parsedRows.push({
+          type: 'nums',
+          name: finalName,
+          nums: tokens.map((t) => t.val),
+        });
+      }
+
+      // Check sequential leading row numbers (e.g. "1  چای  2500", "2  شیر  1500")
+      const twoNumRows = parsedRows.filter((r) => r.type === 'nums' && r.nums.length === 2);
+      let sequentialLeftIdx = false;
+      if (twoNumRows.length >= 2) {
+        let incCount = 0;
+        for (let i = 1; i < twoNumRows.length; i++) {
+          if (twoNumRows[i].nums[0] === twoNumRows[i - 1].nums[0] + 1 && twoNumRows[i].nums[0] <= 50) {
+            incCount++;
+          }
+        }
+        sequentialLeftIdx = twoNumRows[0].nums[0] === 1 && incCount >= Math.max(1, twoNumRows.length - 2);
+      }
+
+      // Infer 3-number column order via ALL 6 permutations checking a * b == c!
+      const threeNumRows = parsedRows.filter((r) => r.type === 'nums' && r.nums.length >= 3);
+      const perms = [
+        { q: 0, u: 1, t: 2, label: 'عدد • سعر • مجموع' },
+        { q: 1, u: 0, t: 2, label: 'سعر • عدد • مجموع' },
+        { q: 0, u: 2, t: 1, label: 'عدد • مجموع • سعر' },
+        { q: 1, u: 2, t: 0, label: 'مجموع • عدد • سعر' },
+        { q: 2, u: 0, t: 1, label: 'سعر • مجموع • عدد' },
+        { q: 2, u: 1, t: 0, label: 'مجموع • سعر • عدد' },
+      ];
+      let bestPerm = perms[1]; // default Iraqi/common: price, qty, total
+      if (threeNumRows.length >= 1) {
+        let bestScore = -1;
+        for (const p of perms) {
+          let score = 0;
+          for (const r of threeNumRows) {
+            // Take the 3 last numeric tokens (skip leading serial # if 4+ numbers)
+            const arr = r.nums.length > 3 ? r.nums.slice(-3) : r.nums;
+            const q = arr[p.q];
+            const u = arr[p.u];
+            const t = arr[p.t];
+            if (Math.abs(q * u - t) <= tolerance) score += 10;
+            if (q > 0 && q <= 200 && Number.isInteger(q)) score += 2;
+            if (t >= u && t >= q) score += 1;
+            if (!isUsd && u >= 100 && q < 100) score += 2;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestPerm = p;
+          }
+        }
+      }
+
+      // Build hypothesis candidates for 2-number rows and test against printed grandTotal!
+      const targetSub = grandTotal > 0 ? Math.max(0, grandTotal + discount - taxOrService) : 0;
+      const evalMode = (twoMode) => {
+        const list = [];
+        for (const r of parsedRows) {
+          if (r.type === 'inline') {
+            list.push({ name: r.name, qty: r.qty, unitPrice: r.unitPrice, lineTotal: r.lineTotal });
+            continue;
+          }
+          const n = r.nums;
+          if (n.length >= 3) {
+            const arr = n.length > 3 ? n.slice(-3) : n;
+            const q = arr[bestPerm.q] > 0 && arr[bestPerm.q] <= 500 ? arr[bestPerm.q] : 1;
+            const u = arr[bestPerm.u];
+            const t = arr[bestPerm.t];
+            const useT = Math.abs(q * u - t) <= tolerance || t > 0 ? t : Math.round(q * u * 100) / 100;
+            list.push({ name: r.name, qty: q, unitPrice: u, lineTotal: useT });
+          } else if (n.length === 2) {
+            const a = n[0];
+            const b = n[1];
+            const small = Math.min(a, b);
+            const large = Math.max(a, b);
+            if (twoMode === 'index_price') {
+              list.push({ name: r.name, qty: 1, unitPrice: b, lineTotal: b });
+            } else if (twoMode === 'unit_qty' && small <= 100 && (!isUsd ? large >= 100 : large > 0)) {
+              const tot = Math.round(small * large * 100) / 100;
+              list.push({ name: r.name, qty: small, unitPrice: large, lineTotal: tot });
+            } else if (twoMode === 'qty_total' && small <= 100 && (!isUsd ? large >= 100 : large > 0)) {
+              list.push({
+                name: r.name,
+                qty: small,
+                unitPrice: Math.round((large / small) * 100) / 100,
+                lineTotal: large,
+              });
+            } else {
+              list.push({ name: r.name, qty: 1, unitPrice: large, lineTotal: large });
+            }
+          } else if (n.length === 1) {
+            const val = n[0];
+            if (!isUsd && val < 50 && parsedRows.length > 1) continue;
+            list.push({ name: r.name, qty: 1, unitPrice: val, lineTotal: val });
+          }
+        }
+        const sum = Math.round(list.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
+        const err = targetSub > 0 ? Math.abs(sum - targetSub) : Infinity;
+        return { mode: twoMode, list, sum, err };
+      };
+
+      const modes = sequentialLeftIdx
+        ? ['index_price', 'unit_qty', 'qty_total']
+        : ['unit_qty', 'qty_total', 'index_price'];
+      const results = modes.map(evalMode);
+      let chosen = results[0];
+      if (targetSub > 0) {
+        chosen = results.slice().sort((a, b) => a.err - b.err)[0];
+      }
+
+      pathBItems.push(...chosen.list);
+      if (threeNumRows.length >= 1) {
+        pathBLabel = 'دۆزینەوەی زیرەک (٣ ستوون): ' + bestPerm.label;
+      } else if (twoNumRows.length >= 1) {
+        pathBLabel =
+          chosen.mode === 'unit_qty'
+            ? 'دۆزینەوەی زیرەک: ناو • سعر × عدد'
+            : chosen.mode === 'qty_total'
+              ? 'دۆزینەوەی زیرەک: ناو • عدد • مجموع'
+              : 'دۆزینەوەی زیرەک: ناو • نرخ';
+      } else {
+        pathBLabel = 'خشتەی ٢ ستوون: ناو • نرخ';
+      }
+    }
+
+    // 6. Pick whichever strategy (Path A vs Path B) agrees best with printed grandTotal!
+    const targetSub = grandTotal > 0 ? Math.max(0, grandTotal + discount - taxOrService) : 0;
+    const sumA = items.reduce((s, it) => s + it.lineTotal, 0);
+    const sumB = pathBItems.reduce((s, it) => s + it.lineTotal, 0);
+
+    let finalItems = items;
+    if (!items.length && pathBItems.length) {
+      finalItems = pathBItems;
+      layoutLabel = pathBLabel;
+    } else if (items.length && pathBItems.length && targetSub > 0) {
+      const errA = Math.abs(sumA - targetSub);
+      const errB = Math.abs(sumB - targetSub);
+      if (errB < errA - tolerance) {
+        finalItems = pathBItems;
+        layoutLabel = pathBLabel;
+      }
+    }
+
+    // 7. Reconcile final grandTotal & exact math check
+    const itemsSum = Math.round(finalItems.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
+    const expectedTotal =
+      finalItems.length > 0
+        ? Math.max(0, Math.round((itemsSum - discount + taxOrService) * 100) / 100)
+        : grandTotal;
+
+    if (grandTotal <= 0 && expectedTotal > 0) {
+      grandTotal = expectedTotal;
+    } else if (grandTotal <= 0 && !finalItems.length) {
       const allNums = [];
-      for (const l of lines) {
-        if (metaNoiseRe.test(l)) continue;
-        allNums.push(...extractLineAmounts(l));
+      for (const r of rows) {
+        if (metaNoiseRe.test(r.rawLine)) continue;
+        allNums.push(...extractLineAmounts(r.rawLine));
       }
-      if (allNums.length) {
-        totalAmount = Math.max(...allNums);
-      }
+      if (allNums.length) grandTotal = Math.max(...allNums);
     }
+
+    const diff =
+      finalItems.length > 0 && grandTotal > 0
+        ? Math.round(Math.abs(expectedTotal - grandTotal) * 100) / 100
+        : 0;
+    const mathMatches = finalItems.length > 0 && grandTotal > 0 && diff <= tolerance;
+    const confidence = mathMatches
+      ? 'high'
+      : finalItems.length > 0 && grandTotal > 0
+        ? 'medium'
+        : 'low';
 
     return {
       storeName,
-      totalAmount: Math.round(totalAmount * 100) / 100,
-      items,
+      receiptDate,
+      currency,
       isUsd,
-      rawText: lines.join('\n'),
+      items: finalItems,
+      subtotal: subtotal > 0 ? subtotal : itemsSum,
+      discount,
+      taxOrService,
+      grandTotal: Math.round(grandTotal * 100) / 100,
+      expectedTotal,
+      diff,
+      mathMatches,
+      confidence,
+      layoutLabel: layoutLabel || 'خوێندنەوەی زیرەکی خشتە',
+      rawText: fullText,
     };
   }
 
-  // Full-color JPEG resize for AI Vision (keeps faint ink, colors & handwriting crisp)
+  // Full-color JPEG resize for optional future AI Vision worker
   async function compressImageForAi(file) {
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -2010,9 +2707,13 @@
       const name = String(it.name || '').trim();
       const price = Number(it.lineTotal) || 0;
       const qty = Number(it.qty) || 1;
+      const unit = Number(it.unitPrice) || 0;
       if (!name && price <= 0) continue;
-      const qtyTag = qty !== 1 ? ' (×' + qty + ')' : '';
-      parts.push('• ' + (name || 'شت') + qtyTag + ': ' + fmtReceiptNum(price));
+      const detail =
+        qty !== 1 && unit > 0
+          ? ' (' + fmtReceiptNum(qty) + ' × ' + fmtReceiptNum(unit) + ' = ' + fmtReceiptNum(price) + ')'
+          : ': ' + fmtReceiptNum(price);
+      parts.push('• ' + (name || 'شت') + detail);
     }
     const discount = Math.max(0, Number(ocrDiscountInput.value) || 0);
     const tax = Math.max(0, Number(ocrTaxInput.value) || 0);
@@ -2043,7 +2744,7 @@
     }
 
     const diff = Math.round(Math.abs(expected - enteredTotal) * 100) / 100;
-    const tolerance = ocrCurrentCurrency === 'USD' ? 0.05 : 250;
+    const tolerance = ocrCurrentCurrency === 'USD' ? 0.1 : 250;
 
     ocrMathBanner.classList.remove('hidden', 'ok', 'warn');
     if (enteredTotal > 0 && diff <= tolerance) {
@@ -2051,7 +2752,7 @@
       ocrMathBannerText.innerHTML =
         '<span class="inline-icon-label">' +
         SVG_ICONS.check +
-        '<span>کۆی گشتی لەگەڵ شتەکان وردە و یەکسانە (' +
+        '<span>کۆی گشتی لەگەڵ خشتەکە وردە و یەکسانە (' +
         escapeHtml(fmtReceiptNum(expected)) +
         ')</span></span>';
       ocrUseCalcBtn.classList.add('hidden');
@@ -2062,9 +2763,11 @@
         SVG_ICONS.alert +
         '<span>جیاوازی هەیە: حیسابکراو ' +
         escapeHtml(fmtReceiptNum(expected)) +
-        ' بەرامبەر کۆی گشتی ' +
+        ' بەرامبەر مجموع ' +
         escapeHtml(fmtReceiptNum(enteredTotal)) +
-        '</span></span>';
+        ' (جیاوازی: ' +
+        escapeHtml(fmtReceiptNum(diff)) +
+        ')</span></span>';
       ocrUseCalcBtn.classList.remove('hidden');
     }
   }
@@ -2088,10 +2791,13 @@
           '" placeholder="ناوی شت" />' +
           '<input type="number" class="ocr-item-input ocr-item-num" data-field="qty" min="0.01" step="any" value="' +
           escapeHtml(String(it.qty != null ? it.qty : 1)) +
-          '" title="دانە" inputmode="decimal" />' +
+          '" title="عدد / دانە" inputmode="decimal" />' +
+          '<input type="number" class="ocr-item-input ocr-item-num" data-field="unitPrice" min="0" step="any" value="' +
+          escapeHtml(String(it.unitPrice != null ? it.unitPrice : it.lineTotal || 0)) +
+          '" title="سعری تاک" inputmode="decimal" />' +
           '<input type="number" class="ocr-item-input ocr-item-num" data-field="lineTotal" min="0" step="any" value="' +
           escapeHtml(String(it.lineTotal != null ? it.lineTotal : 0)) +
-          '" title="نرخی کۆ" inputmode="decimal" />' +
+          '" title="مجموع / کۆ" inputmode="decimal" />' +
           '<button type="button" class="ocr-item-del" data-del-idx="' +
           idx +
           '" aria-label="سڕینەوە">' +
@@ -2107,19 +2813,28 @@
   function populateOcrResult(opts) {
     const isAi = opts.engine === 'ai';
     ocrEnginePill.innerHTML = isAi
-      ? '<span class="inline-icon-label">' + SVG_ICONS.sparkles + '<span>AI Vision — بینینی زیرەک</span></span>'
-      : '<span class="inline-icon-label">' + SVG_ICONS.cpu + '<span>خوێنەری ئۆفڵاین (Tesseract)</span></span>';
+      ? '<span class="inline-icon-label">' + SVG_ICONS.sparkles + '<span>AI Vision</span></span>'
+      : '<span class="inline-icon-label">' + SVG_ICONS.cpu + '<span>سکانەری زیرەکی ناوخۆیی (Smart OCR)</span></span>';
     ocrEnginePill.classList.toggle('is-local', !isAi);
 
-    if (isAi && opts.confidence) {
+    if (opts.confidence) {
       const confMap = {
-        high: 'دڵنیایی: زۆر بەرز',
-        medium: 'دڵنیایی: مامناوەند',
-        low: 'دڵنیایی: نزم — تکایە بیپشکنە',
+        high: 'دڵنیایی: زۆر بەرز — مجموع یەکسانە',
+        medium: 'دڵنیایی: مامناوەند — تکایە بیپشکنە',
+        low: 'دڵنیایی: نزم — نرخەکان بپشکنە',
       };
       ocrConfidenceText.textContent = confMap[opts.confidence] || '';
     } else {
-      ocrConfidenceText.textContent = isAi ? '' : 'پێویستە نرخەکان بپشکنیت';
+      ocrConfidenceText.textContent = '';
+    }
+
+    if (ocrLayoutTag) {
+      if (opts.layoutLabel) {
+        ocrLayoutTag.textContent = opts.layoutLabel;
+        ocrLayoutTag.classList.remove('hidden');
+      } else {
+        ocrLayoutTag.classList.add('hidden');
+      }
     }
 
     if (isAi && opts.isReceipt === false) {
@@ -2146,15 +2861,26 @@
     ocrTaxInput.value = opts.taxOrService > 0 ? String(opts.taxOrService) : '';
 
     ocrItemsState = Array.isArray(opts.items)
-      ? opts.items.map((it) => ({
-          name: String(it.name || '').trim(),
-          qty: Number(it.qty) > 0 ? Number(it.qty) : 1,
-          lineTotal: Math.max(0, Number(it.lineTotal) || 0),
-        }))
+      ? opts.items.map((it) => {
+          const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+          const lineTotal = Math.max(0, Number(it.lineTotal) || 0);
+          const unitPrice =
+            Number(it.unitPrice) > 0
+              ? Number(it.unitPrice)
+              : qty > 0 && lineTotal > 0
+                ? Math.round((lineTotal / qty) * 100) / 100
+                : 0;
+          return {
+            name: String(it.name || '').trim(),
+            qty,
+            unitPrice,
+            lineTotal,
+          };
+        })
       : [];
 
     if (opts.note) {
-      ocrAiNote.textContent = 'تێبینی AI: ' + opts.note;
+      ocrAiNote.textContent = opts.note;
       ocrAiNote.classList.remove('hidden');
     } else {
       ocrAiNote.classList.add('hidden');
@@ -2278,19 +3004,20 @@
     }
   }
 
-  // Explicit offline / backup local OCR (Tesseract.js)
+  // Primary smart local OCR (Tesseract.js + spatial table & column parser — zero API/Termux)
   async function runLocalTesseractOcr(file) {
     if (!file || isScanning) return;
+    lastReceiptFile = file;
     isScanning = true;
     showOcrView(ocrLoadingView);
     ocrProgressFill.style.width = '8%';
-    ocrProgressText.textContent = 'ئامادەکردنی وێنە بۆ خوێنەری ئۆفڵاین...';
+    ocrProgressText.textContent = 'پاککردنەوەی وێنە و دیاریکردنی خشتەی وەسڵ...';
 
     try {
       const { previewUrl, processedCanvas } = await preprocessReceiptImage(file);
       ocrPreviewImg.src = previewUrl;
       ocrProgressFill.style.width = '20%';
-      ocrProgressText.textContent = 'بارکردنی خوێنەری ناوخۆیی (Tesseract)...';
+      ocrProgressText.textContent = 'بارکردنی خوێنەری زیرەکی ناوخۆیی...';
 
       const Tesseract = await loadTesseractScript();
       const result = await Tesseract.recognize(processedCanvas, 'ara+eng', {
@@ -2299,9 +3026,9 @@
             const pct = Math.min(98, Math.max(20, Math.round(20 + m.progress * 78)));
             ocrProgressFill.style.width = pct + '%';
             if (m.status === 'recognizing text') {
-              ocrProgressText.textContent = 'خوێندنەوەی تێکست و نرخەکان... ' + pct + '%';
+              ocrProgressText.textContent = 'خوێندنەوەی ستوون و ژمارەکانی وەسڵ... ' + pct + '%';
             } else if (m.status === 'loading language traineddata') {
-              ocrProgressText.textContent = 'داگرتنی زمانی عەرەبی/کوردی و ئینگلیزی... ' + pct + '%';
+              ocrProgressText.textContent = 'داگرتنی زمانی کوردی/عەرەبی و ئینگلیزی... ' + pct + '%';
             } else {
               ocrProgressText.textContent = 'چاوەڕێ بە... ' + pct + '%';
             }
@@ -2309,35 +3036,34 @@
         },
       });
 
-      const rawText = (result && result.data && result.data.text) || '';
-      const parsed = parseReceiptText(rawText);
+      const ocrData = (result && result.data) || {};
+      const parsed = parseReceiptSmart(ocrData);
 
       ocrProgressFill.style.width = '100%';
       populateOcrResult({
         engine: 'local',
         isReceipt: true,
         storeName: parsed.storeName || '',
-        receiptDate: '',
-        currency: parsed.isUsd ? 'USD' : 'IQD',
-        items: parsed.items.map((it) => ({
-          name: it.name,
-          qty: 1,
-          lineTotal: it.price,
-        })),
-        discount: 0,
-        taxOrService: 0,
-        grandTotal: parsed.totalAmount || 0,
-        confidence: 'low',
-        note: 'ئەم ئەنجامە بە خوێنەری ئۆفڵاین کراوە؛ تکایە پێش تۆمارکردن نرخ و کۆی گشتی بپشکنە.',
+        receiptDate: parsed.receiptDate || '',
+        currency: parsed.currency || 'IQD',
+        items: parsed.items,
+        discount: parsed.discount || 0,
+        taxOrService: parsed.taxOrService || 0,
+        grandTotal: parsed.grandTotal || 0,
+        confidence: parsed.confidence,
+        layoutLabel: parsed.layoutLabel,
+        note: parsed.mathMatches
+          ? 'کۆی گشتی شتەکان بە تەواوی لەگەڵ کۆتا مجموعی وەسڵەکە یەکسانە.'
+          : 'تکایە نرخەکان یان کۆی گشتی لەسەر وەسڵەکە پێداچوونەوە بکە (دەتوانیت ڕاستەوخۆ چاکیان بکەیت).',
         rawText: parsed.rawText || '(دەق نەدۆزرایەوە)',
       });
     } catch {
       showOcrError(
-        'خوێنەری ئۆفڵاین سەرکەوتوو نەبوو',
+        'خوێندنەوەی ناوخۆیی سەرکەوتوو نەبوو',
         !navigator.onLine
           ? 'بۆ یەکەمجار پێویستە بە ئینتەرنێت وەسڵێک سکان بکەیت تاوەکو مۆدێلی زمانەکە لە مۆبایلەکەتدا خەزن بێت.'
-          : 'خوێندنەوەی ناوخۆیی سەرکەوتوو نەبوو — تکایە وێنەیەکی ڕوونتر بگرە.',
-        false
+          : 'تکایە وێنەیەکی ڕاستتر و ڕوونتر بگرە و دووبارە تاقیبکەرەوە.',
+        true
       );
     } finally {
       isScanning = false;
@@ -2572,18 +3298,18 @@
   ocrRescanBtn.addEventListener('click', () => showOcrView(ocrPickView));
   ocrErrorRescanBtn.addEventListener('click', () => showOcrView(ocrPickView));
   ocrRetryAiBtn.addEventListener('click', () => {
-    if (lastReceiptFile) processReceiptWithAi(lastReceiptFile);
+    if (lastReceiptFile && AI_RECEIPT_WORKER_URL) processReceiptWithAi(lastReceiptFile);
   });
   ocrLocalFallbackBtn.addEventListener('click', () => {
     if (lastReceiptFile) runLocalTesseractOcr(lastReceiptFile);
   });
   receiptCameraInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) processReceiptWithAi(file);
+    if (file) runLocalTesseractOcr(file);
   });
   receiptGalleryInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
-    if (file) processReceiptWithAi(file);
+    if (file) runLocalTesseractOcr(file);
   });
 
   ocrTotalInput.addEventListener('input', recalculateOcrMath);
@@ -2596,7 +3322,7 @@
     }
   });
   ocrAddItemBtn.addEventListener('click', () => {
-    ocrItemsState.push({ name: '', qty: 1, lineTotal: 0 });
+    ocrItemsState.push({ name: '', qty: 1, unitPrice: 0, lineTotal: 0 });
     renderOcrItemsEditor();
     const lastInput = ocrItemsEditor.querySelector('.ocr-item-row:last-child input[data-field="name"]');
     if (lastInput) lastInput.focus();
@@ -2608,12 +3334,25 @@
     const idx = Number(row.dataset.idx);
     const field = target.dataset.field;
     if (!Number.isInteger(idx) || !ocrItemsState[idx] || !field) return;
+    const item = ocrItemsState[idx];
     if (field === 'name') {
-      ocrItemsState[idx].name = target.value;
+      item.name = target.value;
     } else if (field === 'qty') {
-      ocrItemsState[idx].qty = Math.max(0.01, Number(target.value) || 1);
+      item.qty = Math.max(0.01, Number(target.value) || 1);
+      if (item.unitPrice > 0) {
+        item.lineTotal = Math.round(item.qty * item.unitPrice * 100) / 100;
+        const totEl = row.querySelector('input[data-field="lineTotal"]');
+        if (totEl) totEl.value = String(item.lineTotal);
+        recalculateOcrMath();
+      }
+    } else if (field === 'unitPrice') {
+      item.unitPrice = Math.max(0, Number(target.value) || 0);
+      item.lineTotal = Math.round(item.qty * item.unitPrice * 100) / 100;
+      const totEl = row.querySelector('input[data-field="lineTotal"]');
+      if (totEl) totEl.value = String(item.lineTotal);
+      recalculateOcrMath();
     } else if (field === 'lineTotal') {
-      ocrItemsState[idx].lineTotal = Math.max(0, Number(target.value) || 0);
+      item.lineTotal = Math.max(0, Number(target.value) || 0);
       recalculateOcrMath();
     }
   });

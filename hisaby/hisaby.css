@@ -2215,21 +2215,54 @@ button {
   padding: 0.7rem 0.5rem;
 }
 
+.ocr-local-badge {
+  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+  color: #ffffff;
+}
+
+.ocr-layout-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0369a1;
+  background: rgba(224, 242, 254, 0.72);
+  border: 1px solid rgba(14, 165, 233, 0.22);
+  border-radius: 9px;
+  padding: 0.24rem 0.55rem;
+  align-self: flex-start;
+}
+
+.ocr-item-col-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 66px 74px 26px;
+  gap: 0.28rem;
+  font-size: 0.67rem;
+  font-weight: 800;
+  color: var(--text-soft);
+  padding: 0 0.1rem;
+  text-align: center;
+}
+
+.ocr-item-col-heads span:first-child {
+  text-align: start;
+  padding-inline-start: 0.2rem;
+}
+
 .ocr-item-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px 82px 28px;
-  gap: 0.32rem;
+  grid-template-columns: minmax(0, 1fr) 44px 66px 74px 26px;
+  gap: 0.28rem;
   align-items: center;
 }
 
 .ocr-item-input {
   width: 100%;
-  padding: 0.44rem 0.5rem;
-  background: rgba(255, 255, 255, 0.84);
+  min-width: 0;
+  padding: 0.42rem 0.44rem;
+  background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(15, 23, 42, 0.09);
   border-radius: 10px;
   font-family: inherit;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text);
   outline: none;
@@ -2244,14 +2277,14 @@ button {
   text-align: center;
   direction: ltr;
   font-variant-numeric: tabular-nums;
-  padding-inline: 0.25rem;
+  padding-inline: 0.2rem;
 }
 
 .ocr-item-del {
-  width: 28px;
+  width: 26px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(254, 226, 226, 0.75);
+  background: rgba(254, 226, 226, 0.78);
   color: #dc2626;
   font-size: 0.72rem;
   font-weight: 900;
@@ -2283,8 +2316,18 @@ button {
   .ocr-split-row {
     grid-template-columns: 1fr;
   }
+  .ocr-item-col-heads,
   .ocr-item-row {
-    grid-template-columns: minmax(0, 1fr) 42px 72px 26px;
+    grid-template-columns: minmax(0, 1fr) 38px 56px 64px 24px;
+    gap: 0.22rem;
+  }
+  .ocr-item-input {
+    font-size: 0.71rem;
+    padding: 0.38rem 0.32rem;
+  }
+  .ocr-item-del {
+    width: 24px;
+    height: 28px;
   }
 }
 

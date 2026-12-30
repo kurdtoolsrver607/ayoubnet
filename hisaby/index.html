@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261230a" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261230b" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -704,13 +704,13 @@
     </div>
   </div>
 
-  <!-- Smart AI Vision Receipt Modal -->
+  <!-- Smart Offline Table-Aware Receipt Scanner Modal -->
   <div id="receipt_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="سکانکردنی زیرەکی وەسڵ">
     <div class="modal-sheet">
       <div class="modal-header">
         <div class="modal-title-wrap">
           <h3 class="modal-title">سکانکردنی زیرەکی وەسڵ</h3>
-          <span class="ocr-ai-badge">AI Vision</span>
+          <span class="ocr-ai-badge ocr-local-badge">Smart OCR</span>
         </div>
         <button type="button" id="receipt_modal_close" class="modal-close" aria-label="داخستن">
           <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -722,7 +722,7 @@
 
       <div id="ocr_pick_view" class="ocr-view">
         <p class="ocr-hint">
-          کامێراکە بکە سەر هەر وەسڵێک (کاشێر، مارکێت، دەرمانخانە یان دەستنووس). زیرەکی دەستکرد شتەکان، ژمارە، داشکاندن و کۆی گشتی بە وردی دەبینێت و حیسابی دەکات.
+          ڕاستەوخۆ لەسەر مۆبایلەکەت کار دەکات (بێ API و بێ Termux). خشتە و ستوونەکانی وەسڵ دەناسێتەوە — وەک: <strong>ناو • سعر • عدد • مجموع</strong> یان <strong>ناو • نرخ</strong> — و کۆی گشتی حیساب دەکاتەوە.
         </p>
         <div class="ocr-source-grid">
           <button type="button" id="ocr_open_camera_btn" class="ocr-source-btn ocr-cam-btn">
@@ -742,7 +742,7 @@
           </button>
         </div>
         <p class="ocr-note-small">
-          کوردی • عەرەبی • English — لە کاتی ئۆنڵایندا بە زیرەکی دەستکرد شیدەکرێتەوە؛ لە کاتی ئۆفڵایندا خوێنەری ناوخۆیی بەردەستە.
+          کوردی • عەرەبی • English — بۆ باشترین ئەنجام وێنەکە بە ڕاستی و لە ڕووناکیدا بگرە. یەکەمجار پێویستی بە ئینتەرنێتە بۆ داگرتنی مۆدێلی زمانەکە.
         </p>
       </div>
 
@@ -761,18 +761,18 @@
 
       <div id="ocr_error_view" class="ocr-view hidden">
         <div class="ocr-error-box">
-          <div id="ocr_error_title" class="ocr-error-title">هەڵە لە خوێندنەوەی AI</div>
+          <div id="ocr_error_title" class="ocr-error-title">سکان سەرکەوتوو نەبوو</div>
           <p id="ocr_error_msg" class="ocr-error-msg"></p>
         </div>
         <div class="ocr-actions">
-          <button type="button" id="ocr_retry_ai_btn" class="btn-ocr-gold btn-with-icon">
+          <button type="button" id="ocr_retry_ai_btn" class="btn-ocr-gold btn-with-icon hidden">
             <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
               <polyline points="21 3 21 9 15 9" />
             </svg>
-            <span>دووبارە بە AI</span>
+            <span>تاقیکردنەوە بە AI</span>
           </button>
-          <button type="button" id="ocr_local_fallback_btn" class="btn-ocr-secondary hidden">خوێندنەوەی ئۆفڵاین</button>
+          <button type="button" id="ocr_local_fallback_btn" class="btn-ocr-gold">دووبارە سکانکردن</button>
         </div>
         <button type="button" id="ocr_error_rescan_btn" class="btn-ocr-rescan btn-with-icon">
           <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -825,6 +825,14 @@
           <div class="ocr-items-head">
             <span class="ocr-label">شتە دۆزراوەکان (<strong id="ocr_items_count">0</strong>)</span>
             <button type="button" id="ocr_add_item_btn" class="ocr-add-item-btn">+ زیادکردنی شت</button>
+          </div>
+          <div id="ocr_layout_tag" class="ocr-layout-tag hidden"></div>
+          <div class="ocr-item-col-heads" aria-hidden="true">
+            <span>ناوی شت</span>
+            <span>عدد</span>
+            <span>سعر</span>
+            <span>مجموع</span>
+            <span></span>
           </div>
           <div id="ocr_items_editor" class="ocr-items-editor"></div>
           <div class="ocr-items-footer">
@@ -1059,6 +1067,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261230a"></script>
+  <script src="./hisaby.js?v=20261230b"></script>
 </body>
 </html>
