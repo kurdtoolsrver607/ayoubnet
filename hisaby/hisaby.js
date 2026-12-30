@@ -1800,6 +1800,7 @@
     }
 
     const halfWin = Math.max(12, Math.min(34, Math.round(Math.min(w, h) / 48)));
+    const bin = new Uint8Array(w * h); // 1 = dark ink, 0 = white paper
     for (let y = 0; y < h; y++) {
       const y0 = Math.max(0, y - halfWin);
       const y1 = Math.min(h - 1, y + halfWin);
@@ -1816,7 +1817,6 @@
         const mean = sum / area;
         const p = rowOff + x;
         const g = grays[p];
-        // Clean paper to pure white while keeping dark ink & dots crisp
         let v;
         if (g >= mean * 0.91 || g > 215) {
           v = 255;
@@ -1824,15 +1824,220 @@
           const ratio = g / Math.max(1, mean * 0.91);
           v = Math.max(0, Math.min(255, Math.round(Math.pow(ratio, 1.55) * 235)));
         }
+        bin[p] = v < 165 ? 1 : 0;
         const idx = p * 4;
         d[idx] = v;
         d[idx + 1] = v;
         d[idx + 2] = v;
       }
     }
+
+    // Detect inverted dark total boxes (e.g. white "9,000 د.ع" on solid black rectangle) BEFORE erasing lines
+    const invertedBoxes = [];
+    {
+      const yStart = Math.floor(h * 0.48);
+      const yEnd = Math.floor(h * 0.94);
+      const minBoxW = Math.floor(w * 0.14);
+      const maxBoxW = Math.floor(w * 0.56);
+      const minBoxH = Math.max(22, Math.floor(h * 0.02));
+      const maxBoxH = Math.floor(h * 0.11);
+      const darkRows = [];
+      for (let y = yStart; y < yEnd; y += 2) {
+        let bestLen = 0;
+        let bestX0 = 0;
+        let curStart = -1;
+        let gapAllow = 0;
+        const rowOff = y * w;
+        for (let x = Math.floor(w * 0.04); x < Math.floor(w * 0.96); x++) {
+          const isDark = grays[rowOff + x] < 105;
+          if (isDark) {
+            if (curStart < 0) curStart = x;
+            gapAllow = 0;
+          } else if (curStart >= 0) {
+            gapAllow++;
+            if (gapAllow > 18) {
+              const len = x - gapAllow - curStart;
+              if (len >= minBoxW && len <= maxBoxW && len > bestLen) {
+                bestLen = len;
+                bestX0 = curStart;
+              }
+              curStart = -1;
+              gapAllow = 0;
+            }
+          }
+        }
+        if (curStart >= 0) {
+          const len = Math.floor(w * 0.96) - curStart;
+          if (len >= minBoxW && len <= maxBoxW && len > bestLen) {
+            bestLen = len;
+            bestX0 = curStart;
+          }
+        }
+        if (bestLen > 0) darkRows.push({ y, x0: bestX0, x1: bestX0 + bestLen });
+      }
+      // Group consecutive dark row spans into rectangular candidate boxes
+      const boxes = [];
+      for (const r of darkRows) {
+        const last = boxes[boxes.length - 1];
+        if (last && r.y - last.y1 <= 8 && Math.abs(r.x0 - last.x0) < w * 0.08 && Math.abs(r.x1 - last.x1) < w * 0.08) {
+          last.y1 = r.y;
+          last.x0 = Math.min(last.x0, r.x0);
+          last.x1 = Math.max(last.x1, r.x1);
+        } else {
+          boxes.push({ x0: r.x0, y0: r.y, x1: r.x1, y1: r.y });
+        }
+      }
+      for (const b of boxes) {
+        const bh = b.y1 - b.y0;
+        const bw = b.x1 - b.x0;
+        if (bh < minBoxH || bh > maxBoxH || bw < minBoxW) continue;
+        // Require interior white-ish text pixels (10% - 48%) so solid black margin isn't picked
+        let lightCnt = 0;
+        let totalCnt = 0;
+        for (let yy = b.y0 + 3; yy < b.y1 - 3; yy += 2) {
+          const off = yy * w;
+          for (let xx = b.x0 + 6; xx < b.x1 - 6; xx += 2) {
+            totalCnt++;
+            if (grays[off + xx] > 145) lightCnt++;
+          }
+        }
+        const lightRatio = totalCnt > 0 ? lightCnt / totalCnt : 0;
+        if (lightRatio >= 0.06 && lightRatio <= 0.55) {
+          invertedBoxes.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 });
+        }
+      }
+    }
+
+    // Detect & cleanly erase thin straight table grid lines (keeps text/digits crisp, removes | / l / 1 noise)
+    const verticalLines = [];
+    const horizontalLines = [];
+    const marginX = Math.floor(w * 0.06);
+    const colCounts = new Uint16Array(w);
+    const vMinRun = Math.max(70, Math.floor(h * 0.14));
+    const hMinRun = Math.max(120, Math.floor(w * 0.28));
+
+    // Only examine vertical runs that are genuinely thin lines (not solid hand/table background)
+    const eraseMask = new Uint8Array(w * h);
+    for (let x = marginX; x < w - marginX; x++) {
+      let run = 0;
+      let yStartRun = 0;
+      for (let y = 0; y <= h; y++) {
+        const dark = y < h && bin[y * w + x] === 1;
+        if (dark) {
+          if (run === 0) yStartRun = y;
+          run++;
+        } else if (run > 0) {
+          if (run >= vMinRun) {
+            // Check horizontal thickness: thin table lines are <= 10px wide
+            const midY = Math.min(h - 1, yStartRun + Math.floor(run / 2));
+            let thick = 0;
+            for (let dx = -9; dx <= 9; dx++) {
+              const xx = x + dx;
+              if (xx >= 0 && xx < w && bin[midY * w + xx] === 1) thick++;
+            }
+            if (thick <= 12) {
+              colCounts[x] = Math.max(colCounts[x], run);
+              for (let yy = yStartRun; yy < y; yy++) {
+                eraseMask[yy * w + x] = 1;
+              }
+            }
+          }
+          run = 0;
+        }
+      }
+    }
+
+    // Cluster detected vertical line peaks into column divider X-coordinates
+    const xPeaks = [];
+    for (let x = marginX; x < w - marginX; x++) {
+      if (colCounts[x] >= vMinRun) {
+        const last = xPeaks[xPeaks.length - 1];
+        if (last && x - last.x1 <= 18) {
+          last.x1 = x;
+          last.sumX += x * colCounts[x];
+          last.weight += colCounts[x];
+          last.maxRun = Math.max(last.maxRun, colCounts[x]);
+        } else {
+          xPeaks.push({ x0: x, x1: x, sumX: x * colCounts[x], weight: colCounts[x], maxRun: colCounts[x] });
+        }
+      }
+    }
+    for (const p of xPeaks) {
+      verticalLines.push(Math.round(p.sumX / Math.max(1, p.weight)));
+    }
+
+    // Detect & mark long thin horizontal table borders for erasing
+    for (let y = 0; y < h; y++) {
+      let run = 0;
+      let xStartRun = 0;
+      const rowOff = y * w;
+      for (let x = marginX; x <= w - marginX; x++) {
+        const dark = x < w - marginX && bin[rowOff + x] === 1;
+        if (dark) {
+          if (run === 0) xStartRun = x;
+          run++;
+        } else if (run > 0) {
+          if (run >= hMinRun) {
+            const midX = Math.min(w - 1, xStartRun + Math.floor(run / 2));
+            let thick = 0;
+            for (let dy = -9; dy <= 9; dy++) {
+              const yy = y + dy;
+              if (yy >= 0 && yy < h && bin[yy * w + midX] === 1) thick++;
+            }
+            if (thick <= 12) {
+              horizontalLines.push(y);
+              for (let xx = xStartRun; xx < x; xx++) {
+                eraseMask[rowOff + xx] = 1;
+              }
+            }
+          }
+          run = 0;
+        }
+      }
+    }
+
+    // Apply border erasure softly (only white-out pixels that are strictly part of thin lines, not inside letters)
+    if (verticalLines.length >= 2 || horizontalLines.length >= 2) {
+      for (let y = 1; y < h - 1; y++) {
+        const rowOff = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const p = rowOff + x;
+          if (!eraseMask[p]) continue;
+          // Dilate erasure by 1px horizontally/vertically ONLY if adjacent dark pixels are sparse
+          const idx = p * 4;
+          d[idx] = 255;
+          d[idx + 1] = 255;
+          d[idx + 2] = 255;
+        }
+      }
+    }
+
     ctx.putImageData(imgData, 0, 0);
 
-    return { previewUrl: dataUrl, processedCanvas: canvas };
+    // Keep an un-erased grayscale copy for clean inverted-box cropping
+    const grayCanvas = document.createElement('canvas');
+    grayCanvas.width = w;
+    grayCanvas.height = h;
+    const gctx = grayCanvas.getContext('2d');
+    const gImg = gctx.createImageData(w, h);
+    for (let i = 0, p = 0; p < grays.length; p++, i += 4) {
+      const gv = grays[p];
+      gImg.data[i] = gv;
+      gImg.data[i + 1] = gv;
+      gImg.data[i + 2] = gv;
+      gImg.data[i + 3] = 255;
+    }
+    gctx.putImageData(gImg, 0, 0);
+
+    return {
+      previewUrl: dataUrl,
+      processedCanvas: canvas,
+      grayCanvas,
+      width: w,
+      height: h,
+      tableGrid: { verticalLines, horizontalLines },
+      invertedBoxes,
+    };
   }
 
   function parseNumberToken(token) {
@@ -2014,7 +2219,15 @@
         }
       }
       row.cells = cells;
-      row.rawLine = row.words.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim();
+      const joinedLtr = row.words.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim();
+      const hasArabicChars = /[\u0600-\u06FF]/.test(joinedLtr);
+      if (hasArabicChars) {
+        // Check if the row is predominantly Arabic/Kurdish so multi-word phrases keep natural RTL reading order
+        const rtlWords = row.words.slice().sort((a, b) => b.x0 - a.x0);
+        row.rawLine = rtlWords.map((w) => w.text).join(' ').replace(/\s+/g, ' ').trim();
+      } else {
+        row.rawLine = joinedLtr;
+      }
     });
 
     return { medianH, rows };
@@ -2093,67 +2306,216 @@
       .trim();
   }
 
+  // Parse Arabic written-word currency totals (e.g. "خمسة عشر الف و خمسمائة و خمسون دينار عراقي" -> 15550)
+  function parseArabicNumberWords(text) {
+    const clean = String(text || '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[^\u0600-\u06FF\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!/(الف|الاف|الوف|مليون|مائه|مئه|ميتين|خمسمائه|دينار|دینار)/i.test(clean)) return 0;
+
+    const units = {
+      واحد: 1, واحده: 1, احد: 1, احدي: 1,
+      اثنان: 2, اثنين: 2, اثنا: 2, اثني: 2, اثنتان: 2, اثنتا: 2, اثنتي: 2, اتنين: 2, ثنين: 2,
+      ثلاثه: 3, ثلاث: 3, اربعه: 4, اربع: 4, خمسه: 5, خمس: 5,
+      سته: 6, ست: 6, سبعه: 7, سبع: 7, ثمانيه: 8, ثماني: 8, ثمان: 8,
+      تسعه: 9, تسع: 9, عشره: 10, عشر: 10,
+    };
+    const tens = {
+      عشرون: 20, عشرين: 20, ثلاثون: 30, ثلاثين: 30,
+      اربعون: 40, اربعين: 40, خمسون: 50, خمسين: 50,
+      ستون: 60, ستين: 60, سبعون: 70, سبعين: 70,
+      ثمانون: 80, ثمانين: 80, تسعون: 90, تسعين: 90,
+    };
+    const hundreds = {
+      مائه: 100, مئه: 100, ميه: 100,
+      مائتان: 200, مائتين: 200, مئتان: 200, مئتين: 200, ميتان: 200, ميتين: 200,
+      ثلاثمائه: 300, ثلاثمئه: 300, اربعمائه: 400, اربعمئه: 400,
+      خمسمائه: 500, خمسمئه: 500, ستمائه: 600, ستمئه: 600,
+      سبعمائه: 700, سبعمئه: 700, ثمانمائه: 800, ثمانمئه: 800,
+      تسعمائه: 900, تسعمئه: 900,
+    };
+
+    const rawTokens = clean.split(' ').filter((tok) => tok && tok !== 'و');
+    let total = 0;
+    let current = 0;
+    let sawNum = false;
+    for (let tok of rawTokens) {
+      if (tok.startsWith('و') && tok.length > 2 && !units[tok] && !tens[tok] && !hundreds[tok]) {
+        tok = tok.slice(1);
+      }
+      if (units[tok] !== undefined) {
+        current += units[tok];
+        sawNum = true;
+      } else if (tens[tok] !== undefined) {
+        current += tens[tok];
+        sawNum = true;
+      } else if (hundreds[tok] !== undefined) {
+        current += hundreds[tok];
+        sawNum = true;
+      } else if (tok === 'الف' || tok === 'آلف') {
+        total += (current > 0 ? current : 1) * 1000;
+        current = 0;
+        sawNum = true;
+      } else if (tok === 'الفان' || tok === 'الفين') {
+        total += 2000;
+        current = 0;
+        sawNum = true;
+      } else if (tok === 'الاف' || tok === 'الوف') {
+        total += (current > 0 ? current : 1) * 1000;
+        current = 0;
+        sawNum = true;
+      } else if (tok === 'مليون') {
+        total += (current > 0 ? current : 1) * 1000000;
+        current = 0;
+        sawNum = true;
+      } else if (tok === 'دينار' || tok === 'عراقي' || tok === 'دینار') {
+        break;
+      }
+    }
+    const result = total + current;
+    return sawNum && result >= 250 && result <= 500000000 ? result : 0;
+  }
+
+  // Strip unit-attached product sizes/weights inside item names (e.g. "700مل", "1.5 لتر", "48 غم", "10 عدد")
+  function stripEmbeddedProductSpecs(text) {
+    return normalizeDigits(String(text || ''))
+      .replace(/\b\d+(?:[.,]\d+)?\s*(?:غم|غ|مل|لتر|ل|كغم|كجم|كيلو|غرام|جرام|متر|سم|حبه|حبة|قطعه|قطعة|باكيت|علبه|علبة|عدد|g|gm|gr|kg|ml|ltr|oz|cm|mm|pcs)\b/gi, ' ')
+      .replace(/\b\d+(?:[.,]\d+)?(?:غم|مل|لتر|كغم|كجم|g|gm|kg|ml|ltr)\b/gi, ' ');
+  }
+
   function detectHeaderRole(text) {
     const t = String(text || '').trim();
     if (!t) return null;
-    // Never treat footer/meta phrases as a column header
-    if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|ناونیشان|کۆمپانیا|مشتريات|grand\s*total|net\s*total|sub\s*total)/i.test(t)) {
+    if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|ناونیشان|کۆمپانیا|مشتريات|اسم\s*الزبون|اسم\s*النظم|grand\s*total|net\s*total|sub\s*total)/i.test(t)) {
       return null;
     }
     const pad = ' ' + t.replace(/[|/\\:•\-(),.]/g, ' ') + ' ';
+    if (/(اسم\s*الصنف|اسم\s*الطلب|اسم\s*المادة|نوع\s*الطلب|تفاصيل\s*الطلب|\s(الصنف|الطلب|المادة|المواد|المنتج|البيان|البند|الاسم|الوصف|التفاصيل|تفاصيل|ئایتم|ئایتەم|کاڵا|مواد|بەرهەم|ناو|شت)\s|\b(item|items|desc|description|product|goods|name|article)\b)/i.test(pad)) {
+      return 'name';
+    }
     if (/(سعری?\s*تاک|نرخی?\s*تاک|سعر\s*المفرد|سعر\s*الوحدة|سعر\s*البيع|\s(السعر|سعر|نرخ|مفرد)\s|\b(unit\s*price|u\.?price|price|rate|each)\b)/i.test(pad)) {
       return 'unit';
     }
-    if (/(\s(الكمية|كمية|العدد|عدد|بڕ|ژمارە|دانە|كم)\s|\b(qty|quantity|count|pcs|nos)\b)/i.test(pad)) {
+    if (/(\s(الكمية|كمية|الكميه|كميه|العدد|عدد|بڕ|ژمارە|دانە|كم)\s|\b(qty|quantity|count|pcs|nos)\b)/i.test(pad)) {
       return 'qty';
     }
     if (/(\s(المجموع|مجموع|الاجمالي|الإجمالي|اجمالي|القيمة|المبلغ|الصافي|کۆی|کۆ|كۆ)\s|\b(amount|total|sum|value|net)\b)/i.test(pad)) {
       return 'total';
     }
-    if (/(\s(الصنف|المادة|المواد|المنتج|البيان|البند|الاسم|الوصف|التفاصيل|تفاصيل|ئایتم|ئایتەم|کاڵا|مواد|بەرهەم|ناو|شت)\s|\b(item|items|desc|description|product|goods|name|article)\b)/i.test(pad)) {
-      return 'name';
+    if (/(\s(م|ت|تسلسل|رقم|#)\s|\b(no|sr|seq|sn)\b)/i.test(pad)) {
+      return 'serial';
     }
     return null;
   }
 
   function detectTableHeader(rows) {
-    const scanLimit = Math.min(rows.length, Math.max(8, Math.ceil(rows.length * 0.55)));
+    const scanLimit = Math.min(rows.length, Math.max(10, Math.ceil(rows.length * 0.55)));
     let best = null;
     for (let i = 0; i < scanLimit; i++) {
       const row = rows[i];
-      // A real table column header row contains NO prices/numbers and is NOT a grand total row
       const nums = extractRowNumericTokens(row);
       if (nums.length > 0) continue;
-      if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|grand\s*total|net\s*total)/i.test(row.rawLine)) continue;
+      if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|grand\s*total|net\s*total|اسم\s*النظم|الزبون)/i.test(row.rawLine)) continue;
 
       const found = [];
       const seenRoles = new Set();
-      if (row.hasBbox && row.cells.length >= 2) {
-        for (const cell of row.cells) {
-          const role = detectHeaderRole(cell.text);
+      // Scan word-by-word (with RTL & LTR adjacent-pair lookahead) so tight bordered columns never merge
+      if (row.hasBbox && row.words.length) {
+        const pairLeadRe = /^(اسم|نوع|تفاصيل|سعر|سعری|سعري|نرخ|نرخی|ناوی|unit|u\.?)\s+|\s+(price|total)$/i;
+        for (let wi = 0; wi < row.words.length; wi++) {
+          const w = row.words[wi];
+          const next = row.words[wi + 1];
+          if (next && next.x0 - w.x1 < w.h * 2.4) {
+            const pairLtr = w.text + ' ' + next.text;
+            const pairRtl = next.text + ' ' + w.text;
+            const matchedPair = pairLeadRe.test(pairLtr)
+              ? pairLtr
+              : pairLeadRe.test(pairRtl)
+                ? pairRtl
+                : '';
+            const pairRole = matchedPair ? detectHeaderRole(matchedPair) : null;
+            if (pairRole && !seenRoles.has(pairRole)) {
+              seenRoles.add(pairRole);
+              found.push({
+                role: pairRole,
+                cx: (w.x0 + next.x1) / 2,
+                x0: w.x0,
+                x1: next.x1,
+                text: matchedPair,
+              });
+              wi++;
+              continue;
+            }
+          }
+          const role = detectHeaderRole(w.text);
           if (role && !seenRoles.has(role)) {
             seenRoles.add(role);
-            found.push({ role, cx: cell.cx, x0: cell.x0, x1: cell.x1, text: cell.text });
-          }
-        }
-        // Also inspect individual words if adjacent headers merged into one cell
-        if (found.length < 2) {
-          found.length = 0;
-          seenRoles.clear();
-          for (const w of row.words) {
-            const role = detectHeaderRole(w.text);
-            if (role && !seenRoles.has(role)) {
-              seenRoles.add(role);
-              found.push({ role, cx: w.cx, x0: w.x0, x1: w.x1, text: w.text });
-            }
+            found.push({ role, cx: w.cx, x0: w.x0, x1: w.x1, text: w.text });
           }
         }
       }
-      if (found.length >= 2) {
+      const numRoleCount = found.filter((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total').length;
+      if (found.length >= 2 && numRoleCount >= 1) {
         if (!best || found.length > best.columns.length) {
           found.sort((a, b) => a.cx - b.cx);
           best = { rowIdx: i, columns: found };
         }
+      }
+    }
+    return best;
+  }
+
+  // Compute strict non-overlapping [xLeft, xRight] boundaries using detected grid lines OR midpoints
+  function buildColumnRanges(headerCols, verticalLines, imgWidth) {
+    const sorted = headerCols.slice().sort((a, b) => a.cx - b.cx);
+    const hasMatchingGrid =
+      Array.isArray(verticalLines) &&
+      verticalLines.length >= sorted.length &&
+      verticalLines.length <= sorted.length + 4;
+
+    const ranges = sorted.map((col, i) => {
+      let xLeft;
+      let xRight;
+      if (hasMatchingGrid) {
+        // Snap strictly to the enclosing vertical border lines around the header CENTER
+        const leftLine = verticalLines.filter((lx) => lx <= col.cx).pop();
+        const rightLine = verticalLines.find((lx) => lx >= col.cx);
+        xLeft = leftLine !== undefined ? leftLine : i === 0 ? 0 : (sorted[i - 1].cx + col.cx) / 2;
+        xRight = rightLine !== undefined ? rightLine : i === sorted.length - 1 ? imgWidth || 9999 : (col.cx + sorted[i + 1].cx) / 2;
+      } else {
+        xLeft = i === 0 ? 0 : (sorted[i - 1].cx + col.cx) / 2;
+        xRight = i === sorted.length - 1 ? imgWidth || 9999 : (col.cx + sorted[i + 1].cx) / 2;
+      }
+      return { ...col, xLeft, xRight };
+    });
+
+    // Guarantee zero overlap between adjacent columns
+    for (let i = 0; i < ranges.length - 1; i++) {
+      if (ranges[i].xRight > ranges[i + 1].xLeft) {
+        const mid = (ranges[i].cx + ranges[i + 1].cx) / 2;
+        ranges[i].xRight = mid;
+        ranges[i + 1].xLeft = mid;
+      }
+    }
+    return ranges;
+  }
+
+  function findColumnForX(colRanges, cx) {
+    for (const c of colRanges) {
+      if (cx >= c.xLeft && cx <= c.xRight) return c;
+    }
+    // Nearest fallback only within reasonable distance
+    let best = null;
+    let bestDist = Infinity;
+    for (const c of colRanges) {
+      const dist = Math.min(Math.abs(cx - c.xLeft), Math.abs(cx - c.xRight), Math.abs(cx - c.cx));
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = c;
       }
     }
     return best;
@@ -2167,8 +2529,12 @@
       total: 'مجموع',
     };
     if (Array.isArray(colsOrMode) && colsOrMode.length >= 2) {
-      // Display in RTL reading order if it's an Arabic/Kurdish receipt
-      const ordered = colsOrMode.slice().reverse().map((c) => roleName[c.role || c] || c).filter(Boolean);
+      const ordered = colsOrMode
+        .filter((c) => c.role !== 'serial')
+        .slice()
+        .reverse()
+        .map((c) => roleName[c.role || c] || c)
+        .filter(Boolean);
       return 'خشتەی ' + ordered.length + ' ستوون: ' + ordered.join(' • ');
     }
     return String(colsOrMode || 'خوێندنەوەی زیرەکی خشتە');
@@ -2190,7 +2556,6 @@
 
     let qty = a;
     let unitPrice = b;
-    // In IQD receipts, the larger number (>= 250) is almost always unitPrice
     if (!isUsd && a > b && b <= 100 && a >= 250) {
       qty = b;
       unitPrice = a;
@@ -2215,12 +2580,13 @@
     return '';
   }
 
-  function parseReceiptSmart(ocrData) {
+  function parseReceiptSmart(ocrData, extraHints) {
+    const hints = extraHints || {};
     const { medianH, rows } = buildVisualRows(ocrData);
     const fullText = rows.map((r) => r.rawLine).join('\n');
 
     const strongTotalRe =
-      /(کۆی\s*گشتی|كۆی\s*گشتی|کۆی\s*نهایی|المجموع\s*الكلي|المجموع\s*النهائي|الاجمالي|الإجمالي|اجمالي|الصافي|المطلوب|المستحق|مبلغ\s*الدفع|grand\s*total|net\s*total|amount\s*due|total\s*due|total\s*payable|final\s*total)/i;
+      /(کۆی\s*گشتی|كۆی\s*گشتی|کۆی\s*نهایی|المجموع\s*الكلي|المجموع\s*النهائي|الاجمالي\s*النهائي|الاجمالي|الإجمالي|اجمالي|الصافي|المطلوب|المستحق|مبلغ\s*الدفع|grand\s*total|net\s*total|amount\s*due|total\s*due|total\s*payable|final\s*total)/i;
     const generalTotalRe =
       /(\btotal\b|\bsum\b|\bamount\b|المجموع|مجموع|کۆ\b|كۆ\b|المبلغ\s*الكلي|نقدي|كاش)/i;
     const subtotalRe =
@@ -2233,23 +2599,31 @@
       /(المدفوع|مدفوع|پارەی\s*دراو|دراوە|المستلم|\bpaid\b|\btendered\b|\bcash\s*paid\b)/i;
     const changeRe =
       /(الباقي|باقی|باقي|ماوە|المتبقي|\bchange\b|\breturn\b)/i;
+    const nonItemRowRe =
+      /(اسم\s*الزبون|الزبون|اسم\s*الموظف|اسم\s*النظم|ملاحظ[ةه]|ملاحظات|customer\s*name|customer|cashier|كاشير|کاشێر|للاتصال|طريق\s*بغداد|شارع|قرب\s*دائرة|شكرا|شكراً|لثقتكم|ثقتكم|سوپاس|بەخێربێن|welcome|thank\s*you|دينار\s*عراقي|دینار\s*عێراقی)/i;
     const metaNoiseRe =
-      /(\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b|\b\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\b|\b\d{1,2}:\d{2}\b|\btel\b|\bphone\b|\bmobile\b|\bfax\b|whatsapp|instagram|facebook|tiktok|receipt|invoice|فاتورة|پسوڵە|وەسڵ|بەروار|تاريخ|التاريخ|رقم\s*الفاتورة|رقم\s*الوصل|ژمارە|كاشير|کاشێر|cashier|address|عنوان|ناونیشان|welcome|thank|شكرا|شكراً|سوپاس|بەخێربێن|تلفون|موبايل|هاتف)/i;
+      /(\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b|\b\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\b|\b\d{1,2}:\d{2}\b|\btel\b|\bphone\b|\bmobile\b|\bfax\b|whatsapp|instagram|facebook|tiktok|receipt|invoice|فاتورة|پسوڵە|وەسڵ|بەروار|تاريخ|التاريخ|رقم\s*الفاتورة|رقم\s*الوصل|ژمارە|كاشير|کاشێر|cashier|address|عنوان|ناونیشان|welcome|thank|شكرا|شكراً|سوپاس|بەخێربێن|تلفون|موبايل|هاتف|للاتصال|طريق|شارع|قرب|دائرة)/i;
 
     const isUsd = /(\$|usd|dollar|دۆلار|دولار)/i.test(fullText);
     const tolerance = isUsd ? 0.1 : 250;
     const currency = isUsd ? 'USD' : 'IQD';
     const receiptDate = extractReceiptDate(fullText);
 
-    // 1. Detect table header row (if present)
+    // 1. Detect table header row & lock exact column [xLeft, xRight] boundaries
     const tableHeader = detectTableHeader(rows);
+    const verticalLines = (hints.tableGrid && hints.tableGrid.verticalLines) || [];
+    const colRanges = tableHeader
+      ? buildColumnRanges(tableHeader.columns, verticalLines, hints.imgWidth || 0)
+      : [];
 
-    // 2. Guess Store Name from top rows (above header)
+    // 2. Guess Store Name from top rows (skip receipt badges like S-317, phones, dates, addresses)
     let storeName = '';
     const storeLimit = tableHeader ? Math.min(tableHeader.rowIdx, 5) : Math.min(4, rows.length);
     for (let i = 0; i < storeLimit; i++) {
       const l = rows[i].rawLine;
-      if (metaNoiseRe.test(l) || strongTotalRe.test(l) || generalTotalRe.test(l)) continue;
+      if (metaNoiseRe.test(l) || nonItemRowRe.test(l) || strongTotalRe.test(l) || generalTotalRe.test(l)) continue;
+      if (/^[A-Z]{1,3}[-–]?\d{2,6}$/i.test(l.trim())) continue;
+      if (/^[\d\s\-()+]+$/.test(l.trim())) continue;
       const letters = l.replace(/[\d\s.,:;*#\-_/\\|()]/g, '');
       if (letters.length >= 3) {
         storeName = l.slice(0, 60);
@@ -2257,17 +2631,19 @@
       }
     }
 
-    // 3. Extract footer totals: grandTotal, subtotal, discount, taxOrService
+    // 3. Collect ALL Grand Total candidates (labeled, inverted black badge, large bold boxed number, Arabic words!)
     let grandTotal = 0;
     let grandTotalRowIdx = -1;
     let subtotal = 0;
     let discount = 0;
     let taxOrService = 0;
+    let wordsTotal = 0;
     const summaryRowSet = new Set();
+    const totalCandidates = [];
 
     const pickFooterNumber = (idx) => {
       const nums = extractLineAmounts(rows[idx].rawLine);
-      if (nums.length) return nums[nums.length - 1] >= nums[0] ? Math.max(...nums) : nums[nums.length - 1];
+      if (nums.length) return Math.max(...nums);
       if (idx + 1 < rows.length) {
         const nextNums = extractLineAmounts(rows[idx + 1].rawLine);
         if (nextNums.length === 1) return nextNums[0];
@@ -2278,6 +2654,17 @@
     for (let i = rows.length - 1; i >= 0; i--) {
       if (tableHeader && i === tableHeader.rowIdx) continue;
       const l = rows[i].rawLine;
+      const parsedWords = parseArabicNumberWords(l);
+      if (parsedWords > 0 && wordsTotal === 0) {
+        wordsTotal = parsedWords;
+        totalCandidates.push({ val: parsedWords, rowIdx: i, priority: 3, src: 'words' });
+        summaryRowSet.add(i);
+        continue;
+      }
+      if (nonItemRowRe.test(l) && !strongTotalRe.test(l) && !generalTotalRe.test(l)) {
+        summaryRowSet.add(i);
+        continue;
+      }
       if (discountRe.test(l)) {
         const v = pickFooterNumber(i);
         if (v > 0 && discount === 0) discount = v;
@@ -2300,10 +2687,12 @@
         summaryRowSet.add(i);
         continue;
       }
-      if (strongTotalRe.test(l) && grandTotal === 0) {
+      if (strongTotalRe.test(l)) {
         const v = pickFooterNumber(i);
         if (v > 0) {
-          grandTotal = v;
+          totalCandidates.push({ val: v, rowIdx: i, priority: 5, src: 'strong' });
+          if (grandTotalRowIdx < 0) grandTotalRowIdx = i;
+        } else if (grandTotalRowIdx < 0) {
           grandTotalRowIdx = i;
         }
         summaryRowSet.add(i);
@@ -2311,7 +2700,38 @@
       }
     }
 
-    if (grandTotal === 0) {
+    // Standalone large bold boxed total (like آکو مول's centered "15,550" with no label!)
+    const startIdx = tableHeader ? tableHeader.rowIdx + 1 : 0;
+    for (let i = rows.length - 1; i >= Math.max(startIdx + 1, Math.floor(rows.length * 0.55)); i--) {
+      if (summaryRowSet.has(i)) continue;
+      const row = rows[i];
+      if (metaNoiseRe.test(row.rawLine) || nonItemRowRe.test(row.rawLine)) continue;
+      const nums = extractRowNumericTokens(row);
+      if (nums.length === 1 && (!isUsd ? nums[0].val >= 250 : nums[0].val > 0)) {
+        const rowH = row.words.length
+          ? row.words.reduce((m, w) => Math.max(m, w.h), 0)
+          : medianH;
+        const lettersOnly = row.rawLine.replace(/[\d\s.,:$€£دعIQDUSD]/gi, '');
+        if (lettersOnly.length <= 2 && rowH >= medianH * 1.24) {
+          totalCandidates.push({ val: nums[0].val, rowIdx: i, priority: 4, src: 'large_box' });
+          summaryRowSet.add(i);
+          if (grandTotalRowIdx < 0) grandTotalRowIdx = i;
+          break;
+        }
+      }
+    }
+
+    // Add inverted dark badge total candidates (e.g. Edge Cafe black box "9,000 د.ع")
+    if (Array.isArray(hints.invertedTotals)) {
+      for (const invVal of hints.invertedTotals) {
+        if (invVal > 0) {
+          totalCandidates.push({ val: invVal, rowIdx: -1, priority: 5, src: 'inverted' });
+        }
+      }
+    }
+
+    // General total keyword fallback ("المجموع", "Total", etc.)
+    if (!totalCandidates.length) {
       for (let i = rows.length - 1; i >= 0; i--) {
         if (tableHeader && i === tableHeader.rowIdx) continue;
         if (summaryRowSet.has(i)) continue;
@@ -2319,8 +2739,8 @@
         if (generalTotalRe.test(l) && !/عدد|qty|items|تعداد/i.test(l)) {
           const v = pickFooterNumber(i);
           if (v > 0) {
-            grandTotal = v;
-            grandTotalRowIdx = i;
+            totalCandidates.push({ val: v, rowIdx: i, priority: 3, src: 'general' });
+            if (grandTotalRowIdx < 0) grandTotalRowIdx = i;
             summaryRowSet.add(i);
             break;
           }
@@ -2328,8 +2748,17 @@
       }
     }
 
-    // 4. Collect candidate item rows (between header and grand total footer)
-    const startIdx = tableHeader ? tableHeader.rowIdx + 1 : 0;
+    // Pick initial best grandTotal candidate (prefer highest priority, then words/large_box confirmation)
+    totalCandidates.sort((a, b) => b.priority - a.priority || b.val - a.val);
+    if (totalCandidates.length) {
+      grandTotal = totalCandidates[0].val;
+      if (grandTotalRowIdx < 0) {
+        const withRow = totalCandidates.find((c) => c.rowIdx >= startIdx);
+        if (withRow) grandTotalRowIdx = withRow.rowIdx;
+      }
+    }
+
+    // 4. Collect candidate item rows strictly between header and grandTotal footer
     const endIdx = grandTotalRowIdx >= startIdx ? grandTotalRowIdx : rows.length;
     const candidateRows = [];
     for (let i = startIdx; i < endIdx; i++) {
@@ -2338,74 +2767,79 @@
       if (tableHeader && i === tableHeader.rowIdx) continue;
       const l = row.rawLine;
       if (!l) continue;
+      if (nonItemRowRe.test(l)) continue;
       if (metaNoiseRe.test(l) && !parseInlineMultiply(l, isUsd)) continue;
       if (strongTotalRe.test(l) || paidRe.test(l) || changeRe.test(l)) continue;
       candidateRows.push(row);
     }
 
-    // 5. Parse items via Path A (Header-locked spatial columns) OR Path B (Arithmetic inference)
+    // 5. Parse items via Path A (STRICT Column-Zone Locking for bordered/headered tables!)
     const items = [];
     let layoutLabel = '';
+    const hasNumericCol = colRanges.some((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total');
+    const hasNameCol = colRanges.some((c) => c.role === 'name');
 
-    const numericCols = tableHeader
-      ? tableHeader.columns.filter((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total')
-      : [];
-
-    if (tableHeader && numericCols.length >= 2) {
-      // Path A: Spatial column mapping from detected header row
-      layoutLabel = buildLayoutLabel(tableHeader.columns);
-      let pendingName = '';
+    if (colRanges.length >= 2 && hasNumericCol) {
+      layoutLabel = buildLayoutLabel(colRanges);
       for (const row of candidateRows) {
-        const inline = parseInlineMultiply(row.rawLine, isUsd);
-        const tokens = extractRowNumericTokens(row);
-        const skipWords = new Set();
-        const roleVals = { qty: null, unit: null, total: null };
-
-        if (inline && tokens.length >= 2) {
-          const name = extractRowNameText(row) || pendingName;
-          pendingName = '';
-          if (name.length >= 1 && inline.lineTotal > 0) {
-            items.push({ name, qty: inline.qty, unitPrice: inline.unitPrice, lineTotal: inline.lineTotal });
+        const bucket = { serial: [], name: [], qty: [], unit: [], total: [] };
+        if (row.hasBbox && row.words.length) {
+          for (const w of row.words) {
+            const col = findColumnForX(colRanges, w.cx);
+            if (!col) continue;
+            bucket[col.role].push(w);
           }
+        } else {
           continue;
         }
 
-        if (!tokens.length) {
-          const txt = extractRowNameText(row);
-          if (txt.length >= 2 && !/^\W+$/.test(txt)) pendingName = txt;
+        // Parse ONLY numbers inside qty / unit / total columns — NEVER inside name or serial!
+        const readColNumber = (wordsArr) => {
+          if (!wordsArr.length) return null;
+          const joined = wordsArr.map((w) => w.text).join('');
+          const vals = extractLineAmounts(joined);
+          if (vals.length) return vals[vals.length - 1];
+          const spaced = extractLineAmounts(wordsArr.map((w) => w.text).join(' '));
+          return spaced.length ? spaced[spaced.length - 1] : null;
+        };
+
+        const rawQty = readColNumber(bucket.qty);
+        const rawUnit = readColNumber(bucket.unit);
+        const rawTotal = readColNumber(bucket.total);
+        const serialNum = readColNumber(bucket.serial);
+
+        const rawNameWords = hasNameCol ? bucket.name.slice() : [];
+        const hasArName = rawNameWords.some((w) => /[\u0600-\u06FF]/.test(w.text));
+        if (hasArName) rawNameWords.sort((a, b) => b.x0 - a.x0);
+        const nameText = rawNameWords
+          .map((w) => w.text)
+          .join(' ')
+          .replace(/[|]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        // Wrapped continuation line inside `name` column (e.g. Edge Cafe Row 2: "crumble ايس" + "ميديم")
+        if (
+          nameText.length >= 2 &&
+          rawQty === null &&
+          rawUnit === null &&
+          rawTotal === null &&
+          serialNum === null &&
+          items.length > 0
+        ) {
+          items[items.length - 1].name = (items[items.length - 1].name + ' ' + nameText).slice(0, 120);
           continue;
         }
 
-        // Assign each numeric token to its nearest header column center
-        for (const tok of tokens) {
-          let bestCol = null;
-          let bestDist = Infinity;
-          for (const col of numericCols) {
-            const d = Math.abs(tok.cx - col.cx);
-            if (d < bestDist) {
-              bestDist = d;
-              bestCol = col;
-            }
-          }
-          if (bestCol && bestDist < Math.max(medianH * 5.5, 160)) {
-            roleVals[bestCol.role] = tok.val;
-            tok.wordIdx.forEach((wi) => skipWords.add(wi));
-          }
-        }
+        // Skip non-item / empty-price rows (like Edge Cafe Row 3: "3 | اسم الزبون | 1 |  |  ")
+        if (rawUnit === null && rawTotal === null) continue;
+        if (!nameText && serialNum === null) continue;
 
-        let name = extractRowNameText(row, skipWords);
-        if (name.length < 2 && pendingName) {
-          name = pendingName;
-          pendingName = '';
-        } else if (name.length >= 2) {
-          pendingName = '';
-        }
-        if (name.length < 1) continue;
+        let qty = rawQty !== null && rawQty > 0 && rawQty <= 500 ? rawQty : null;
+        let unitPrice = rawUnit !== null && rawUnit > 0 ? rawUnit : null;
+        let lineTotal = rawTotal !== null && rawTotal > 0 ? rawTotal : null;
 
-        let qty = roleVals.qty !== null && roleVals.qty > 0 ? roleVals.qty : null;
-        let unitPrice = roleVals.unit !== null && roleVals.unit > 0 ? roleVals.unit : null;
-        let lineTotal = roleVals.total !== null && roleVals.total > 0 ? roleVals.total : null;
-
+        // Reconcile single-row arithmetic cleanly
         if (unitPrice !== null && qty !== null && lineTotal === null) {
           lineTotal = Math.round(unitPrice * qty * 100) / 100;
         } else if (lineTotal !== null && qty !== null && unitPrice === null) {
@@ -2420,18 +2854,29 @@
           qty = 1;
           unitPrice = lineTotal;
         } else if (lineTotal !== null && unitPrice !== null && qty !== null) {
-          // Cross-check if OCR swapped unit & total OR misread one number
           const calc = Math.round(qty * unitPrice * 100) / 100;
-          if (Math.abs(calc - lineTotal) > tolerance && Math.abs(qty * lineTotal - unitPrice) <= tolerance) {
-            const tmp = unitPrice;
-            unitPrice = lineTotal;
-            lineTotal = tmp;
+          if (Math.abs(calc - lineTotal) > tolerance) {
+            if (Math.abs(qty * lineTotal - unitPrice) <= tolerance) {
+              // Swapped unit & total
+              const tmp = unitPrice;
+              unitPrice = lineTotal;
+              lineTotal = tmp;
+            } else if (!isUsd && lineTotal < 100 && unitPrice >= 100 && qty >= 1) {
+              // Missing zero on total
+              lineTotal = calc;
+            } else if (!isUsd && unitPrice >= 100 && qty === 1 && lineTotal > unitPrice && lineTotal % unitPrice === 0 && lineTotal / unitPrice <= 50) {
+              // OCR missed qty (e.g. read 2 or 5 as 1!)
+              qty = Math.round(lineTotal / unitPrice);
+            } else if (unitPrice > 0 && lineTotal > 0 && Math.abs(lineTotal / unitPrice - Math.round(lineTotal / unitPrice)) < 0.01 && lineTotal / unitPrice <= 50) {
+              // Trust exact unitPrice * integer = lineTotal over fuzzy qty digit!
+              qty = Math.round(lineTotal / unitPrice);
+            }
           }
         }
 
         if (lineTotal !== null && lineTotal > 0) {
           items.push({
-            name,
+            name: nameText || ('شت ' + (serialNum || items.length + 1)),
             qty: qty && qty > 0 ? qty : 1,
             unitPrice: unitPrice && unitPrice > 0 ? unitPrice : lineTotal,
             lineTotal,
@@ -2440,15 +2885,39 @@
       }
     }
 
-    // Path B: Headerless / fallback smart arithmetic inference
+    // Path B: Headerless / fallback smart arithmetic inference (strips product specs like 700ml/48g/10 عدد first!)
     const pathBItems = [];
     let pathBLabel = '';
     {
       const parsedRows = [];
       let pendingName = '';
       for (const row of candidateRows) {
-        const inline = parseInlineMultiply(row.rawLine, isUsd);
-        const tokens = extractRowNumericTokens(row);
+        const cleanedForNums = stripEmbeddedProductSpecs(row.rawLine);
+        const inline = parseInlineMultiply(cleanedForNums, isUsd);
+        const tempRow = {
+          ...row,
+          words: row.words.filter((w) => {
+            // Skip unit-spec tokens like "700مل" or "1.5" followed by "لتر"
+            const t = normalizeDigits(w.text);
+            if (/^\d+(?:[.,]\d+)?(?:غم|مل|لتر|كغم|كجم|g|gm|kg|ml|ltr)$/i.test(t)) return false;
+            return true;
+          }),
+          rawLine: cleanedForNums,
+        };
+        // Also skip standalone number immediately before a unit word (e.g. "4" "لتر", "48" "غم", "10" "عدد")
+        const filteredWords = [];
+        for (let wi = 0; wi < tempRow.words.length; wi++) {
+          const w = tempRow.words[wi];
+          const next = tempRow.words[wi + 1];
+          const prev = tempRow.words[wi - 1];
+          const isNum = /^\d+(?:[.,]\d+)?$/.test(normalizeDigits(w.text));
+          const nextIsUnit = next && /^(غم|غ|مل|لتر|كغم|كجم|كيلو|غرام|جرام|متر|سم|عدد|حبه|حبة|قطعه|قطعة|g|gm|gr|kg|ml|ltr)$/i.test(next.text);
+          const prevIsUnit = prev && /^(غم|مل|لتر|كغم|كجم)$/i.test(prev.text);
+          if (isNum && (nextIsUnit || prevIsUnit)) continue;
+          filteredWords.push(w);
+        }
+        tempRow.words = filteredWords;
+        const tokens = extractRowNumericTokens(tempRow);
         const skipWords = new Set();
         tokens.forEach((t) => t.wordIdx.forEach((wi) => skipWords.add(wi)));
         const namePart = extractRowNameText(row, skipWords);
@@ -2467,7 +2936,6 @@
           continue;
         }
 
-        // Wrapped 2-line item: Line 1 was item name only, Line 2 is numbers only
         const finalName = namePart.length >= 2 ? namePart : pendingName;
         pendingName = '';
         if (!finalName || finalName.length < 1) continue;
@@ -2479,21 +2947,29 @@
         });
       }
 
-      // Check sequential leading row numbers (e.g. "1  چای  2500", "2  شیر  1500")
-      const twoNumRows = parsedRows.filter((r) => r.type === 'nums' && r.nums.length === 2);
+      // Strip leading/trailing serial # column when 4+ numbers or sequential 1,2,3...
+      const cleanedRows = parsedRows.map((r) => {
+        if (r.type !== 'nums') return r;
+        const n = r.nums.slice();
+        if (n.length >= 4 && n[n.length - 1] <= 100 && Number.isInteger(n[n.length - 1])) {
+          n.pop(); // RTL rightmost serial column
+        } else if (n.length >= 4 && n[0] <= 100 && Number.isInteger(n[0])) {
+          n.shift(); // LTR leftmost serial column
+        }
+        return { ...r, nums: n };
+      });
+
+      const twoNumRows = cleanedRows.filter((r) => r.type === 'nums' && r.nums.length === 2);
       let sequentialLeftIdx = false;
       if (twoNumRows.length >= 2) {
         let incCount = 0;
         for (let i = 1; i < twoNumRows.length; i++) {
-          if (twoNumRows[i].nums[0] === twoNumRows[i - 1].nums[0] + 1 && twoNumRows[i].nums[0] <= 50) {
-            incCount++;
-          }
+          if (twoNumRows[i].nums[0] === twoNumRows[i - 1].nums[0] + 1 && twoNumRows[i].nums[0] <= 50) incCount++;
         }
         sequentialLeftIdx = twoNumRows[0].nums[0] === 1 && incCount >= Math.max(1, twoNumRows.length - 2);
       }
 
-      // Infer 3-number column order via ALL 6 permutations checking a * b == c!
-      const threeNumRows = parsedRows.filter((r) => r.type === 'nums' && r.nums.length >= 3);
+      const threeNumRows = cleanedRows.filter((r) => r.type === 'nums' && r.nums.length >= 3);
       const perms = [
         { q: 0, u: 1, t: 2, label: 'عدد • سعر • مجموع' },
         { q: 1, u: 0, t: 2, label: 'سعر • عدد • مجموع' },
@@ -2502,14 +2978,13 @@
         { q: 2, u: 0, t: 1, label: 'سعر • مجموع • عدد' },
         { q: 2, u: 1, t: 0, label: 'مجموع • سعر • عدد' },
       ];
-      let bestPerm = perms[1]; // default Iraqi/common: price, qty, total
+      let bestPerm = perms[1];
       if (threeNumRows.length >= 1) {
         let bestScore = -1;
         for (const p of perms) {
           let score = 0;
           for (const r of threeNumRows) {
-            // Take the 3 last numeric tokens (skip leading serial # if 4+ numbers)
-            const arr = r.nums.length > 3 ? r.nums.slice(-3) : r.nums;
+            const arr = r.nums.length > 3 ? r.nums.slice(0, 3) : r.nums;
             const q = arr[p.q];
             const u = arr[p.u];
             const t = arr[p.t];
@@ -2525,18 +3000,17 @@
         }
       }
 
-      // Build hypothesis candidates for 2-number rows and test against printed grandTotal!
       const targetSub = grandTotal > 0 ? Math.max(0, grandTotal + discount - taxOrService) : 0;
       const evalMode = (twoMode) => {
         const list = [];
-        for (const r of parsedRows) {
+        for (const r of cleanedRows) {
           if (r.type === 'inline') {
             list.push({ name: r.name, qty: r.qty, unitPrice: r.unitPrice, lineTotal: r.lineTotal });
             continue;
           }
           const n = r.nums;
           if (n.length >= 3) {
-            const arr = n.length > 3 ? n.slice(-3) : n;
+            const arr = n.length > 3 ? n.slice(0, 3) : n;
             const q = arr[bestPerm.q] > 0 && arr[bestPerm.q] <= 500 ? arr[bestPerm.q] : 1;
             const u = arr[bestPerm.u];
             const t = arr[bestPerm.t];
@@ -2550,21 +3024,15 @@
             if (twoMode === 'index_price') {
               list.push({ name: r.name, qty: 1, unitPrice: b, lineTotal: b });
             } else if (twoMode === 'unit_qty' && small <= 100 && (!isUsd ? large >= 100 : large > 0)) {
-              const tot = Math.round(small * large * 100) / 100;
-              list.push({ name: r.name, qty: small, unitPrice: large, lineTotal: tot });
+              list.push({ name: r.name, qty: small, unitPrice: large, lineTotal: Math.round(small * large * 100) / 100 });
             } else if (twoMode === 'qty_total' && small <= 100 && (!isUsd ? large >= 100 : large > 0)) {
-              list.push({
-                name: r.name,
-                qty: small,
-                unitPrice: Math.round((large / small) * 100) / 100,
-                lineTotal: large,
-              });
+              list.push({ name: r.name, qty: small, unitPrice: Math.round((large / small) * 100) / 100, lineTotal: large });
             } else {
               list.push({ name: r.name, qty: 1, unitPrice: large, lineTotal: large });
             }
           } else if (n.length === 1) {
             const val = n[0];
-            if (!isUsd && val < 50 && parsedRows.length > 1) continue;
+            if (!isUsd && val < 50 && cleanedRows.length > 1) continue;
             list.push({ name: r.name, qty: 1, unitPrice: val, lineTotal: val });
           }
         }
@@ -2578,9 +3046,7 @@
         : ['unit_qty', 'qty_total', 'index_price'];
       const results = modes.map(evalMode);
       let chosen = results[0];
-      if (targetSub > 0) {
-        chosen = results.slice().sort((a, b) => a.err - b.err)[0];
-      }
+      if (targetSub > 0) chosen = results.slice().sort((a, b) => a.err - b.err)[0];
 
       pathBItems.push(...chosen.list);
       if (threeNumRows.length >= 1) {
@@ -2597,37 +3063,42 @@
       }
     }
 
-    // 6. Pick whichever strategy (Path A vs Path B) agrees best with printed grandTotal!
-    const targetSub = grandTotal > 0 ? Math.max(0, grandTotal + discount - taxOrService) : 0;
-    const sumA = items.reduce((s, it) => s + it.lineTotal, 0);
-    const sumB = pathBItems.reduce((s, it) => s + it.lineTotal, 0);
+    // 6. Pick whichever strategy (Path A vs Path B) agrees best with ANY strong grandTotal candidate!
+    const sumA = Math.round(items.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
+    const sumB = Math.round(pathBItems.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
 
     let finalItems = items;
     if (!items.length && pathBItems.length) {
       finalItems = pathBItems;
       layoutLabel = pathBLabel;
-    } else if (items.length && pathBItems.length && targetSub > 0) {
-      const errA = Math.abs(sumA - targetSub);
-      const errB = Math.abs(sumB - targetSub);
-      if (errB < errA - tolerance) {
+    } else if (items.length && pathBItems.length && grandTotal > 0) {
+      const targetSub = Math.max(0, grandTotal + discount - taxOrService);
+      if (Math.abs(sumB - targetSub) < Math.abs(sumA - targetSub) - tolerance) {
         finalItems = pathBItems;
         layoutLabel = pathBLabel;
       }
     }
 
-    // 7. Reconcile final grandTotal & exact math check
+    // Cross-check grandTotal against ALL candidates (inverted box, Arabic words, large box, strong keyword)
     const itemsSum = Math.round(finalItems.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
     const expectedTotal =
       finalItems.length > 0
         ? Math.max(0, Math.round((itemsSum - discount + taxOrService) * 100) / 100)
         : grandTotal;
 
+    if (totalCandidates.length > 1 && expectedTotal > 0) {
+      const exactHit = totalCandidates.find((c) => Math.abs(c.val - expectedTotal) <= tolerance);
+      if (exactHit) grandTotal = exactHit.val;
+    }
+
     if (grandTotal <= 0 && expectedTotal > 0) {
       grandTotal = expectedTotal;
+    } else if (grandTotal <= 0 && wordsTotal > 0) {
+      grandTotal = wordsTotal;
     } else if (grandTotal <= 0 && !finalItems.length) {
       const allNums = [];
       for (const r of rows) {
-        if (metaNoiseRe.test(r.rawLine)) continue;
+        if (metaNoiseRe.test(r.rawLine) || nonItemRowRe.test(r.rawLine)) continue;
         allNums.push(...extractLineAmounts(r.rawLine));
       }
       if (allNums.length) grandTotal = Math.max(...allNums);
@@ -2659,6 +3130,11 @@
       mathMatches,
       confidence,
       layoutLabel: layoutLabel || 'خوێندنەوەی زیرەکی خشتە',
+      colRanges,
+      headerRowIdx: tableHeader ? tableHeader.rowIdx : -1,
+      headerBottomY: tableHeader && rows[tableHeader.rowIdx] ? rows[tableHeader.rowIdx].y1 : 0,
+      grandTotalRowIdx,
+      footerTopY: grandTotalRowIdx >= 0 && rows[grandTotalRowIdx] ? rows[grandTotalRowIdx].y0 : 0,
       rawText: fullText,
     };
   }
@@ -3004,40 +3480,169 @@
     }
   }
 
-  // Primary smart local OCR (Tesseract.js + spatial table & column parser — zero API/Termux)
+  // Crop & invert a dark total box (white text on black badge -> black text on white paper)
+  function createInvertedBoxCanvas(sourceCanvas, box) {
+    const pad = 18;
+    const bw = Math.max(10, box.x1 - box.x0);
+    const bh = Math.max(10, box.y1 - box.y0);
+    const c = document.createElement('canvas');
+    c.width = bw * 2 + pad * 2;
+    c.height = bh * 2 + pad * 2;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sourceCanvas, box.x0, box.y0, bw, bh, pad, pad, bw * 2, bh * 2);
+    const img = ctx.getImageData(0, 0, c.width, c.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      // Invert + crisp threshold (dark bg -> white, white text -> black)
+      const inv = 255 - d[i];
+      const v = inv < 115 ? 0 : 255;
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // Primary smart local OCR (border-cleaned spatial grid + inverted badge + digits-only verification pass)
   async function runLocalTesseractOcr(file) {
     if (!file || isScanning) return;
     lastReceiptFile = file;
     isScanning = true;
     showOcrView(ocrLoadingView);
     ocrProgressFill.style.width = '8%';
-    ocrProgressText.textContent = 'پاککردنەوەی وێنە و دیاریکردنی خشتەی وەسڵ...';
+    ocrProgressText.textContent = 'پاککردنەوەی هێڵی خشتە و ئامادەکردنی وێنە...';
 
+    let worker = null;
     try {
-      const { previewUrl, processedCanvas } = await preprocessReceiptImage(file);
-      ocrPreviewImg.src = previewUrl;
-      ocrProgressFill.style.width = '20%';
+      const pre = await preprocessReceiptImage(file);
+      ocrPreviewImg.src = pre.previewUrl;
+      ocrProgressFill.style.width = '18%';
       ocrProgressText.textContent = 'بارکردنی خوێنەری زیرەکی ناوخۆیی...';
 
       const Tesseract = await loadTesseractScript();
-      const result = await Tesseract.recognize(processedCanvas, 'ara+eng', {
-        logger: (m) => {
-          if (m && typeof m.progress === 'number') {
-            const pct = Math.min(98, Math.max(20, Math.round(20 + m.progress * 78)));
-            ocrProgressFill.style.width = pct + '%';
-            if (m.status === 'recognizing text') {
-              ocrProgressText.textContent = 'خوێندنەوەی ستوون و ژمارەکانی وەسڵ... ' + pct + '%';
-            } else if (m.status === 'loading language traineddata') {
-              ocrProgressText.textContent = 'داگرتنی زمانی کوردی/عەرەبی و ئینگلیزی... ' + pct + '%';
-            } else {
-              ocrProgressText.textContent = 'چاوەڕێ بە... ' + pct + '%';
+      const logger = (m) => {
+        if (m && typeof m.progress === 'number') {
+          const pct = Math.min(92, Math.max(18, Math.round(18 + m.progress * 66)));
+          ocrProgressFill.style.width = pct + '%';
+          if (m.status === 'recognizing text') {
+            ocrProgressText.textContent = 'خوێندنەوەی ستوون و ژمارەکانی وەسڵ... ' + pct + '%';
+          } else if (m.status === 'loading language traineddata') {
+            ocrProgressText.textContent = 'داگرتنی زمانی کوردی/عەرەبی و ئینگلیزی... ' + pct + '%';
+          } else {
+            ocrProgressText.textContent = 'چاوەڕێ بە... ' + pct + '%';
+          }
+        }
+      };
+
+      worker = typeof Tesseract.createWorker === 'function'
+        ? await Tesseract.createWorker('ara+eng', 1, { logger })
+        : null;
+
+      let ocrData = {};
+      if (worker) {
+        const res = await worker.recognize(pre.processedCanvas);
+        ocrData = (res && res.data) || {};
+      } else {
+        const res = await Tesseract.recognize(pre.processedCanvas, 'ara+eng', { logger });
+        ocrData = (res && res.data) || {};
+      }
+
+      // Pass 2: Read any inverted dark total box (e.g. Edge Cafe black "9,000 د.ع" badge)
+      const invertedTotals = [];
+      if (worker && pre.invertedBoxes && pre.invertedBoxes.length) {
+        ocrProgressFill.style.width = '88%';
+        ocrProgressText.textContent = 'خوێندنەوەی سندووقی کۆی گشتی...';
+        try {
+          await worker.setParameters({ tessedit_char_whitelist: '0123456789.,' });
+          for (const box of pre.invertedBoxes.slice(0, 3)) {
+            const boxCanvas = createInvertedBoxCanvas(pre.grayCanvas, box);
+            const bRes = await worker.recognize(boxCanvas);
+            const nums = extractLineAmounts((bRes && bRes.data && bRes.data.text) || '');
+            for (const val of nums) {
+              if (val >= 250) invertedTotals.push(val);
             }
           }
-        },
+        } catch {} finally {
+          try { await worker.setParameters({ tessedit_char_whitelist: '' }); } catch {}
+        }
+      }
+
+      let parsed = parseReceiptSmart(ocrData, {
+        imgWidth: pre.width,
+        imgHeight: pre.height,
+        tableGrid: pre.tableGrid,
+        invertedTotals,
       });
 
-      const ocrData = (result && result.data) || {};
-      const parsed = parseReceiptSmart(ocrData);
+      // Pass 3: If bordered numeric columns didn't match grandTotal yet, re-read numeric cols with digits-only whitelist!
+      if (worker && !parsed.mathMatches && parsed.colRanges && parsed.colRanges.length >= 2) {
+        const numCols = parsed.colRanges.filter((c) => c.role === 'qty' || c.role === 'unit' || c.role === 'total');
+        if (numCols.length >= 2 && parsed.items.length > 0) {
+          ocrProgressFill.style.width = '94%';
+          ocrProgressText.textContent = 'پشکنینەوەی وردی ژمارەکان...';
+          try {
+            const xMin = Math.max(0, Math.floor(Math.min(...numCols.map((c) => c.xLeft)) - 4));
+            const xMax = Math.min(pre.width, Math.ceil(Math.max(...numCols.map((c) => c.xRight)) + 4));
+            const yMin = Math.max(0, Math.floor((parsed.headerBottomY || 0) + 2));
+            const yMax = Math.min(
+              pre.height,
+              parsed.footerTopY > yMin + 40 ? Math.ceil(parsed.footerTopY - 2) : pre.height
+            );
+            const cropW = xMax - xMin;
+            const cropH = yMax - yMin;
+            if (cropW > 40 && cropH > 40 && cropW < pre.width * 0.72) {
+              const cropCanvas = document.createElement('canvas');
+              cropCanvas.width = cropW;
+              cropCanvas.height = cropH;
+              const cctx = cropCanvas.getContext('2d');
+              cctx.drawImage(pre.processedCanvas, xMin, yMin, cropW, cropH, 0, 0, cropW, cropH);
+
+              await worker.setParameters({ tessedit_char_whitelist: '0123456789.,' });
+              const numRes = await worker.recognize(cropCanvas);
+              await worker.setParameters({ tessedit_char_whitelist: '' });
+
+              const numWords = ((numRes && numRes.data && numRes.data.words) || []).map((w) => ({
+                ...w,
+                bbox: {
+                  x0: w.bbox.x0 + xMin,
+                  y0: w.bbox.y0 + yMin,
+                  x1: w.bbox.x1 + xMin,
+                  y1: w.bbox.y1 + yMin,
+                },
+              }));
+
+              if (numWords.length) {
+                // Keep header, footer, and non-numeric column words intact; replace ONLY the data cells in numeric cols
+                const keepWords = ((ocrData && ocrData.words) || []).filter((w) => {
+                  const cx = ((Number(w.bbox && w.bbox.x0) || 0) + (Number(w.bbox && w.bbox.x1) || 0)) / 2;
+                  const cy = ((Number(w.bbox && w.bbox.y0) || 0) + (Number(w.bbox && w.bbox.y1) || 0)) / 2;
+                  return cx < xMin || cx > xMax || cy < yMin || cy > yMax;
+                });
+                const mergedParsed = parseReceiptSmart(
+                  { words: [...keepWords, ...numWords], text: ocrData.text },
+                  {
+                    imgWidth: pre.width,
+                    imgHeight: pre.height,
+                    tableGrid: pre.tableGrid,
+                    invertedTotals,
+                  }
+                );
+                if (
+                  mergedParsed.mathMatches ||
+                  (mergedParsed.items.length >= parsed.items.length && mergedParsed.diff < parsed.diff)
+                ) {
+                  parsed = mergedParsed;
+                }
+              }
+            }
+          } catch {}
+        }
+      }
 
       ocrProgressFill.style.width = '100%';
       populateOcrResult({
@@ -3066,6 +3671,9 @@
         true
       );
     } finally {
+      if (worker) {
+        try { await worker.terminate(); } catch {}
+      }
       isScanning = false;
       receiptCameraInput.value = '';
       receiptGalleryInput.value = '';
