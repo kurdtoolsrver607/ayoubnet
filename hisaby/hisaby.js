@@ -357,6 +357,20 @@
   let currentSilverOunce = 0;
   let priceIntervalId = null;
   let syncIntervalId = null;
+  let goldWs = null;
+  let goldWsReconnectTimer = null;
+  let goldWsRetryDelay = 1500;
+  let goldWsActive = false;
+  let goldWsIntentionalClose = false;
+  let lastSpotXau = 0;
+  let lastPaxgPrice = 0;
+  let paxgToSpotBasis = null;
+  let lastPriceRenderTs = 0;
+  let priceRenderTimer = null;
+  const TREND_THRESHOLD_USD = 2.0;
+  let priceTrendAnchor = 0;
+  let priceTrendDir = 'flat';
+  let priceFlashTimer = null;
   let activeAndamRef = null;
   let activeCasherRef = null;
   let isSaving = false;
@@ -622,17 +636,19 @@
       clearInterval(syncIntervalId);
       syncIntervalId = null;
     }
+    disconnectGoldStream();
   }
 
   function startPolling() {
     stopPolling();
     if (navigator.onLine) {
       fetchPrices();
+      connectGoldStream();
       syncOfflineQueue();
     }
     priceIntervalId = setInterval(() => {
       if (navigator.onLine) fetchPrices();
-    }, 10000);
+    }, 20000);
     syncIntervalId = setInterval(() => {
       if (navigator.onLine && offlineQueue.length > 0) {
         syncOfflineQueue();
@@ -780,6 +796,139 @@
   }
 
   let priceFeedSource = '';
+  let spotFeedLabel = 'XAU / XAG Live Spot';
+
+  function scheduleLivePriceRender(forceImmediate) {
+    const now = Date.now();
+    const minIntervalMs = 180;
+    const run = () => {
+      priceRenderTimer = null;
+      lastPriceRenderTs = Date.now();
+      calculateAllPrices();
+      updateTrend(false);
+    };
+    if (forceImmediate || now - lastPriceRenderTs >= minIntervalMs) {
+      if (priceRenderTimer) {
+        clearTimeout(priceRenderTimer);
+        priceRenderTimer = null;
+      }
+      run();
+      return;
+    }
+    if (!priceRenderTimer) {
+      priceRenderTimer = setTimeout(run, Math.max(40, minIntervalMs - (now - lastPriceRenderTs)));
+    }
+  }
+
+  function disconnectGoldStream() {
+    goldWsIntentionalClose = true;
+    goldWsActive = false;
+    if (goldWsReconnectTimer) {
+      clearTimeout(goldWsReconnectTimer);
+      goldWsReconnectTimer = null;
+    }
+    if (priceRenderTimer) {
+      clearTimeout(priceRenderTimer);
+      priceRenderTimer = null;
+    }
+    if (priceFlashTimer) {
+      clearTimeout(priceFlashTimer);
+      priceFlashTimer = null;
+    }
+    if (goldWs) {
+      try {
+        goldWs.onopen = null;
+        goldWs.onmessage = null;
+        goldWs.onerror = null;
+        goldWs.onclose = null;
+        goldWs.close();
+      } catch (_) {}
+      goldWs = null;
+    }
+  }
+
+  function connectGoldStream() {
+    if (!navigator.onLine || document.hidden || !currentUid) return;
+    if (goldWs && (goldWs.readyState === WebSocket.OPEN || goldWs.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    goldWsIntentionalClose = false;
+    if (goldWsReconnectTimer) {
+      clearTimeout(goldWsReconnectTimer);
+      goldWsReconnectTimer = null;
+    }
+    try {
+      // Exact zero-key real-time WebSocket source used in NoteTrade (/trading/)
+      const ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=paxgusdt@miniTicker');
+      goldWs = ws;
+
+      ws.onopen = () => {
+        if (goldWs !== ws) return;
+        goldWsActive = true;
+        goldWsRetryDelay = 1500;
+        if (!spotFeedLabel.startsWith('Yahoo')) {
+          priceFeedSource = 'Live WS · XAU Spot';
+        }
+        if (priceSourceLabel) {
+          priceSourceLabel.textContent = priceFeedSource || 'Live WS · XAU Spot';
+          priceSourceLabel.classList.add('ws-live');
+        }
+      };
+
+      ws.onmessage = (event) => {
+        if (goldWs !== ws) return;
+        try {
+          const msg = JSON.parse(event.data);
+          const payload = msg && (msg.data || msg);
+          const paxg = Number(payload && payload.c);
+          if (!Number.isFinite(paxg) || paxg <= 0) return;
+
+          lastPaxgPrice = paxg;
+          // Anchor PAXG stream to exact live XAU spot so mithqal & kilo remain 100% accurate
+          if (lastSpotXau > 0 && paxgToSpotBasis === null) {
+            const rawBasis = lastSpotXau - paxg;
+            if (Math.abs(rawBasis) <= 150) {
+              paxgToSpotBasis = rawBasis;
+            }
+          }
+          const calibrated = paxgToSpotBasis !== null ? paxg + paxgToSpotBasis : paxg;
+          if (calibrated === currentOunce) return;
+
+          lastOunce = currentOunce;
+          currentOunce = calibrated;
+          if (!spotFeedLabel.startsWith('Yahoo')) {
+            priceFeedSource = 'Live WS · XAU Spot';
+          } else {
+            priceFeedSource = spotFeedLabel;
+          }
+          scheduleLivePriceRender(false);
+        } catch (_) {}
+      };
+
+      ws.onerror = () => {
+        // onclose handles reconnect backoff cleanly
+      };
+
+      ws.onclose = () => {
+        if (goldWs !== ws) return;
+        goldWs = null;
+        goldWsActive = false;
+        if (priceSourceLabel) {
+          priceSourceLabel.classList.remove('ws-live');
+          if (spotFeedLabel) priceSourceLabel.textContent = spotFeedLabel;
+        }
+        if (goldWsIntentionalClose || !navigator.onLine || document.hidden || !currentUid) return;
+        const delay = goldWsRetryDelay;
+        goldWsRetryDelay = Math.min(25000, Math.round(goldWsRetryDelay * 1.7));
+        goldWsReconnectTimer = setTimeout(() => {
+          goldWsReconnectTimer = null;
+          connectGoldStream();
+        }, delay);
+      };
+    } catch (_) {
+      goldWsActive = false;
+    }
+  }
 
   async function fetchPrices() {
     if (!navigator.onLine) return;
@@ -789,7 +938,7 @@
       let nextSilver = 0;
       let nextSource = '';
 
-      // Primary: live spot XAU/XAG (works directly on static GitHub Pages AND matches reference app's kilo & mithqal!)
+      // Primary: live spot XAU/XAG (works directly on static GitHub Pages AND anchors WS to exact spot!)
       try {
         const [gRes, sRes] = await Promise.all([
           fetch('https://api.gold-api.com/price/XAU'),
@@ -822,15 +971,31 @@
 
       if (!Number.isFinite(nextGold) || nextGold <= 0) return;
 
+      lastSpotXau = nextGold;
+      spotFeedLabel = nextSource;
+
+      // Calibrate PAXG -> exact XAU spot basis cleanly on every spot refresh
+      if (lastPaxgPrice > 0) {
+        const rawBasis = nextGold - lastPaxgPrice;
+        if (Math.abs(rawBasis) <= 150) {
+          paxgToSpotBasis = rawBasis;
+        }
+      }
+
       lastOunce = currentOunce;
-      currentOunce = nextGold;
+      if (goldWsActive && lastPaxgPrice > 0 && paxgToSpotBasis !== null) {
+        currentOunce = lastPaxgPrice + paxgToSpotBasis;
+        priceFeedSource = nextSource.startsWith('Yahoo') ? nextSource : 'Live WS · XAU Spot';
+      } else {
+        currentOunce = nextGold;
+        priceFeedSource = nextSource;
+      }
+
       if (Number.isFinite(nextSilver) && nextSilver > 0) {
         currentSilverOunce = nextSilver;
       }
-      priceFeedSource = nextSource;
 
-      calculateAllPrices();
-      updateTrend();
+      scheduleLivePriceRender(true);
     } catch (_) {
       // Silent retry on next tick
     } finally {
@@ -904,13 +1069,84 @@
     if (kiloSilverVal) kiloSilverVal.textContent = '$' + formatMoney(kiloSilverUsd);
   }
 
-  function updateTrend() {
-    if (currentOunce > lastOunce && lastOunce !== 0) {
-      trendIcon.innerHTML = SVG_ICONS.trendUp;
-      trendIcon.className = 'trend-icon trend-up';
-    } else if (currentOunce < lastOunce && lastOunce !== 0) {
-      trendIcon.innerHTML = SVG_ICONS.trendDown;
-      trendIcon.className = 'trend-icon trend-down';
+  function applyTrendVisuals(dir, flash) {
+    const isUp = dir === 'up';
+    const isDown = dir === 'down';
+
+    if (trendIcon) {
+      if (isUp) {
+        trendIcon.innerHTML = SVG_ICONS.trendUp;
+        trendIcon.className = 'trend-icon trend-up';
+      } else if (isDown) {
+        trendIcon.innerHTML = SVG_ICONS.trendDown;
+        trendIcon.className = 'trend-icon trend-down';
+      } else {
+        trendIcon.className = 'trend-icon';
+      }
+    }
+
+    if (topPriceDisplay) {
+      topPriceDisplay.classList.toggle('price-dir-up', isUp);
+      topPriceDisplay.classList.toggle('price-dir-down', isDown);
+    }
+    if (menuOunce) {
+      menuOunce.classList.toggle('price-dir-up', isUp);
+      menuOunce.classList.toggle('price-dir-down', isDown);
+    }
+    if (priceMenuToggle) {
+      priceMenuToggle.classList.toggle('price-trigger-up', isUp);
+      priceMenuToggle.classList.toggle('price-trigger-down', isDown);
+      if (priceTrendAnchor > 0) {
+        const diff = currentOunce - priceTrendAnchor;
+        const sign = diff >= 0 ? '+$' : '-$';
+        priceMenuToggle.title =
+          'MT Trend (±$2.00) · Anchor: ' + fmtUsd2(priceTrendAnchor) + ' (' + sign + Math.abs(diff).toFixed(2) + ')';
+      }
+    }
+
+    if (flash && (isUp || isDown)) {
+      const cls = isUp ? 'tick-flash-up' : 'tick-flash-down';
+      const targets = [topPriceDisplay, menuOunce].filter(Boolean);
+      targets.forEach((el) => {
+        el.classList.remove('tick-flash-up', 'tick-flash-down');
+        void el.offsetWidth;
+        el.classList.add(cls);
+      });
+      if (priceFlashTimer) clearTimeout(priceFlashTimer);
+      priceFlashTimer = setTimeout(() => {
+        targets.forEach((el) => el.classList.remove('tick-flash-up', 'tick-flash-down'));
+        priceFlashTimer = null;
+      }, 650);
+    }
+  }
+
+  // Smart MetaTrader-style hysteresis: ignore small cent flickers (< $2.00),
+  // switch BLUE on >= +$2.00 rise and RED on <= -$2.00 drop from the active anchor.
+  function updateTrend(forceVisual) {
+    if (!Number.isFinite(currentOunce) || currentOunce <= 0) return;
+
+    if (priceTrendAnchor === 0) {
+      priceTrendAnchor = currentOunce;
+      priceTrendDir = 'flat';
+      applyTrendVisuals('flat', false);
+      return;
+    }
+
+    const delta = currentOunce - priceTrendAnchor;
+    if (delta >= TREND_THRESHOLD_USD) {
+      priceTrendDir = 'up';
+      priceTrendAnchor = currentOunce;
+      applyTrendVisuals('up', true);
+    } else if (delta <= -TREND_THRESHOLD_USD) {
+      priceTrendDir = 'down';
+      priceTrendAnchor = currentOunce;
+      applyTrendVisuals('down', true);
+    } else if (forceVisual) {
+      applyTrendVisuals(priceTrendDir, false);
+    } else if (priceMenuToggle && priceTrendAnchor > 0) {
+      const sign = delta >= 0 ? '+$' : '-$';
+      priceMenuToggle.title =
+        'MT Trend (±$2.00) · Anchor: ' + fmtUsd2(priceTrendAnchor) + ' (' + sign + Math.abs(delta).toFixed(2) + ')';
     }
   }
 
@@ -4658,11 +4894,23 @@
     if (currentUid && !mainScreen.classList.contains('hidden')) {
       syncOfflineQueue();
       fetchPrices();
+      connectGoldStream();
     }
   });
 
   window.addEventListener('offline', () => {
     updateSyncBanner();
+    disconnectGoldStream();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!currentUid || mainScreen.classList.contains('hidden')) return;
+    if (document.hidden) {
+      disconnectGoldStream();
+    } else if (navigator.onLine) {
+      fetchPrices();
+      connectGoldStream();
+    }
   });
 
   // ---------- Auth State Observer ----------
