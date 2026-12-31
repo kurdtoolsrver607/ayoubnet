@@ -21,7 +21,7 @@
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{12}$/)"
         },
         "para": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((auth.uid === $uid && ((!data.exists() && (newData.val() === 0 || (newData.val() === root.child('hisaby_config/welcomeBonusIqd').val() && newData.val() <= 100000))) || (data.exists() && newData.val() < data.val() && root.child('andam').child($uid).child('transferFrozen').val() !== true))) || (auth.uid !== $uid && data.exists() && newData.val() > data.val() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((auth.uid === $uid && ((!data.exists() && (newData.val() === 0 || (newData.val() === root.child('hisaby_config/welcomeBonusIqd').val() && newData.val() <= 100000))) || (data.exists() && root.child('andam').child($uid).child('transferFrozen').val() !== true))) || (auth.uid !== $uid && data.exists() && newData.val() > data.val() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))))",
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000000"
         },
         "role": {

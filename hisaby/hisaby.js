@@ -2072,7 +2072,7 @@
       }
     );
 
-    activeCasherRef = db.ref('casher');
+    activeCasherRef = db.ref('casher').orderByChild('uid').equalTo(uid);
     activeCasherRef.on(
       'value',
       (snap) => {
@@ -2182,6 +2182,13 @@
         4500
       );
 
+      // Reflect saved record immediately in the UI list & local cache
+      if (!syncedTransactions.some((t) => t.key === key)) {
+        syncedTransactions.push(Object.assign({}, record, { key }));
+        saveLocalTxCache(currentUid, syncedTransactions);
+        updateBalanceDisplay();
+        applySearchFilter();
+      }
       if (!overrideFields) {
         inpAmt.value = '';
         inpCli.value = '';
