@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261231b" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261231c" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -238,6 +238,7 @@
         <!-- Dropdown Live Gold & Silver Price Menu -->
         <div id="price_menu" class="price-menu glass-panel" role="dialog" aria-label="نرخەکانی بۆرسە و بازاڕ">
           <h3 class="price-menu-title">نرخەکانی بۆرسە و بازاڕ</h3>
+          <p id="price_source_label" class="price-source-note" dir="ltr">GC=F / SI=F</p>
 
           <div class="price-grid">
             <div class="ounce-card ounce-gold">
@@ -265,9 +266,34 @@
               <span id="m18_val" class="misqal-value">0</span>
               <span class="misqal-label">مسقاڵی ١٨</span>
             </div>
+
+            <div class="misqal-subgrid">
+              <div class="misqal-mini">
+                <span class="misqal-mini-lbl">عەیار ١٤</span>
+                <strong id="m14_val" class="misqal-mini-val" dir="ltr">0</strong>
+              </div>
+              <div class="misqal-mini">
+                <span class="misqal-mini-lbl">عەیار ١٢</span>
+                <strong id="m12_val" class="misqal-mini-val" dir="ltr">0</strong>
+              </div>
+              <div class="misqal-mini">
+                <span class="misqal-mini-lbl">عەیار ٩</span>
+                <strong id="m9_val" class="misqal-mini-val" dir="ltr">0</strong>
+              </div>
+            </div>
+
             <div class="misqal-row row-silver">
               <span id="msilver_val" class="misqal-value">0</span>
               <span class="misqal-label">مسقاڵی زیو</span>
+            </div>
+
+            <div class="ounce-card kilo-card kilo-gold">
+              <p class="ounce-label gold-text">کیلۆی زێڕ</p>
+              <p id="kilo_gold_val" class="ounce-value">$0</p>
+            </div>
+            <div class="ounce-card kilo-card kilo-silver">
+              <p class="ounce-label silver-text">کیلۆی زیو</p>
+              <p id="kilo_silver_val" class="ounce-value">$0</p>
             </div>
           </div>
 
@@ -317,7 +343,7 @@
               type="text"
               id="web_usd_rate"
               class="usd-rate-input money-auto-input"
-              value="150,000"
+              value="168,650"
               inputmode="numeric"
               dir="ltr"
               aria-label="USD rate"
@@ -1493,6 +1519,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261231b"></script>
+  <script src="./hisaby.js?v=20261231c"></script>
 </body>
 </html>

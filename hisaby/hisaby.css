@@ -528,17 +528,27 @@ button {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-soft);
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+
+.price-source-note {
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  opacity: 0.78;
+  margin-bottom: 0.7rem;
+  letter-spacing: 0.03em;
 }
 
 .price-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: 0.52rem;
 }
 
 .ounce-card {
-  padding: 0.72rem;
+  padding: 0.68rem;
   border-radius: 16px;
 }
 
@@ -555,7 +565,7 @@ button {
 .silver-text { color: #1d4ed8; }
 
 .ounce-value {
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 900;
   color: var(--text);
   direction: ltr;
@@ -564,7 +574,7 @@ button {
 
 .misqal-row {
   grid-column: span 2 / span 2;
-  padding: 0.58rem 0.85rem;
+  padding: 0.52rem 0.85rem;
   border-radius: 12px;
   display: flex;
   justify-content: space-between;
@@ -583,6 +593,42 @@ button {
   font-weight: 900;
   direction: ltr;
 }
+
+.misqal-subgrid {
+  grid-column: span 2 / span 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.misqal-mini {
+  padding: 0.45rem 0.4rem;
+  border-radius: 11px;
+  background: rgba(245, 243, 255, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+}
+
+.misqal-mini-lbl {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #6d28d9;
+}
+
+.misqal-mini-val {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #4c1d95;
+  white-space: nowrap;
+}
+
+.kilo-card { padding: 0.56rem 0.7rem; }
+.kilo-gold { background: rgba(254, 243, 199, 0.68); }
+.kilo-silver { background: rgba(224, 231, 255, 0.68); }
+.kilo-card .ounce-value { font-size: 0.84rem; }
 
 .row-22 { background: rgba(255, 237, 213, 0.75); border-right: 4px solid #fb923c; }
 .row-22 .misqal-value { color: #c2410c; }

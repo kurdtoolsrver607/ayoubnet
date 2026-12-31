@@ -205,6 +205,78 @@ app.get('/api/scan-receipt/health', (_req: Request, res: Response) => {
   });
 });
 
+// Live Gold & Silver Futures Proxy (Yahoo Finance GC=F & SI=F, 20s cache, keyless fallback)
+let metalsCache: { ts: number; data: { ok: boolean; gold: number; silver: number; source: string; updatedAt: string } } | null = null;
+app.get('/api/hisaby/metals', async (_req: Request, res: Response) => {
+  const now = Date.now();
+  if (metalsCache && now - metalsCache.ts < 20_000) {
+    res.json(metalsCache.data);
+    return;
+  }
+
+  let gold = 0;
+  let silver = 0;
+  let source = '';
+
+  // Primary: Yahoo Finance GC=F & SI=F (exact match to PythonAnywhere bot)
+  try {
+    const yfHeaders = { 'User-Agent': 'Mozilla/5.0' };
+    const [gResp, sResp] = await Promise.all([
+      fetch('https://query1.finance.yahoo.com/v8/finance/chart/GC=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
+      fetch('https://query1.finance.yahoo.com/v8/finance/chart/SI=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
+    ]);
+    if (gResp.ok && sResp.ok) {
+      const gJson = (await gResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
+      const sJson = (await sResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
+      const gVal = Number(gJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
+      const sVal = Number(sJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
+      if (Number.isFinite(gVal) && gVal > 0) {
+        gold = gVal;
+        if (Number.isFinite(sVal) && sVal > 0) silver = sVal;
+        source = 'yahoo-futures';
+      }
+    }
+  } catch {
+    // Fall through to spot fallback
+  }
+
+  // Fallback: public keyless spot feed
+  if (!gold) {
+    try {
+      const [gResp, sResp] = await Promise.all([
+        fetch('https://api.gold-api.com/price/XAU', { signal: AbortSignal.timeout(7000) }),
+        fetch('https://api.gold-api.com/price/XAG', { signal: AbortSignal.timeout(7000) }),
+      ]);
+      if (gResp.ok && sResp.ok) {
+        const gJson = (await gResp.json()) as { price?: number };
+        const sJson = (await sResp.json()) as { price?: number };
+        const gVal = Number(gJson?.price);
+        const sVal = Number(sJson?.price);
+        if (Number.isFinite(gVal) && gVal > 0) {
+          gold = gVal;
+          if (Number.isFinite(sVal) && sVal > 0) silver = sVal;
+          source = 'gold-api-spot';
+        }
+      }
+    } catch {
+      // Handled below
+    }
+  }
+
+  if (!gold) {
+    if (metalsCache) {
+      res.json(metalsCache.data);
+      return;
+    }
+    res.status(502).json({ ok: false, error: 'metals_fetch_failed' });
+    return;
+  }
+
+  const payload = { ok: true, gold, silver, source, updatedAt: new Date().toISOString() };
+  metalsCache = { ts: now, data: payload };
+  res.json(payload);
+});
+
 // AI Vision Receipt Scanner Endpoint (server-side Gemini API)
 app.post('/api/scan-receipt', async (req: Request, res: Response) => {
   const ai = getAiClient();
