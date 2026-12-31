@@ -372,6 +372,49 @@
   let priceTrendDir = 'flat';
   let priceFlashTimer = null;
   let activeAndamRef = null;
+
+  // Super Admin & Dynamic App Config State
+  const ADMIN_EMAIL = 'tafteshok@gmail.com';
+  const APP_VERSION_TAG = 'v18';
+  function isAdminUser(user) {
+    const u = user || (auth && auth.currentUser);
+    return Boolean(u && u.email && String(u.email).trim().toLowerCase() === ADMIN_EMAIL);
+  }
+  function safeHttpUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+      const parsed = new URL(s);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.href;
+      }
+    } catch (_) {}
+    return '';
+  }
+  let myBlocked = false;
+  let myBlockReason = '';
+  let myTransferFrozen = false;
+  let mySessionStartedAt = Date.now();
+  let appConfig = {
+    registrationEnabled: true,
+    hideSignup: false,
+    maintenanceMode: false,
+    maintenanceMessage: 'ئەپەکە بە کاتی لە دۆخی صیانەدایە. تکایە دواتر تاقیبکەرەوە.',
+    announcementEnabled: false,
+    announcementTitle: '',
+    announcementText: '',
+    announcementLink: '',
+    transfersEnabled: true,
+    minTransferIqd: 1000,
+    maxTransferIqd: 10000000,
+    welcomeBonusIqd: 0,
+    defaultUsdRate: 168600,
+    minVersion: '',
+    updateMessage: '',
+    updateLink: '',
+  };
+  let appConfigRef = null;
+  let blockedScreenEl = document.getElementById('blocked_screen');
   let activeCasherRef = null;
   let isSaving = false;
   let isSyncing = false;
@@ -613,7 +656,8 @@
     loginScreen.classList.add('hidden');
     pinScreen.classList.add('hidden');
     mainScreen.classList.add('hidden');
-    target.classList.remove('hidden');
+    if (blockedScreenEl) blockedScreenEl.classList.add('hidden');
+    if (target) target.classList.remove('hidden');
   }
 
   function detachDbListeners() {
@@ -1981,6 +2025,33 @@
       (snap) => {
         const d = snap.val();
         if (d) {
+          // Live enforcement: blocked user, maintenance mode, or admin force-logout
+          const forceAt = Number(d.forceLogoutAt) || 0;
+          if (!isAdminUser(auth.currentUser) && forceAt > mySessionStartedAt) {
+            showToast('ئەدمین داوای چوونەدەرەوەی کردووە', 'error');
+            auth.signOut().catch(() => {});
+            return;
+          }
+          myBlocked = Boolean(d.blocked);
+          myBlockReason = String(d.blockReason || '');
+          myTransferFrozen = Boolean(d.transferFrozen);
+          if (!isAdminUser(auth.currentUser) && myBlocked) {
+            detachDbListeners();
+            stopPolling();
+            if (typeof showBlockedScreen === 'function') {
+              showBlockedScreen('account_blocked', myBlockReason);
+            }
+            return;
+          }
+          if (!isAdminUser(auth.currentUser) && appConfig.maintenanceMode) {
+            detachDbListeners();
+            stopPolling();
+            if (typeof showBlockedScreen === 'function') {
+              showBlockedScreen('maintenance', appConfig.maintenanceMessage);
+            }
+            return;
+          }
+
           const name = d.name || 'بەکارهێنەر';
           serverBalance = Number(d.para) || 0;
           userNameEl.textContent = name;
@@ -4921,12 +4992,17 @@
 
     if (user) {
       currentUid = user.uid;
+      mySessionStartedAt = Date.now();
       correctPinHash = '';
       pinLoaded = false;
       pinBtn.disabled = true;
       pinSubtitle.textContent = 'چاوەڕێی پشتڕاستکردنەوەی هەژمار...';
       showScreen(pinScreen);
       setTimeout(() => pinInput.focus(), 100);
+
+      // Admin UI section strictly gated to tafteshok@gmail.com
+      const adminSec = document.getElementById('set_admin_section');
+      if (adminSec) adminSec.classList.toggle('hidden', !isAdminUser(user));
 
       const cached = getSessionCache();
       const applyCachedPin = () => {
@@ -4948,9 +5024,26 @@
         return;
       }
 
-      withTimeout(db.ref('andam/' + user.uid).once('value'), 4000)
+      withTimeout(db.ref('andam/' + user.uid).once('value'), 4500)
         .then((snap) => {
           const val = snap.val();
+          myBlocked = Boolean(val && val.blocked);
+          myBlockReason = String((val && val.blockReason) || '');
+          myTransferFrozen = Boolean(val && val.transferFrozen);
+
+          if (!isAdminUser(user) && myBlocked) {
+            if (typeof showBlockedScreen === 'function') {
+              showBlockedScreen('account_blocked', myBlockReason);
+            }
+            return;
+          }
+          if (!isAdminUser(user) && appConfig.maintenanceMode) {
+            if (typeof showBlockedScreen === 'function') {
+              showBlockedScreen('maintenance', appConfig.maintenanceMessage);
+            }
+            return;
+          }
+
           const pinStr = val && val.PIN != null ? String(val.PIN) : '';
           correctPinHash = hashPinSync(pinStr, user.uid);
           saveSessionCache({
@@ -4975,9 +5068,16 @@
       currentUid = null;
       correctPinHash = '';
       pinLoaded = false;
+      myBlocked = false;
+      myBlockReason = '';
+      myTransferFrozen = false;
       syncedTransactions = [];
       offlineQueue = [];
       savingsGoals = [];
+      const adminSec = document.getElementById('set_admin_section');
+      if (adminSec) adminSec.classList.add('hidden');
+      const admModal = document.getElementById('admin_modal');
+      if (admModal) admModal.classList.add('hidden');
       switchView('wallet');
       logPass.value = '';
       pinInput.value = '';
@@ -5881,6 +5981,18 @@
       menuSettings: 'ڕێکخستن و سیکوریتی',
       menuLock: 'قوفڵکردنی واڵێت',
       menuLogout: 'چوونەدەرەوە',
+      authTabLogin: 'چوونەژوورەوە',
+      authTabSignup: 'دروستکردنی هەژمار',
+      forgotPass: 'پاسوۆردەکەت لەبیرچووە؟',
+      createAccountBtn: 'دروستکردنی هەژمار',
+      signupDisabledMsg: 'لە ئێستادا دروستکردنی هەژماری نوێ لەلایەن ئەدمینەوە ڕاگیراوە.',
+      notifTitle: 'ئاگادارکردنەوەکان',
+      notifAll: 'هەمووی',
+      notifPayments: 'پارەدان',
+      notifAlerts: 'ئاگاداری',
+      notifMarkRead: 'هەمووی بخوێنەوە',
+      companyPaidTitle: 'پارەدراوە لە ڕێگەی کۆمپانیاوە',
+      companyPaidSender: 'کۆمپانیای حسابی',
       quickTransfer: 'حوالە',
       transferTitle: 'حوالەی پارە (١٢ رقم)',
       settingsTitle: 'ڕێکخستن و سیکوریتی',
@@ -5939,6 +6051,18 @@
       menuSettings: 'الإعدادات والأمان',
       menuLock: 'قفل المحفظة',
       menuLogout: 'تسجيل الخروج',
+      authTabLogin: 'تسجيل الدخول',
+      authTabSignup: 'إنشاء حساب',
+      forgotPass: 'هل نسيت كلمة المرور؟',
+      createAccountBtn: 'إنشاء حساب',
+      signupDisabledMsg: 'إنشاء الحسابات الجديدة متوقف حالياً من قبل الإدارة.',
+      notifTitle: 'الإشعارات',
+      notifAll: 'الكل',
+      notifPayments: 'المدفوعات',
+      notifAlerts: 'التنبيهات',
+      notifMarkRead: 'تحديد الكل كمقروء',
+      companyPaidTitle: 'تم الدفع من الشركة',
+      companyPaidSender: 'شركة حسابي',
       quickTransfer: 'حوالة',
       transferTitle: 'حوالة مالية (١٢ رقم)',
       settingsTitle: 'الإعدادات والأمان',
@@ -5997,6 +6121,18 @@
       menuSettings: 'Settings & Security',
       menuLock: 'Lock Wallet',
       menuLogout: 'Sign Out',
+      authTabLogin: 'Sign In',
+      authTabSignup: 'Create Account',
+      forgotPass: 'Forgot password?',
+      createAccountBtn: 'Create Account',
+      signupDisabledMsg: 'New account registration is currently disabled by the admin.',
+      notifTitle: 'Notifications',
+      notifAll: 'All',
+      notifPayments: 'Payments',
+      notifAlerts: 'Alerts',
+      notifMarkRead: 'Mark all read',
+      companyPaidTitle: 'Paid by Company',
+      companyPaidSender: 'Hisaby Company',
       quickTransfer: 'Transfer',
       transferTitle: 'Transfer (12-Digit ID)',
       settingsTitle: 'Settings & Security',
@@ -6963,9 +7099,35 @@
       showToast('بۆ ناردنی حوالە ئینتەرنێت پێویستە', 'error');
       return;
     }
+    if (!isAdminUser(auth.currentUser)) {
+      if (myBlocked) {
+        showToast('هەژمارەکەت بلۆککراوە', 'error');
+        return;
+      }
+      if (myTransferFrozen) {
+        showToast('حوالەی هەژمارەکەت بە کاتی بەستراوە لەلایەن ئەدمینەوە', 'error');
+        return;
+      }
+      if (appConfig.transfersEnabled === false) {
+        showToast('حوالەی نێوان یوزەران لە ئێستادا ڕاگیراوە', 'error');
+        return;
+      }
+    }
     if (!Number.isFinite(amt) || amt <= 0) {
       showToast('تکایە بڕی پارەی دروست بنووسە', 'error');
       return;
+    }
+    const minT = Number(appConfig.minTransferIqd) || 0;
+    const maxT = Number(appConfig.maxTransferIqd) || 0;
+    if (!isAdminUser(auth.currentUser)) {
+      if (minT > 0 && amt < minT) {
+        showToast('کەمترین بڕی حوالە: ' + formatIqd(minT), 'error');
+        return;
+      }
+      if (maxT > 0 && amt > maxT) {
+        showToast('زۆرترین بڕی حوالە: ' + formatIqd(maxT), 'error');
+        return;
+      }
     }
     if (amt > getEffectiveBalance()) {
       showToast('باڵانسەکەت بەش ناکات بۆ ئەم حوالەیە', 'error');
@@ -7736,6 +7898,1261 @@
     }
   });
 
+  // =========================================================================
+  // Signup / Create Account, Forgot Password, Blocked / Maintenance Screen,
+  // Global Config, Notification Center & Super Admin Control Panel
+  // (Admin strictly enforced as tafteshok@gmail.com in both UI & RTDB Rules)
+  // =========================================================================
+  const authTabsEl = document.getElementById('auth_tabs');
+  const authTabLogin = document.getElementById('auth_tab_login');
+  const authTabSignup = document.getElementById('auth_tab_signup');
+  const signupForm = document.getElementById('signup_form');
+  const regNameInput = document.getElementById('reg_name');
+  const regEmailInput = document.getElementById('reg_email');
+  const regPassInput = document.getElementById('reg_pass');
+  const regPassConfirmInput = document.getElementById('reg_pass_confirm');
+  const regPinInput = document.getElementById('reg_pin');
+  const regBtn = document.getElementById('reg_btn');
+  const forgotPassBtn = document.getElementById('forgot_pass_btn');
+  const signupDisabledNotice = document.getElementById('signup_disabled_notice');
+  const authSubtitleEl = document.getElementById('auth_subtitle');
+
+  const blockedTitleEl = document.getElementById('blocked_title');
+  const blockedMsgEl = document.getElementById('blocked_message');
+  const blockedRefreshBtn = document.getElementById('blocked_refresh_btn');
+  const blockedLogoutBtn = document.getElementById('blocked_logout_btn');
+
+  const globalAnnBanner = document.getElementById('global_announcement_banner');
+  const globalAnnTitle = document.getElementById('global_announce_title');
+  const globalAnnBody = document.getElementById('global_announce_body');
+  const globalAnnLink = document.getElementById('global_announce_link');
+  const globalAnnClose = document.getElementById('global_announce_close');
+
+  const notifBtn = document.getElementById('notif_btn');
+  const notifBadge = document.getElementById('notif_badge');
+  const notifModal = document.getElementById('notif_modal');
+  const notifModalClose = document.getElementById('notif_modal_close');
+  const notifListEl = document.getElementById('notif_list');
+  const notifMarkAllBtn = document.getElementById('notif_mark_all_btn');
+
+  const openAdminPanelBtn = document.getElementById('open_admin_panel_btn');
+  const adminModal = document.getElementById('admin_modal');
+  const adminModalClose = document.getElementById('admin_modal_close');
+  const admUsersListEl = document.getElementById('adm_users_list');
+  const admUserSearch = document.getElementById('adm_user_search');
+  const admUserFilter = document.getElementById('adm_user_filter');
+  const admSelectAllUsers = document.getElementById('adm_select_all_users');
+  const admClearSelUsers = document.getElementById('adm_clear_sel_users');
+  const admPaySelectedShortcut = document.getElementById('adm_pay_selected_shortcut');
+  const admSelectedCount = document.getElementById('adm_selected_count');
+  const admPayoutSelCount = document.getElementById('adm_payout_sel_count');
+  const admUserModal = document.getElementById('adm_user_modal');
+  const admUmTitle = document.getElementById('adm_um_title');
+  const admUmBody = document.getElementById('adm_um_body');
+  const admUmClose = document.getElementById('adm_um_close');
+
+  const LS_READ_BC_PREFIX = 'hisaby_read_bc_v1_';
+  let currentAuthMode = 'login';
+  let annDismissedKey = '';
+  let personalNotifs = [];
+  let broadcastNotifs = [];
+  let currentNotifFilter = 'all';
+  let activeNotifRef = null;
+  let activeBroadcastRef = null;
+
+  let adminUsersCache = [];
+  let adminSelectedUids = new Set();
+  let adminUsersRef = null;
+  let adminPayoutsRef = null;
+  let adminPayoutsCache = [];
+  let adminPayoutMode = 'single';
+
+  function getLocalizedCompanyPaidTitle(lang) {
+    const l = lang || currentLang;
+    if (l === 'ar') return 'تم الدفع · من الشركة';
+    if (l === 'en') return 'Paid · By Company';
+    return 'پارەدراوە · لەلایەن کۆمپانیاوە';
+  }
+
+  function showBlockedScreen(kind, reason) {
+    if (!blockedScreenEl) return;
+    if (kind === 'maintenance') {
+      if (blockedTitleEl) blockedTitleEl.textContent = 'سیستەم لە دۆخی صیانەدایە';
+      if (blockedMsgEl) {
+        blockedMsgEl.textContent =
+          reason || appConfig.maintenanceMessage || 'تکایە کەمێکی تر دووبارە تاقیبکەرەوە.';
+      }
+    } else {
+      if (blockedTitleEl) blockedTitleEl.textContent = 'هەژمارەکەت بلۆککراوە';
+      if (blockedMsgEl) {
+        blockedMsgEl.textContent = reason
+          ? 'هۆکار: ' + reason
+          : 'دەستگەیشتن بە هەژمارەکەت لەلایەن ئەدمینەوە بە کاتی ڕاگیراوە.';
+      }
+    }
+    showScreen(blockedScreenEl);
+  }
+
+  function setAuthMode(mode) {
+    if (mode === 'signup' && (appConfig.hideSignup || !appConfig.registrationEnabled)) {
+      mode = 'login';
+    }
+    currentAuthMode = mode;
+    const isSignup = mode === 'signup';
+    if (authTabLogin) {
+      authTabLogin.classList.toggle('active', !isSignup);
+      authTabLogin.setAttribute('aria-selected', !isSignup ? 'true' : 'false');
+    }
+    if (authTabSignup) {
+      authTabSignup.classList.toggle('active', isSignup);
+      authTabSignup.setAttribute('aria-selected', isSignup ? 'true' : 'false');
+    }
+    loginForm.classList.toggle('hidden', isSignup);
+    if (signupForm) signupForm.classList.toggle('hidden', !isSignup);
+    if (authSubtitleEl) {
+      authSubtitleEl.textContent = isSignup
+        ? currentLang === 'ar'
+          ? 'أنشئ حساباً جديداً بسهولة'
+          : currentLang === 'en'
+          ? 'Create your new wallet account'
+          : 'هەژمارێکی نوێ دروست بکە بە ئاسانی'
+        : t('loginSubtitle');
+    }
+  }
+
+  function applyAppConfigToUi() {
+    const hideSignup = Boolean(appConfig.hideSignup);
+    const regOpen = appConfig.registrationEnabled !== false;
+
+    if (authTabsEl) authTabsEl.classList.toggle('hidden', hideSignup);
+    if (authTabSignup) authTabSignup.classList.toggle('hidden', hideSignup || !regOpen);
+    if (signupDisabledNotice) {
+      signupDisabledNotice.classList.toggle('hidden', hideSignup || regOpen);
+    }
+    if ((hideSignup || !regOpen) && currentAuthMode === 'signup') {
+      setAuthMode('login');
+    }
+
+    // Global announcement banner
+    if (globalAnnBanner) {
+      const annKey = (appConfig.announcementTitle || '') + '|' + (appConfig.announcementText || '');
+      const showAnn =
+        Boolean(appConfig.announcementEnabled) &&
+        Boolean((appConfig.announcementTitle || '').trim() || (appConfig.announcementText || '').trim()) &&
+        annDismissedKey !== annKey;
+      globalAnnBanner.classList.toggle('hidden', !showAnn);
+      if (showAnn) {
+        if (globalAnnTitle) globalAnnTitle.textContent = appConfig.announcementTitle || 'ئاگاداری';
+        if (globalAnnBody) globalAnnBody.textContent = appConfig.announcementText || '';
+        const safeUrl = safeHttpUrl(appConfig.announcementLink);
+        if (globalAnnLink) {
+          globalAnnLink.classList.toggle('hidden', !safeUrl);
+          if (safeUrl) globalAnnLink.href = safeUrl;
+        }
+      }
+    }
+
+    // Apply default USD rate when user hasn't typed a custom one
+    if (Number(appConfig.defaultUsdRate) > 0 && usdRateInput && !usdRateInput.dataset.userEdited) {
+      usdRateInput.value = formatMoney(appConfig.defaultUsdRate);
+      if (typeof calculateAllPrices === 'function') calculateAllPrices();
+    }
+
+    // Live maintenance check for already signed-in non-admins
+    if (currentUid && auth.currentUser && !isAdminUser(auth.currentUser)) {
+      if (appConfig.maintenanceMode && !mainScreen.classList.contains('hidden')) {
+        detachDbListeners();
+        stopPolling();
+        showBlockedScreen('maintenance', appConfig.maintenanceMessage);
+      }
+    }
+
+    // Sync Admin panel controls if open
+    syncAdminConfigInputs();
+  }
+
+  function startAppConfigListener() {
+    if (appConfigRef) return;
+    appConfigRef = db.ref('hisaby_config');
+    appConfigRef.on('value', (snap) => {
+      const v = snap.val();
+      if (v && typeof v === 'object') {
+        appConfig = Object.assign({}, appConfig, v);
+      }
+      applyAppConfigToUi();
+    }, () => {});
+  }
+
+  if (globalAnnClose) {
+    globalAnnClose.addEventListener('click', () => {
+      annDismissedKey = (appConfig.announcementTitle || '') + '|' + (appConfig.announcementText || '');
+      if (globalAnnBanner) globalAnnBanner.classList.add('hidden');
+    });
+  }
+  if (authTabLogin) authTabLogin.addEventListener('click', () => setAuthMode('login'));
+  if (authTabSignup) authTabSignup.addEventListener('click', () => setAuthMode('signup'));
+
+  if (forgotPassBtn) {
+    forgotPassBtn.addEventListener('click', async () => {
+      const email = (logEmail.value || '').trim();
+      if (!email) {
+        showToast('تکایە سەرەتا ئیمەیڵەکەت بنووسە لە خانەی ئیمەیڵ', 'error');
+        logEmail.focus();
+        return;
+      }
+      try {
+        await auth.sendPasswordResetEmail(email);
+        showToast('لینکی گۆڕینی پاسوۆرد نێردرا بۆ ' + email, 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'نەتوانرا لینک بنێردرێت', 'error');
+      }
+    });
+  }
+
+  if (signupForm) {
+    signupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (appConfig.hideSignup || !appConfig.registrationEnabled) {
+        showToast(t('signupDisabledMsg'), 'error');
+        return;
+      }
+      const name = (regNameInput.value || '').trim();
+      const email = (regEmailInput.value || '').trim();
+      const pass = regPassInput.value || '';
+      const pass2 = regPassConfirmInput.value || '';
+      const pin = normalizeDigits(regPinInput.value || '').replace(/\D/g, '');
+
+      if (name.length < 2) {
+        showToast('تکایە ناوی تەواو بنووسە', 'error');
+        regNameInput.focus();
+        return;
+      }
+      if (!email || !email.includes('@')) {
+        showToast('ئیمەیڵێکی دروست بنووسە', 'error');
+        regEmailInput.focus();
+        return;
+      }
+      if (pass.length < 6) {
+        showToast('پاسوۆرد دەبێت لایەنی کەم 6 پیت بێت', 'error');
+        regPassInput.focus();
+        return;
+      }
+      if (pass !== pass2) {
+        showToast('پاسوۆرد و دووبارەکردنەوە وەک یەک نین', 'error');
+        regPassConfirmInput.focus();
+        return;
+      }
+      if (pin.length !== 4) {
+        showToast('کۆدی PIN دەبێت 4 رقم بێت', 'error');
+        regPinInput.focus();
+        return;
+      }
+      if (!navigator.onLine) {
+        showToast('بۆ دروستکردنی هەژمار ئینتەرنێت پێویستە', 'error');
+        return;
+      }
+
+      regBtn.disabled = true;
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        const uid = cred.user.uid;
+        const allowedBonus = Math.min(100000, Math.max(0, Math.round(Number(appConfig.welcomeBonusIqd) || 0)));
+        const userPayload = {
+          name,
+          email: email.toLowerCase(),
+          para: allowedBonus,
+          PIN: pin,
+          role: email.toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user',
+          blocked: false,
+          transferFrozen: false,
+          trusted: false,
+          createdAt: Date.now(),
+        };
+        await withTimeout(db.ref('andam/' + uid).set(userPayload), 6000);
+        try {
+          await ensureUserTransferCode(uid, name);
+        } catch (_) {}
+        if (allowedBonus > 0) {
+          const k = makeRecordKey();
+          const now = new Date();
+          const dateStr = now.toLocaleDateString('en-GB') + ' | ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+          await db.ref('casher/' + k).set({
+            name: getLocalizedCompanyPaidTitle(currentLang) + ' · دیاری دەستپێک',
+            para: String(allowedBonus),
+            wasf: 'Welcome Bonus',
+            tarex: dateStr,
+            color: 'مضاف',
+            uid,
+            key: k,
+            isCompanyPayout: true,
+          }).catch(() => {});
+        }
+        try {
+          await cred.user.sendEmailVerification();
+        } catch (_) {}
+        regNameInput.value = '';
+        regEmailInput.value = '';
+        regPassInput.value = '';
+        regPassConfirmInput.value = '';
+        regPinInput.value = '';
+        showToast('هەژمارەکەت بە سەرکەوتوویی دروستکرا! بەستەری پشتڕاستکردنەوە نێردرا.', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'نەتوانرا هەژمار دروست بکرێت', 'error');
+      } finally {
+        regBtn.disabled = false;
+      }
+    });
+  }
+
+  if (blockedLogoutBtn) {
+    blockedLogoutBtn.addEventListener('click', () => {
+      auth.signOut().catch(() => {});
+    });
+  }
+  if (blockedRefreshBtn) {
+    blockedRefreshBtn.addEventListener('click', () => {
+      window.location.reload();
+    });
+  }
+
+  // ---------- Notification Center (Personal + Global Broadcasts) ----------
+  function getReadBroadcastIds(uid) {
+    if (!uid) return {};
+    return readJsonStorage(LS_READ_BC_PREFIX + uid, {}) || {};
+  }
+  function saveReadBroadcastIds(uid, map) {
+    if (!uid) return;
+    writeJsonStorage(LS_READ_BC_PREFIX + uid, map);
+  }
+  function getCombinedNotifications() {
+    const readBc = getReadBroadcastIds(currentUid);
+    const items = [];
+    personalNotifs.forEach((n) => {
+      items.push(Object.assign({}, n, { _scope: 'personal', read: Boolean(n.read) }));
+    });
+    broadcastNotifs.forEach((b) => {
+      items.push(Object.assign({}, b, { _scope: 'broadcast', read: Boolean(readBc[b.id]) }));
+    });
+    items.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    return items;
+  }
+  function updateNotifBadge() {
+    if (!notifBadge) return;
+    const unread = getCombinedNotifications().filter((n) => !n.read).length;
+    notifBadge.textContent = unread > 99 ? '99+' : String(unread);
+    notifBadge.classList.toggle('hidden', unread === 0);
+  }
+  function formatNotifTime(ts) {
+    const d = new Date(Number(ts) || Date.now());
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+  function renderNotifications() {
+    if (!notifListEl) return;
+    updateNotifBadge();
+    let items = getCombinedNotifications();
+    if (currentNotifFilter === 'payment') {
+      items = items.filter((n) => n.type === 'payment');
+    } else if (currentNotifFilter === 'alert') {
+      items = items.filter((n) => n.type !== 'payment');
+    }
+    if (!items.length) {
+      notifListEl.innerHTML = '<p class="empty-hint">هیچ ئاگادارکردنەوەیەک نییە.</p>';
+      return;
+    }
+    notifListEl.innerHTML = items
+      .map((n) => {
+        const isPay = n.type === 'payment';
+        const safeLink = safeHttpUrl(n.link);
+        const badge = isPay
+          ? '<span class="status-pill status-pill-ok">' + escapeHtml(getLocalizedCompanyPaidTitle(currentLang)) + '</span>'
+          : n._scope === 'broadcast'
+          ? '<span class="status-pill status-pill-blue">گشتی</span>'
+          : '<span class="status-pill">ئاگاداری</span>';
+        const title = isPay
+          ? escapeHtml(n.title || getLocalizedCompanyPaidTitle(currentLang))
+          : escapeHtml(n.title || 'ئاگاداری');
+        const body = escapeHtml(n.body || '');
+        const amtLine =
+          isPay && Number(n.amount) > 0
+            ? '<div style="font-weight:900;color:#047857;font-size:0.9rem" dir="ltr">+' + formatIqd(n.amount) + '</div>'
+            : '';
+        return (
+          '<div class="notif-item' +
+          (n.read ? '' : ' is-unread') +
+          (isPay ? ' is-payment' : '') +
+          '">' +
+          '<div class="notif-item-head">' +
+          '<span class="notif-item-title">' + title + '</span>' +
+          badge +
+          '</div>' +
+          amtLine +
+          (body ? '<p class="notif-item-desc">' + body + '</p>' : '') +
+          '<div class="notif-item-foot">' +
+          '<span class="notif-item-time">' + escapeHtml(formatNotifTime(n.createdAt)) + '</span>' +
+          (safeLink
+            ? '<a class="notif-item-link" href="' + escapeHtml(safeLink) + '" target="_blank" rel="noopener noreferrer">کردنەوەی لینک</a>'
+            : '') +
+          '</div></div>'
+        );
+      })
+      .join('');
+  }
+  function attachNotificationListeners(uid) {
+    detachNotificationListeners();
+    if (!uid) return;
+    activeNotifRef = db.ref('hisaby_notifications/' + uid);
+    activeNotifRef.on('value', (snap) => {
+      const list = [];
+      snap.forEach((ch) => {
+        const v = ch.val();
+        if (v && typeof v === 'object') {
+          list.push(Object.assign({ id: ch.key }, v));
+        }
+      });
+      personalNotifs = list;
+      renderNotifications();
+    }, () => {});
+    activeBroadcastRef = db.ref('hisaby_broadcasts');
+    activeBroadcastRef.on('value', (snap) => {
+      const list = [];
+      snap.forEach((ch) => {
+        const v = ch.val();
+        if (v && typeof v === 'object') {
+          list.push(Object.assign({ id: ch.key }, v));
+        }
+      });
+      broadcastNotifs = list;
+      renderNotifications();
+    }, () => {});
+  }
+  function detachNotificationListeners() {
+    if (activeNotifRef) {
+      activeNotifRef.off();
+      activeNotifRef = null;
+    }
+    if (activeBroadcastRef) {
+      activeBroadcastRef.off();
+      activeBroadcastRef = null;
+    }
+  }
+  if (notifBtn && notifModal) {
+    notifBtn.addEventListener('click', () => {
+      renderNotifications();
+      notifModal.classList.remove('hidden');
+    });
+  }
+  if (notifModalClose && notifModal) {
+    notifModalClose.addEventListener('click', () => notifModal.classList.add('hidden'));
+  }
+  if (notifModal) {
+    notifModal.addEventListener('click', (e) => {
+      if (e.target === notifModal) notifModal.classList.add('hidden');
+    });
+    notifModal.querySelectorAll('[data-notif-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentNotifFilter = btn.dataset.notifFilter || 'all';
+        notifModal.querySelectorAll('[data-notif-filter]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        renderNotifications();
+      });
+    });
+  }
+  if (notifMarkAllBtn) {
+    notifMarkAllBtn.addEventListener('click', async () => {
+      if (!currentUid) return;
+      const readBc = getReadBroadcastIds(currentUid);
+      broadcastNotifs.forEach((b) => { readBc[b.id] = true; });
+      saveReadBroadcastIds(currentUid, readBc);
+      const updates = {};
+      personalNotifs.forEach((n) => {
+        if (!n.read) updates[n.id + '/read'] = true;
+      });
+      if (Object.keys(updates).length) {
+        await db.ref('hisaby_notifications/' + currentUid).update(updates).catch(() => {});
+      }
+      renderNotifications();
+      showToast('هەموو ئاگادارکردنەوەکان وەک خوێندراو دیاریکران', 'success');
+    });
+  }
+
+  // ---------- Auto-comma binding for .money-auto inputs ----------
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('money-auto')) {
+      const fmt = formatMoneyInputStr(el.value);
+      if (fmt !== el.value) el.value = fmt;
+      if (el.id === 'adm_payout_amount') updateAdminPayoutPreview();
+    }
+  });
+
+  // ---------- Full-Screen Super Admin Control Panel ----------
+  function ensureAdminAuth() {
+    if (!isAdminUser(auth.currentUser)) {
+      showToast('تەنها سووپەر ئەدمین دەتوانێت ئەم کردارە بکات', 'error');
+      return false;
+    }
+    return true;
+  }
+
+  function logAdminAudit(action, detail) {
+    if (!ensureAdminAuth()) return;
+    const id = 'ad_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    db.ref('hisaby_audit/' + id).set({
+      id,
+      action,
+      detail: String(detail || ''),
+      actor: ADMIN_EMAIL,
+      createdAt: Date.now(),
+    }).catch(() => {});
+  }
+
+  function syncAdminConfigInputs() {
+    const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val == null ? '' : String(val); };
+    setChk('adm_quick_reg', appConfig.registrationEnabled !== false);
+    setChk('adm_quick_hide_signup', appConfig.hideSignup);
+    setChk('adm_quick_maint', appConfig.maintenanceMode);
+    setChk('adm_quick_transfers', appConfig.transfersEnabled !== false);
+    setChk('adm_cfg_reg_enabled', appConfig.registrationEnabled !== false);
+    setChk('adm_cfg_hide_signup', appConfig.hideSignup);
+    setChk('adm_cfg_maint_mode', appConfig.maintenanceMode);
+    setVal('adm_cfg_maint_msg', appConfig.maintenanceMessage || '');
+    setChk('adm_cfg_ann_enabled', appConfig.announcementEnabled);
+    setVal('adm_cfg_ann_title', appConfig.announcementTitle || '');
+    setVal('adm_cfg_ann_text', appConfig.announcementText || '');
+    setVal('adm_cfg_ann_link', appConfig.announcementLink || '');
+    setChk('adm_cfg_transfers_enabled', appConfig.transfersEnabled !== false);
+    setVal('adm_cfg_min_transfer', formatMoney(appConfig.minTransferIqd || 0));
+    setVal('adm_cfg_max_transfer', formatMoney(appConfig.maxTransferIqd || 0));
+    setVal('adm_cfg_welcome_bonus', formatMoney(appConfig.welcomeBonusIqd || 0));
+    setVal('adm_cfg_usd_rate', formatMoney(appConfig.defaultUsdRate || 168600));
+    setVal('adm_cfg_min_version', appConfig.minVersion || '');
+    setVal('adm_cfg_update_msg', appConfig.updateMessage || '');
+    setVal('adm_cfg_update_link', appConfig.updateLink || '');
+  }
+
+  function updateAdminStats() {
+    const total = adminUsersCache.length;
+    const blocked = adminUsersCache.filter((u) => u.blocked).length;
+    const active = total - blocked;
+    const liquidity = adminUsersCache.reduce((sum, u) => sum + (Number(u.para) || 0), 0);
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('adm_stat_total', String(total));
+    setTxt('adm_stat_active', String(active));
+    setTxt('adm_stat_blocked', String(blocked));
+    setTxt('adm_stat_liquidity', formatIqd(liquidity));
+  }
+
+  function getFilteredAdminUsers() {
+    const q = String((admUserSearch && admUserSearch.value) || '').trim().toLowerCase();
+    const f = (admUserFilter && admUserFilter.value) || 'all';
+    return adminUsersCache.filter((u) => {
+      if (f === 'active' && u.blocked) return false;
+      if (f === 'blocked' && !u.blocked) return false;
+      if (f === 'frozen' && !u.transferFrozen) return false;
+      if (f === 'trusted' && !u.trusted) return false;
+      if (f === 'hasBalance' && (Number(u.para) || 0) <= 0) return false;
+      if (!q) return true;
+      return (
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.transferCode || '').includes(q) ||
+        String(u.uid || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  function syncAdminSelCounts() {
+    const c = adminSelectedUids.size;
+    if (admSelectedCount) admSelectedCount.textContent = String(c);
+    if (admPayoutSelCount) admPayoutSelCount.textContent = String(c);
+    updateAdminPayoutPreview();
+  }
+
+  function populatePayoutSingleSelect() {
+    const sel = document.getElementById('adm_payout_single_user');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = adminUsersCache
+      .map(
+        (u) =>
+          '<option value="' +
+          escapeHtml(u.uid) +
+          '">' +
+          escapeHtml((u.name || 'بەکارهێنەر') + ' — ' + formatIqd(u.para || 0)) +
+          '</option>'
+      )
+      .join('');
+    if (prev && adminUsersCache.some((u) => u.uid === prev)) sel.value = prev;
+  }
+
+  function getPayoutTargetUsers() {
+    if (adminPayoutMode === 'all') {
+      return adminUsersCache.filter((u) => !u.blocked);
+    }
+    if (adminPayoutMode === 'selected') {
+      return adminUsersCache.filter((u) => adminSelectedUids.has(u.uid));
+    }
+    const sel = document.getElementById('adm_payout_single_user');
+    const uid = sel ? sel.value : '';
+    const u = adminUsersCache.find((x) => x.uid === uid);
+    return u ? [u] : [];
+  }
+
+  function updateAdminPayoutPreview() {
+    const prevEl = document.getElementById('adm_payout_preview');
+    const amtEl = document.getElementById('adm_payout_amount');
+    if (!prevEl) return;
+    const targets = getPayoutTargetUsers();
+    const amt = Math.max(0, Math.round(parseMoney(amtEl ? amtEl.value : '0')));
+    prevEl.textContent =
+      'وەرگران: ' + targets.length + ' • کۆی گشتی: ' + formatIqd(targets.length * amt);
+  }
+
+  function renderAdminUsers() {
+    if (!admUsersListEl) return;
+    updateAdminStats();
+    populatePayoutSingleSelect();
+    syncAdminSelCounts();
+    const list = getFilteredAdminUsers();
+    if (!list.length) {
+      admUsersListEl.innerHTML = '<p class="empty-hint">هیچ یوزەرێک نەدۆزرایەوە.</p>';
+      return;
+    }
+    admUsersListEl.innerHTML = list
+      .map((u) => {
+        const isSelfAdmin = String(u.email || '').toLowerCase() === ADMIN_EMAIL;
+        const checked = adminSelectedUids.has(u.uid) ? 'checked' : '';
+        const badges = [
+          isSelfAdmin ? '<span class="status-pill status-pill-blue">سووپەر ئەدمین</span>' : '',
+          u.blocked ? '<span class="status-pill status-pill-bad">بلۆککراو</span>' : '',
+          u.transferFrozen ? '<span class="status-pill status-pill-warn">حوالە بەستراوە</span>' : '',
+          u.trusted ? '<span class="status-pill status-pill-ok">متمانەپێکراو</span>' : '',
+        ].join('');
+        return (
+          '<div class="admin-user-card' + (u.blocked ? ' is-blocked' : '') + '" data-uid="' + escapeHtml(u.uid) + '">' +
+          '<div class="admin-user-top">' +
+          '<div class="admin-user-id-wrap">' +
+          '<input type="checkbox" class="admin-user-cb" data-adm-cb="' + escapeHtml(u.uid) + '" ' + checked + ' />' +
+          '<div class="admin-user-meta">' +
+          '<div class="admin-user-name">' + escapeHtml(u.name || 'بەکارهێنەر') + '</div>' +
+          '<div class="admin-user-sub" dir="ltr">' + escapeHtml(u.email || u.uid) + (u.transferCode ? ' · ' + escapeHtml(formatTransferCode(u.transferCode)) : '') + '</div>' +
+          '</div></div>' +
+          '<div class="admin-user-bal" dir="ltr">' + formatIqd(u.para || 0) + '</div>' +
+          '</div>' +
+          (badges ? '<div class="admin-user-badges">' + badges + '</div>' : '') +
+          (u.adminNote ? '<div class="admin-user-sub">تێبینی ئەدمین: ' + escapeHtml(u.adminNote) + '</div>' : '') +
+          '<div class="admin-user-actions">' +
+          '<button type="button" class="btn-mini-pill is-blue" data-adm-act="manage" data-uid="' + escapeHtml(u.uid) + '">کۆنترۆڵی تەواو</button>' +
+          '<button type="button" class="btn-mini-pill is-ok" data-adm-act="balance" data-uid="' + escapeHtml(u.uid) + '">باڵانس +/-</button>' +
+          '<button type="button" class="btn-mini-pill" data-adm-act="notify" data-uid="' + escapeHtml(u.uid) + '">ئاگاداری</button>' +
+          (!isSelfAdmin
+            ? '<button type="button" class="btn-mini-pill ' + (u.blocked ? 'is-ok' : 'is-bad') + '" data-adm-act="block" data-uid="' + escapeHtml(u.uid) + '">' + (u.blocked ? 'لابردنی بلۆک' : 'بلۆککردن') + '</button>'
+            : '') +
+          '</div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function renderAdminPayoutHistory() {
+    const el = document.getElementById('adm_payouts_history');
+    if (!el) return;
+    if (!adminPayoutsCache.length) {
+      el.innerHTML = '<p class="empty-hint">هێشتا هیچ پارەدانێک نییە.</p>';
+      return;
+    }
+    el.innerHTML = adminPayoutsCache
+      .slice(0, 30)
+      .map(
+        (p) =>
+          '<div class="admin-hist-row">' +
+          '<div><strong>' + escapeHtml(p.note || 'پارەدانی کۆمپانیا') + '</strong>' +
+          '<div class="admin-user-sub">' + escapeHtml(formatNotifTime(p.createdAt)) + ' · وەرگران: ' + escapeHtml(String(p.recipientCount || 1)) + '</div></div>' +
+          '<strong style="color:#047857" dir="ltr">' + formatIqd(p.totalAmount || 0) + '</strong>' +
+          '</div>'
+      )
+      .join('');
+  }
+
+  function openAdminUserActionModal(uid, section) {
+    if (!ensureAdminAuth() || !admUserModal || !admUmBody) return;
+    const u = adminUsersCache.find((x) => x.uid === uid);
+    if (!u) return;
+    const isSelfAdmin = String(u.email || '').toLowerCase() === ADMIN_EMAIL;
+    if (admUmTitle) admUmTitle.textContent = (u.name || 'یوزەر') + ' · کۆنترۆڵ';
+
+    admUmBody.innerHTML =
+      '<div class="settings-info-box">' +
+      '<div class="settings-kv"><span>ئیمەیڵ:</span><strong dir="ltr">' + escapeHtml(u.email || '—') + '</strong></div>' +
+      '<div class="settings-kv"><span>باڵانسی ئێستا:</span><strong dir="ltr">' + formatIqd(u.para || 0) + '</strong></div>' +
+      '<div class="settings-kv"><span>١٢ رقم:</span><strong dir="ltr">' + escapeHtml(u.transferCode ? formatTransferCode(u.transferCode) : '—') + '</strong></div>' +
+      '</div>' +
+
+      '<div class="admin-cfg-block"><div class="settings-sub-title">گۆڕینی باڵانس (زیادکردن / کەمکردن / دیاریکردن)</div>' +
+      '<div class="ocr-form-grid">' +
+      '<select id="um_bal_mode" class="settings-select"><option value="add">زیادکردن (+)</option><option value="sub">کەمکردن (-)</option><option value="set">دیاریکردنی ڕاستەوخۆ</option></select>' +
+      '<input type="text" id="um_bal_amt" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="بڕی پارە" />' +
+      '</div>' +
+      '<input type="text" id="um_bal_note" class="ocr-input" placeholder="هۆکار / تێبینی (دەچێتە ناو وەسڵ)" />' +
+      '<button type="button" id="um_bal_save" class="btn-ocr-gold">جێبەجێکردنی باڵانس</button></div>' +
+
+      '<div class="admin-cfg-block"><div class="settings-sub-title">دەستکاریکردنی ناو، PIN و تێبینی تایبەت</div>' +
+      '<input type="text" id="um_name" class="ocr-input" value="' + escapeHtml(u.name || '') + '" placeholder="ناوی یوزەر" />' +
+      '<input type="text" id="um_pin" class="ocr-input" maxlength="4" inputmode="numeric" dir="ltr" placeholder="PINـی نوێ (4 رقم — بۆش بهێڵەرەوە ئەگەر ناگۆڕی)" />' +
+      '<input type="text" id="um_note" class="ocr-input" value="' + escapeHtml(u.adminNote || '') + '" placeholder="تێبینی نهێنی ئەدمین" />' +
+      '<label class="settings-row settings-toggle-row"><div><strong>متمانەپێکراو (Trusted Badge)</strong></div><input type="checkbox" id="um_trusted" ' + (u.trusted ? 'checked' : '') + ' /></label>' +
+      '<label class="settings-row settings-toggle-row"><div><strong>بەستنی حوالەی ١٢ رقم (Freeze Transfers)</strong></div><input type="checkbox" id="um_frozen" ' + (u.transferFrozen ? 'checked' : '') + ' ' + (isSelfAdmin ? 'disabled' : '') + ' /></label>' +
+      '<label class="settings-row settings-toggle-row"><div><strong>بلۆککردنی هەژمار</strong></div><input type="checkbox" id="um_blocked" ' + (u.blocked ? 'checked' : '') + ' ' + (isSelfAdmin ? 'disabled' : '') + ' /></label>' +
+      '<input type="text" id="um_block_reason" class="ocr-input" value="' + escapeHtml(u.blockReason || '') + '" placeholder="هۆکاری بلۆککردن (ئەگەر بلۆککرا)" />' +
+      '<button type="button" id="um_profile_save" class="btn-ocr-gold">پاشەکەوتکردنی زانیارییەکان</button></div>' +
+
+      '<div class="admin-cfg-block"><div class="settings-sub-title">ناردنی ئاگاداری تایبەت بۆ ئەم یوزەرە</div>' +
+      '<input type="text" id="um_nt_title" class="ocr-input" placeholder="سەردێڕ (Title)" />' +
+      '<textarea id="um_nt_body" class="ocr-input admin-textarea" placeholder="وەسف..." rows="2"></textarea>' +
+      '<input type="url" id="um_nt_link" class="ocr-input" dir="ltr" placeholder="بەستەر (ئارەزوومەندانە): https://..." />' +
+      '<button type="button" id="um_nt_send" class="btn-ocr-secondary">ناردنی ئاگاداری</button></div>' +
+
+      '<div class="admin-cfg-block"><div class="admin-user-actions">' +
+      (!isSelfAdmin ? '<button type="button" id="um_force_logout" class="btn-mini-pill is-bad">دەرکردنی خێرا (Force Logout)</button>' : '') +
+      '<button type="button" id="um_view_txs" class="btn-mini-pill is-blue">بینینی دوایین مامەڵەکان</button>' +
+      '</div><div id="um_tx_box" class="admin-history-list"></div></div>';
+
+    admUserModal.classList.remove('hidden');
+
+    const balSave = document.getElementById('um_bal_save');
+    if (balSave) {
+      balSave.addEventListener('click', async () => {
+        if (!ensureAdminAuth()) return;
+        const mode = document.getElementById('um_bal_mode').value;
+        const amt = Math.round(parseMoney(document.getElementById('um_bal_amt').value));
+        const note = document.getElementById('um_bal_note').value.trim();
+        if (!Number.isFinite(amt) || amt < 0 || (mode !== 'set' && amt <= 0)) {
+          showToast('تکایە بڕی پارەی دروست بنووسە', 'error');
+          return;
+        }
+        balSave.disabled = true;
+        try {
+          if (mode === 'add') {
+            await sendCompanyPayoutToUsers([u], amt, note || 'زیادکردن لەلایەن ئەدمینەوە', '');
+          } else if (mode === 'sub') {
+            await db.ref('andam/' + u.uid + '/para').transaction((curr) => Math.max(0, (Number(curr) || 0) - amt));
+            const k = makeRecordKey();
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-GB') + ' | ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+            await db.ref('casher/' + k).set({
+              name: 'کەمکردنەوە لەلایەن ئەدمینەوە',
+              para: String(amt),
+              wasf: note || 'ڕێکخستنی باڵانس',
+              tarex: dateStr,
+              color: 'سحب',
+              uid: u.uid,
+              key: k,
+              isCompanyPayout: true,
+            });
+            logAdminAudit('balance_sub', u.uid + ' -' + amt);
+            showToast('باڵانس بە سەرکەوتوویی کەمکرایەوە', 'success');
+          } else {
+            await db.ref('andam/' + u.uid + '/para').set(amt);
+            logAdminAudit('balance_set', u.uid + ' =' + amt);
+            showToast('باڵانس نوێکرایەوە', 'success');
+          }
+          admUserModal.classList.add('hidden');
+        } catch (err) {
+          showToast((err && err.message) || 'هەڵە لە گۆڕینی باڵانس', 'error');
+        } finally {
+          balSave.disabled = false;
+        }
+      });
+    }
+
+    const profSave = document.getElementById('um_profile_save');
+    if (profSave) {
+      profSave.addEventListener('click', async () => {
+        if (!ensureAdminAuth()) return;
+        const newName = document.getElementById('um_name').value.trim();
+        const newPin = normalizeDigits(document.getElementById('um_pin').value).replace(/\D/g, '');
+        const newNote = document.getElementById('um_note').value.trim();
+        const updates = {
+          adminNote: newNote,
+          trusted: document.getElementById('um_trusted').checked,
+        };
+        if (newName) updates.name = newName;
+        if (newPin) {
+          if (newPin.length !== 4) {
+            showToast('PIN دەبێت 4 رقم بێت', 'error');
+            return;
+          }
+          updates.PIN = newPin;
+        }
+        if (!isSelfAdmin) {
+          updates.transferFrozen = document.getElementById('um_frozen').checked;
+          updates.blocked = document.getElementById('um_blocked').checked;
+          updates.blockReason = document.getElementById('um_block_reason').value.trim();
+        }
+        try {
+          await db.ref('andam/' + u.uid).update(updates);
+          if (newName && u.transferCode) {
+            await db.ref('transfer_directory/' + u.transferCode + '/name').set(newName).catch(() => {});
+          }
+          logAdminAudit('user_update', u.uid);
+          showToast('گۆڕانکارییەکانی یوزەر پاشەکەوتکران', 'success');
+          admUserModal.classList.add('hidden');
+        } catch (err) {
+          showToast((err && err.message) || 'هەڵە لە پاشەکەوتکردن', 'error');
+        }
+      });
+    }
+
+    const ntSend = document.getElementById('um_nt_send');
+    if (ntSend) {
+      ntSend.addEventListener('click', async () => {
+        if (!ensureAdminAuth()) return;
+        const title = document.getElementById('um_nt_title').value.trim();
+        const body = document.getElementById('um_nt_body').value.trim();
+        const rawLink = document.getElementById('um_nt_link').value.trim();
+        const safeLink = safeHttpUrl(rawLink);
+        if (!title) {
+          showToast('سەردێڕی ئاگاداری بنووسە', 'error');
+          return;
+        }
+        if (rawLink && !safeLink) {
+          showToast('بەستەر دەبێت بە https:// یان http:// دەستپێبکات', 'error');
+          return;
+        }
+        const id = 'nt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        await db.ref('hisaby_notifications/' + u.uid + '/' + id).set({
+          id,
+          type: 'alert',
+          title,
+          body,
+          link: safeLink,
+          read: false,
+          createdAt: Date.now(),
+        });
+        logAdminAudit('direct_notif', u.uid + ' ' + title);
+        showToast('ئاگاداری نێردرا بۆ ' + (u.name || 'یوزەر'), 'success');
+        document.getElementById('um_nt_title').value = '';
+        document.getElementById('um_nt_body').value = '';
+        document.getElementById('um_nt_link').value = '';
+      });
+    }
+
+    const flBtn = document.getElementById('um_force_logout');
+    if (flBtn) {
+      flBtn.addEventListener('click', async () => {
+        if (!ensureAdminAuth()) return;
+        await db.ref('andam/' + u.uid + '/forceLogoutAt').set(Date.now());
+        logAdminAudit('force_logout', u.uid);
+        showToast('فەرمانی چوونەدەرەوە نێردرا بۆ یوزەرەکە', 'success');
+      });
+    }
+
+    const txBtn = document.getElementById('um_view_txs');
+    if (txBtn) {
+      txBtn.addEventListener('click', async () => {
+        const box = document.getElementById('um_tx_box');
+        if (!box) return;
+        box.innerHTML = '<p class="empty-hint">خەریکی هێنانی مامەڵەکانە...</p>';
+        try {
+          const snap = await db.ref('casher').orderByChild('uid').equalTo(u.uid).once('value');
+          const rows = [];
+          snap.forEach((ch) => {
+            const v = ch.val();
+            if (v) rows.push(v);
+          });
+          rows.reverse();
+          box.innerHTML = rows.length
+            ? rows.slice(0, 12).map((r) =>
+                '<div class="admin-hist-row"><div><strong>' + escapeHtml(r.name || 'مامەڵە') + '</strong><div class="admin-user-sub">' + escapeHtml(r.tarex || '') + '</div></div><strong style="color:' + (r.color === 'مضاف' ? '#047857' : '#dc2626') + '" dir="ltr">' + (r.color === 'مضاف' ? '+' : '-') + formatIqd(parseMoney(r.para)) + '</strong></div>'
+              ).join('')
+            : '<p class="empty-hint">هیچ مامەڵەیەک نییە.</p>';
+        } catch (_) {
+          box.innerHTML = '<p class="empty-hint">کێشە لە خوێندنەوەی مامەڵەکان.</p>';
+        }
+      });
+    }
+
+    if (section === 'balance') {
+      const inp = document.getElementById('um_bal_amt');
+      if (inp) setTimeout(() => inp.focus(), 60);
+    } else if (section === 'notify') {
+      const inp = document.getElementById('um_nt_title');
+      if (inp) setTimeout(() => inp.focus(), 60);
+    }
+  }
+
+  async function sendCompanyPayoutToUsers(targets, amount, note, rawLink) {
+    if (!ensureAdminAuth()) return;
+    const safeLink = safeHttpUrl(rawLink);
+    const amt = Math.round(Number(amount) || 0);
+    if (!targets.length || amt <= 0) {
+      showToast('وەرگر و بڕی پارە دیاری بکە', 'error');
+      return;
+    }
+    if (rawLink && !safeLink) {
+      showToast('بەستەر دەبێت بە https:// یان http:// دەستپێبکات', 'error');
+      return;
+    }
+    const refId = 'CO-' + Date.now().toString().slice(-8) + '-' + Math.floor(10 + Math.random() * 89);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('en-GB') + ' | ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const paidTitle = getLocalizedCompanyPaidTitle(currentLang);
+    const desc = note ? note + ' · ' + refId : 'پارەدان لەلایەن کۆمپانیاوە · ' + refId;
+
+    for (const u of targets) {
+      await db.ref('andam/' + u.uid + '/para').transaction((curr) => (Number(curr) || 0) + amt);
+      const txKey = makeRecordKey();
+      const ntId = 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      await Promise.all([
+        db.ref('casher/' + txKey).set({
+          name: paidTitle,
+          para: String(amt),
+          wasf: desc,
+          tarex: dateStr,
+          color: 'مضاف',
+          uid: u.uid,
+          key: txKey,
+          payoutRef: refId,
+          isCompanyPayout: true,
+        }),
+        db.ref('hisaby_notifications/' + u.uid + '/' + ntId).set({
+          id: ntId,
+          type: 'payment',
+          title: paidTitle,
+          body: note || 'پارە بە سەرکەوتوویی خرایە سەر هەژمارەکەت لە ڕێگەی ئەپەوە.',
+          amount: amt,
+          link: safeLink,
+          refId,
+          read: false,
+          createdAt: Date.now(),
+        }),
+      ]);
+    }
+    await db.ref('hisaby_payouts/' + refId).set({
+      refId,
+      amountPerUser: amt,
+      totalAmount: amt * targets.length,
+      recipientCount: targets.length,
+      recipientUids: targets.map((t) => t.uid),
+      note: note || paidTitle,
+      link: safeLink,
+      createdBy: ADMIN_EMAIL,
+      createdAt: Date.now(),
+    });
+    logAdminAudit('company_payout', refId + ' x' + targets.length + ' =' + amt * targets.length);
+  }
+
+  function switchAdminTab(tab) {
+    if (!adminModal) return;
+    adminModal.querySelectorAll('[data-admin-tab]').forEach((b) => {
+      const act = b.dataset.adminTab === tab;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+    ['overview', 'users', 'app', 'payouts'].forEach((name) => {
+      const pane = document.getElementById('admin_pane_' + name);
+      if (pane) pane.classList.toggle('hidden', name !== tab);
+    });
+    if (tab === 'payouts') updateAdminPayoutPreview();
+  }
+
+  function openAdminPanel() {
+    if (!ensureAdminAuth() || !adminModal) return;
+    if (settingsModal) settingsModal.classList.add('hidden');
+    syncAdminConfigInputs();
+    adminModal.classList.remove('hidden');
+
+    if (!adminUsersRef) {
+      adminUsersRef = db.ref('andam');
+      adminUsersRef.on('value', (snap) => {
+        const list = [];
+        snap.forEach((ch) => {
+          const v = ch.val();
+          if (v && typeof v === 'object') {
+            list.push(Object.assign({ uid: ch.key }, v));
+          }
+        });
+        list.sort((a, b) => (Number(b.para) || 0) - (Number(a.para) || 0));
+        adminUsersCache = list;
+        renderAdminUsers();
+      }, (err) => {
+        if (admUsersListEl) {
+          admUsersListEl.innerHTML =
+            '<p class="empty-hint">' +
+            (err && err.code === 'PERMISSION_DENIED'
+              ? 'ڕێسای داتابەیس ڕێگە بە خوێندنەوەی ئەدمین نادات — تکایە فایلەکەی firebase-database.rules.json پەبلش بکە.'
+              : 'کێشە لە خوێندنەوەی یوزەرەکان.') +
+            '</p>';
+        }
+      });
+    }
+    if (!adminPayoutsRef) {
+      adminPayoutsRef = db.ref('hisaby_payouts');
+      adminPayoutsRef.on('value', (snap) => {
+        const list = [];
+        snap.forEach((ch) => {
+          const v = ch.val();
+          if (v && typeof v === 'object') list.push(Object.assign({ id: ch.key }, v));
+        });
+        list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        adminPayoutsCache = list;
+        renderAdminPayoutHistory();
+      }, () => {});
+    }
+  }
+
+  if (openAdminPanelBtn) openAdminPanelBtn.addEventListener('click', openAdminPanel);
+  if (adminModalClose && adminModal) adminModalClose.addEventListener('click', () => adminModal.classList.add('hidden'));
+  if (adminModal) {
+    adminModal.addEventListener('click', (e) => {
+      if (e.target === adminModal) adminModal.classList.add('hidden');
+    });
+    adminModal.querySelectorAll('[data-admin-tab]').forEach((b) => {
+      b.addEventListener('click', () => switchAdminTab(b.dataset.adminTab));
+    });
+    adminModal.querySelectorAll('[data-payout-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        adminPayoutMode = b.dataset.payoutMode || 'single';
+        adminModal.querySelectorAll('[data-payout-mode]').forEach((x) => x.classList.toggle('active', x === b));
+        const wrap = document.getElementById('adm_payout_single_wrap');
+        if (wrap) wrap.classList.toggle('hidden', adminPayoutMode !== 'single');
+        updateAdminPayoutPreview();
+      });
+    });
+  }
+  if (admUmClose && admUserModal) admUmClose.addEventListener('click', () => admUserModal.classList.add('hidden'));
+  if (admUserModal) admUserModal.addEventListener('click', (e) => { if (e.target === admUserModal) admUserModal.classList.add('hidden'); });
+  if (admUserSearch) admUserSearch.addEventListener('input', renderAdminUsers);
+  if (admUserFilter) admUserFilter.addEventListener('change', renderAdminUsers);
+  if (admSelectAllUsers) {
+    admSelectAllUsers.addEventListener('click', () => {
+      getFilteredAdminUsers().forEach((u) => adminSelectedUids.add(u.uid));
+      renderAdminUsers();
+    });
+  }
+  if (admClearSelUsers) {
+    admClearSelUsers.addEventListener('click', () => {
+      adminSelectedUids.clear();
+      renderAdminUsers();
+    });
+  }
+  if (admPaySelectedShortcut) {
+    admPaySelectedShortcut.addEventListener('click', () => {
+      adminPayoutMode = 'selected';
+      if (adminModal) {
+        adminModal.querySelectorAll('[data-payout-mode]').forEach((x) => x.classList.toggle('active', x.dataset.payoutMode === 'selected'));
+      }
+      const wrap = document.getElementById('adm_payout_single_wrap');
+      if (wrap) wrap.classList.add('hidden');
+      switchAdminTab('payouts');
+    });
+  }
+  if (admUsersListEl) {
+    admUsersListEl.addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-adm-cb]');
+      if (!cb) return;
+      if (cb.checked) adminSelectedUids.add(cb.dataset.admCb);
+      else adminSelectedUids.delete(cb.dataset.admCb);
+      syncAdminSelCounts();
+    });
+    admUsersListEl.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-adm-act]');
+      if (!btn || !ensureAdminAuth()) return;
+      const uid = btn.dataset.uid;
+      const act = btn.dataset.admAct;
+      const u = adminUsersCache.find((x) => x.uid === uid);
+      if (!u) return;
+      if (act === 'block') {
+        const nextBlocked = !u.blocked;
+        await db.ref('andam/' + uid).update({ blocked: nextBlocked });
+        logAdminAudit(nextBlocked ? 'user_block' : 'user_unblock', uid);
+        showToast(nextBlocked ? 'یوزەر بلۆککرا' : 'بلۆکی یوزەر لابرا', 'success');
+      } else if (act === 'balance') {
+        openAdminUserActionModal(uid, 'balance');
+      } else if (act === 'notify') {
+        openAdminUserActionModal(uid, 'notify');
+      } else {
+        openAdminUserActionModal(uid, 'manage');
+      }
+    });
+  }
+
+  // Quick toggle bindings
+  [
+    ['adm_quick_reg', 'registrationEnabled'],
+    ['adm_quick_hide_signup', 'hideSignup'],
+    ['adm_quick_maint', 'maintenanceMode'],
+    ['adm_quick_transfers', 'transfersEnabled'],
+  ].forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', async () => {
+      if (!ensureAdminAuth()) { el.checked = Boolean(appConfig[key]); return; }
+      await db.ref('hisaby_config/' + key).set(Boolean(el.checked));
+      logAdminAudit('cfg_toggle', key + '=' + el.checked);
+      showToast('ڕێکخستنەکە نوێکرایەوە', 'success');
+    });
+  });
+
+  const admSaveAppCfgBtn = document.getElementById('adm_save_app_cfg_btn');
+  if (admSaveAppCfgBtn) {
+    admSaveAppCfgBtn.addEventListener('click', async () => {
+      if (!ensureAdminAuth()) return;
+      const annLinkRaw = (document.getElementById('adm_cfg_ann_link').value || '').trim();
+      const updLinkRaw = (document.getElementById('adm_cfg_update_link').value || '').trim();
+      const annLink = safeHttpUrl(annLinkRaw);
+      const updLink = safeHttpUrl(updLinkRaw);
+      if ((annLinkRaw && !annLink) || (updLinkRaw && !updLink)) {
+        showToast('بەستەرەکان دەبێت بە https:// یان http:// دەستپێبکەن', 'error');
+        return;
+      }
+      const nextCfg = {
+        registrationEnabled: document.getElementById('adm_cfg_reg_enabled').checked,
+        hideSignup: document.getElementById('adm_cfg_hide_signup').checked,
+        maintenanceMode: document.getElementById('adm_cfg_maint_mode').checked,
+        maintenanceMessage: document.getElementById('adm_cfg_maint_msg').value.trim(),
+        announcementEnabled: document.getElementById('adm_cfg_ann_enabled').checked,
+        announcementTitle: document.getElementById('adm_cfg_ann_title').value.trim(),
+        announcementText: document.getElementById('adm_cfg_ann_text').value.trim(),
+        announcementLink: annLink,
+        transfersEnabled: document.getElementById('adm_cfg_transfers_enabled').checked,
+        minTransferIqd: Math.max(0, Math.round(parseMoney(document.getElementById('adm_cfg_min_transfer').value))),
+        maxTransferIqd: Math.max(0, Math.round(parseMoney(document.getElementById('adm_cfg_max_transfer').value))),
+        welcomeBonusIqd: Math.min(100000, Math.max(0, Math.round(parseMoney(document.getElementById('adm_cfg_welcome_bonus').value)))),
+        defaultUsdRate: Math.max(1000, Math.round(parseMoney(document.getElementById('adm_cfg_usd_rate').value)) || 168600),
+        minVersion: document.getElementById('adm_cfg_min_version').value.trim(),
+        updateMessage: document.getElementById('adm_cfg_update_msg').value.trim(),
+        updateLink: updLink,
+        updatedAt: Date.now(),
+      };
+      admSaveAppCfgBtn.disabled = true;
+      try {
+        await db.ref('hisaby_config').set(nextCfg);
+        logAdminAudit('cfg_save_all', '10 controls updated');
+        showToast('هەموو ١٠ کۆنترۆڵەکەی ئەپ پاشەکەوتکران', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'کێشە لە پاشەکەوتکردن', 'error');
+      } finally {
+        admSaveAppCfgBtn.disabled = false;
+      }
+    });
+  }
+
+  const admBcSendBtn = document.getElementById('adm_bc_send_btn');
+  if (admBcSendBtn) {
+    admBcSendBtn.addEventListener('click', async () => {
+      if (!ensureAdminAuth()) return;
+      const title = document.getElementById('adm_bc_title').value.trim();
+      const body = document.getElementById('adm_bc_body').value.trim();
+      const rawLink = document.getElementById('adm_bc_link').value.trim();
+      const safeLink = safeHttpUrl(rawLink);
+      if (!title) {
+        showToast('سەردێڕی ئاگاداری بنووسە', 'error');
+        return;
+      }
+      if (rawLink && !safeLink) {
+        showToast('بەستەر دەبێت بە https:// یان http:// دەستپێبکات', 'error');
+        return;
+      }
+      const id = 'bc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      await db.ref('hisaby_broadcasts/' + id).set({
+        id,
+        type: 'alert',
+        title,
+        body,
+        link: safeLink,
+        createdBy: ADMIN_EMAIL,
+        createdAt: Date.now(),
+      });
+      document.getElementById('adm_bc_title').value = '';
+      document.getElementById('adm_bc_body').value = '';
+      document.getElementById('adm_bc_link').value = '';
+      logAdminAudit('broadcast_send', title);
+      showToast('ئاگاداری گشتی نێردرا بۆ هەموو یوزەران', 'success');
+    });
+  }
+
+  let payoutConfirmArmed = false;
+  let payoutConfirmTimer = null;
+  function resetPayoutConfirmBtn() {
+    payoutConfirmArmed = false;
+    if (payoutConfirmTimer) { clearTimeout(payoutConfirmTimer); payoutConfirmTimer = null; }
+    const b = document.getElementById('adm_payout_send_btn');
+    if (b) {
+      b.textContent = 'ناردنی پارەی کۆمپانیا';
+      b.classList.remove('is-armed');
+    }
+  }
+
+  const admPayoutSingleSel = document.getElementById('adm_payout_single_user');
+  if (admPayoutSingleSel) admPayoutSingleSel.addEventListener('change', () => { resetPayoutConfirmBtn(); updateAdminPayoutPreview(); });
+
+  const admPayoutSendBtn = document.getElementById('adm_payout_send_btn');
+  if (admPayoutSendBtn) {
+    admPayoutSendBtn.addEventListener('click', async () => {
+      if (!ensureAdminAuth()) return;
+      const targets = getPayoutTargetUsers();
+      const amt = Math.round(parseMoney(document.getElementById('adm_payout_amount').value));
+      const note = document.getElementById('adm_payout_note').value.trim();
+      const link = document.getElementById('adm_payout_link').value.trim();
+      if (!targets.length || amt <= 0) {
+        showToast('وەرگر و بڕی پارە دیاری بکە', 'error');
+        return;
+      }
+      if (!payoutConfirmArmed) {
+        payoutConfirmArmed = true;
+        admPayoutSendBtn.textContent =
+          'دووبارە کلیک بکە بۆ پشتڕاستکردنەوە (' +
+          targets.length +
+          ' × ' +
+          formatIqd(amt) +
+          ')';
+        admPayoutSendBtn.classList.add('is-armed');
+        payoutConfirmTimer = setTimeout(resetPayoutConfirmBtn, 6000);
+        return;
+      }
+      resetPayoutConfirmBtn();
+      admPayoutSendBtn.disabled = true;
+      admPayoutSendBtn.textContent = 'خەریکی ناردنە...';
+      try {
+        await sendCompanyPayoutToUsers(targets, amt, note, link);
+        document.getElementById('adm_payout_amount').value = '';
+        document.getElementById('adm_payout_note').value = '';
+        document.getElementById('adm_payout_link').value = '';
+        updateAdminPayoutPreview();
+        showToast('پارەی کۆمپانیا بە سەرکەوتوویی نێردرا بۆ ' + targets.length + ' یوزەر', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'هەڵە لە ناردنی پارە', 'error');
+      } finally {
+        admPayoutSendBtn.disabled = false;
+        admPayoutSendBtn.textContent = 'ناردنی پارەی کۆمپانیا';
+      }
+    });
+  }
+
+  if (usdRateInput) {
+    usdRateInput.addEventListener('input', () => {
+      usdRateInput.dataset.userEdited = '1';
+    });
+  }
+
+  // Track notification listener & global config lifecycle
+  auth.onAuthStateChanged((user) => {
+    startAppConfigListener();
+    if (user) {
+      attachNotificationListeners(user.uid);
+    } else {
+      detachNotificationListeners();
+      personalNotifs = [];
+      updateNotifBadge();
+      if (adminUsersRef) { adminUsersRef.off(); adminUsersRef = null; }
+      if (adminPayoutsRef) { adminPayoutsRef.off(); adminPayoutsRef = null; }
+    }
+  });
+
   // Boot helpers
   try {
     const savedLang = localStorage.getItem(LS_LANG_KEY);
@@ -7743,6 +9160,7 @@
   } catch (_) {
     applyLanguage('ckb');
   }
+  startAppConfigListener();
   syncTransferCodeUi();
   initLedCoveLighting();
   initPwaInstall();

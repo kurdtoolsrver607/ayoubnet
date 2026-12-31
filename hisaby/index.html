@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261231f" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261231g" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -58,7 +58,12 @@
         <button type="button" class="lang-btn" data-lang="en">EN</button>
       </div>
       <h1 class="brand-title" data-i18n="brandTitle">حسابات</h1>
-      <p class="brand-subtitle" data-i18n="loginSubtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
+      <p id="auth_subtitle" class="brand-subtitle" data-i18n="loginSubtitle">بەخێربێیت! تکایە بچۆ ژوورەوە</p>
+
+      <div id="auth_tabs" class="auth-tabs" role="tablist" aria-label="Authentication">
+        <button type="button" id="auth_tab_login" class="auth-tab active" role="tab" aria-selected="true" data-i18n="authTabLogin">چوونەژوورەوە</button>
+        <button type="button" id="auth_tab_signup" class="auth-tab" role="tab" aria-selected="false" data-i18n="authTabSignup">دروستکردنی هەژمار</button>
+      </div>
 
       <form id="login_form" novalidate>
         <input
@@ -79,7 +84,78 @@
           required
         />
         <button type="submit" id="login_btn" class="btn-login">چوونەژوورەوە</button>
+        <button type="button" id="forgot_pass_btn" class="auth-link-btn" data-i18n="forgotPass">پاسوۆردەکەت لەبیرچووە؟</button>
       </form>
+
+      <form id="signup_form" class="hidden" novalidate>
+        <input
+          type="text"
+          id="reg_name"
+          class="field-input login-input"
+          placeholder="ناوی تەواو"
+          autocomplete="name"
+          maxlength="60"
+          required
+        />
+        <input
+          type="email"
+          id="reg_email"
+          class="field-input login-input"
+          placeholder="ئیمەیڵ"
+          autocomplete="email"
+          inputmode="email"
+          required
+        />
+        <input
+          type="password"
+          id="reg_pass"
+          class="field-input login-input"
+          placeholder="پاسوۆرد (لایەنی کەم 6 پیت)"
+          autocomplete="new-password"
+          required
+        />
+        <input
+          type="password"
+          id="reg_pass_confirm"
+          class="field-input login-input"
+          placeholder="دووبارەکردنەوەی پاسوۆرد"
+          autocomplete="new-password"
+          required
+        />
+        <input
+          type="password"
+          id="reg_pin"
+          class="field-input login-input"
+          placeholder="کۆدی PINـی 4 رقمی بۆ پاراستن"
+          maxlength="4"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          dir="ltr"
+          required
+        />
+        <button type="submit" id="reg_btn" class="btn-login" data-i18n="createAccountBtn">دروستکردنی هەژمار</button>
+      </form>
+
+      <div id="signup_disabled_notice" class="auth-notice hidden" data-i18n="signupDisabledMsg">لە ئێستادا دروستکردنی هەژماری نوێ لەلایەن ئەدمینەوە ڕاگیراوە.</div>
+    </div>
+  </section>
+
+  <!-- Blocked / Maintenance Screen -->
+  <section id="blocked_screen" class="screen login-screen hidden">
+    <div class="login-card glass-card blocked-card">
+      <div class="blocked-icon-wrap" aria-hidden="true">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+      </div>
+      <h2 id="blocked_title" class="brand-title blocked-title">دەستگەیشتن ڕاگیراوە</h2>
+      <p id="blocked_message" class="brand-subtitle blocked-msg">هەژمارەکەت بە کاتی ڕاگیراوە.</p>
+      <div class="blocked-actions">
+        <button type="button" id="blocked_refresh_btn" class="btn-login">پشکنینەوە</button>
+        <button type="button" id="blocked_logout_btn" class="btn-pin-logout">چوونەدەرەوە</button>
+      </div>
     </div>
   </section>
 
@@ -118,6 +194,18 @@
           <button type="button" class="lang-btn" data-lang="ar">عربي</button>
           <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
+      </div>
+
+      <!-- Global Announcement / Update Banner (controlled by Admin) -->
+      <div id="global_announcement_banner" class="global-announce-banner hidden" role="status" aria-live="polite">
+        <div class="global-announce-text">
+          <strong id="global_announce_title">ئاگاداری</strong>
+          <span id="global_announce_body"></span>
+        </div>
+        <a id="global_announce_link" class="global-announce-link hidden" target="_blank" rel="noopener noreferrer">کردنەوە</a>
+        <button type="button" id="global_announce_close" class="global-announce-close" aria-label="داخستن">
+          <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
       </div>
 
       <!-- Top Bar -->
@@ -163,6 +251,20 @@
         </div>
 
         <div class="topbar-actions-end">
+          <button
+            type="button"
+            id="notif_btn"
+            class="icon-btn btn-notif-bell"
+            title="ئاگادارکردنەوەکان"
+            aria-label="ئاگادارکردنەوەکان"
+          >
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span id="notif_badge" class="notif-badge hidden" dir="ltr">0</span>
+          </button>
+
           <button
             type="button"
             id="more_menu_toggle"
@@ -1531,7 +1633,275 @@
             <strong id="set_usd_rate_display" dir="ltr">$100 = 150,000</strong>
           </div>
         </section>
+
+        <!-- 4. Admin Panel Entry (Strictly visible ONLY to tafteshok@gmail.com) -->
+        <section id="set_admin_section" class="settings-group settings-admin-entry hidden">
+          <h4 class="settings-group-title">بەڕێوەبردنی سیستەم (ئەدمین)</h4>
+          <div class="settings-info-box settings-admin-box">
+            <div class="settings-kv">
+              <span>دۆخی دەستڕاگەیشتن:</span>
+              <span class="status-pill status-pill-ok">سووپەر ئەدمین</span>
+            </div>
+            <p class="settings-sub-desc">کۆنترۆڵی تەواوی یوزەرەکان، ڕاگرتنی دروستکردنی ئەکاونت، صیانە، ناردنی پارەی کۆمپانیا و نۆتیفیکەیشن.</p>
+            <button type="button" id="open_admin_panel_btn" class="btn-ocr-gold" style="width:100%;margin-top:0.55rem">کردنەوەی پانێڵی ئەدمین</button>
+          </div>
+        </section>
       </div>
+    </div>
+  </div>
+
+  <!-- ============ NOTIFICATION CENTER MODAL ============ -->
+  <div id="notif_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="ئاگادارکردنەوەکان">
+    <div class="modal-sheet modal-sheet-notif">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="notifTitle">ئاگادارکردنەوەکان</h3>
+        <button type="button" id="notif_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="notif-toolbar">
+        <div class="notif-filters" role="tablist">
+          <button type="button" class="notif-filter-btn active" data-notif-filter="all" data-i18n="notifAll">هەمووی</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="payment" data-i18n="notifPayments">پارەدان</button>
+          <button type="button" class="notif-filter-btn" data-notif-filter="alert" data-i18n="notifAlerts">ئاگاداری</button>
+        </div>
+        <button type="button" id="notif_mark_all_btn" class="btn-mini-pill" data-i18n="notifMarkRead">هەمووی بخوێنەوە</button>
+      </div>
+
+      <div id="notif_list" class="notif-list">
+        <p class="empty-hint">هیچ ئاگادارکردنەوەیەک نییە.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FULL-SCREEN ADMIN CONTROL PANEL ============ -->
+  <div id="admin_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="پانێڵی ئەدمین">
+    <div class="modal-sheet modal-sheet-admin">
+      <div class="modal-header admin-header">
+        <div>
+          <h3 class="modal-title">پانێڵی کۆنترۆڵی ئەدمین</h3>
+          <p class="admin-subtitle" dir="ltr">tafteshok@gmail.com · Super Admin</p>
+        </div>
+        <button type="button" id="admin_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <nav class="admin-tabs" role="tablist" aria-label="Admin tabs">
+        <button type="button" class="admin-tab active" data-admin-tab="overview" role="tab" aria-selected="true">ئامار</button>
+        <button type="button" class="admin-tab" data-admin-tab="users" role="tab" aria-selected="false">یوزەرەکان (١٠)</button>
+        <button type="button" class="admin-tab" data-admin-tab="app" role="tab" aria-selected="false">کۆنترۆڵی ئەپ (١٠)</button>
+        <button type="button" class="admin-tab" data-admin-tab="payouts" role="tab" aria-selected="false">پارەدان</button>
+      </nav>
+
+      <div class="admin-body">
+        <!-- TAB 1: Overview -->
+        <section id="admin_pane_overview" class="admin-pane">
+          <div class="admin-stats-grid">
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">کۆی یوزەرەکان</span>
+              <strong id="adm_stat_total" class="admin-stat-val">0</strong>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">چالاک</span>
+              <strong id="adm_stat_active" class="admin-stat-val is-ok">0</strong>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">بلۆککراو</span>
+              <strong id="adm_stat_blocked" class="admin-stat-val is-bad">0</strong>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">کۆی باڵانسی سیستەم</span>
+              <strong id="adm_stat_liquidity" class="admin-stat-val" dir="ltr">0 IQD</strong>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h4 class="admin-card-title">کۆنترۆڵە خێراکان</h4>
+            <div class="admin-quick-grid">
+              <label class="settings-row settings-toggle-row">
+                <div>
+                  <strong>کردنەوەی دروستکردنی ئەکاونت</strong>
+                  <p>ڕێگەدان بە یوزەری نوێ بۆ خۆتۆمارکردن</p>
+                </div>
+                <input type="checkbox" id="adm_quick_reg" />
+              </label>
+              <label class="settings-row settings-toggle-row">
+                <div>
+                  <strong>شاردنەوەی دوگمەی ئەکاونت</strong>
+                  <p>بەتەواوی شاردنەوەی تابی کرەیت ئەکاونت</p>
+                </div>
+                <input type="checkbox" id="adm_quick_hide_signup" />
+              </label>
+              <label class="settings-row settings-toggle-row">
+                <div>
+                  <strong>دۆخی صیانە (Maintenance)</strong>
+                  <p>تەنها ئەدمین دەتوانێت بچێتە ژوورەوە</p>
+                </div>
+                <input type="checkbox" id="adm_quick_maint" />
+              </label>
+              <label class="settings-row settings-toggle-row">
+                <div>
+                  <strong>چالاککردنی حوالەی نێوان یوزەران</strong>
+                  <p>ڕێگەدان بە ناردنی پارە بە ١٢ رقم</p>
+                </div>
+                <input type="checkbox" id="adm_quick_transfers" />
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h4 class="admin-card-title">ناردنی ئاگاداری گشتی (Notification)</h4>
+            <div class="admin-form-stack">
+              <input type="text" id="adm_bc_title" class="ocr-input" placeholder="سەردێڕی ئاگاداری (Title)" maxlength="90" />
+              <textarea id="adm_bc_body" class="ocr-input admin-textarea" placeholder="وەسف و وردەکاری ئاگاداری..." rows="2" maxlength="500"></textarea>
+              <input type="url" id="adm_bc_link" class="ocr-input" dir="ltr" placeholder="بەستەر (ئارەزوومەندانە): https://..." />
+              <button type="button" id="adm_bc_send_btn" class="btn-ocr-gold">ناردنی ئاگاداری بۆ هەموو یوزەران</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Users (10 Controls) -->
+        <section id="admin_pane_users" class="admin-pane hidden">
+          <div class="admin-users-toolbar">
+            <input type="text" id="adm_user_search" class="ocr-input" placeholder="گەڕان بە ناو، ئیمەیڵ یان ١٢ رقم..." />
+            <div class="admin-filter-row">
+              <select id="adm_user_filter" class="settings-select">
+                <option value="all">هەمووی</option>
+                <option value="active">چالاک</option>
+                <option value="blocked">بلۆککراو</option>
+                <option value="frozen">حوالە بەستراوە</option>
+                <option value="trusted">متمانەپێکراو</option>
+                <option value="hasBalance">باڵانسیان هەیە</option>
+              </select>
+              <button type="button" id="adm_select_all_users" class="btn-mini-pill">هەڵبژاردنی هەمووی</button>
+              <button type="button" id="adm_clear_sel_users" class="btn-mini-pill">پاککردنەوە</button>
+              <button type="button" id="adm_pay_selected_shortcut" class="btn-mini-pill is-ok">پارەدان (<span id="adm_selected_count">0</span>)</button>
+            </div>
+          </div>
+
+          <div id="adm_users_list" class="admin-users-list">
+            <p class="empty-hint">خەریکی بارکردنی یوزەرەکانە...</p>
+          </div>
+        </section>
+
+        <!-- TAB 3: App Controls (10 Controls) -->
+        <section id="admin_pane_app" class="admin-pane hidden">
+          <div class="admin-card">
+            <h4 class="admin-card-title">١٠ کۆنترۆڵی گشتیی ئەپ</h4>
+
+            <label class="settings-row settings-toggle-row">
+              <div><strong>١. کردنەوەی دروستکردنی ئەکاونت</strong><p>ڕێگەدان یان ڕاگرتنی خۆتۆمارکردنی یوزەری نوێ</p></div>
+              <input type="checkbox" id="adm_cfg_reg_enabled" />
+            </label>
+
+            <label class="settings-row settings-toggle-row">
+              <div><strong>٢. شاردنەوەی تابی کرەیت ئەکاونت</strong><p>بەتەواوی شاردنەوە لە شاشەی لۆگین</p></div>
+              <input type="checkbox" id="adm_cfg_hide_signup" />
+            </label>
+
+            <div class="admin-cfg-block">
+              <label class="settings-row settings-toggle-row">
+                <div><strong>٣. دۆخی صیانە (Maintenance Mode)</strong><p>داخستنی کاتی ئەپ بۆ هەمووان جگە لە ئەدمین</p></div>
+                <input type="checkbox" id="adm_cfg_maint_mode" />
+              </label>
+              <input type="text" id="adm_cfg_maint_msg" class="ocr-input" placeholder="پەیامی صیانە..." />
+            </div>
+
+            <div class="admin-cfg-block">
+              <label class="settings-row settings-toggle-row">
+                <div><strong>٤. بانەری ئاگاداری سەرەکی ئەپ</strong><p>پیشاندانی پەیامێکی گرنگ لەسەرەوەی داشبۆرد</p></div>
+                <input type="checkbox" id="adm_cfg_ann_enabled" />
+              </label>
+              <input type="text" id="adm_cfg_ann_title" class="ocr-input" placeholder="سەردێڕی بانەر" />
+              <input type="text" id="adm_cfg_ann_text" class="ocr-input" placeholder="ناوەڕۆکی ئاگاداری" />
+              <input type="url" id="adm_cfg_ann_link" class="ocr-input" dir="ltr" placeholder="بەستەر (ئارەزوومەندانە): https://..." />
+            </div>
+
+            <label class="settings-row settings-toggle-row">
+              <div><strong>٥. چالاککردنی حوالەی نێوان یوزەران</strong><p>ڕێگەدان یان ڕاگرتنی گواستنەوەی ١٢ رقم</p></div>
+              <input type="checkbox" id="adm_cfg_transfers_enabled" />
+            </label>
+
+            <div class="admin-cfg-block">
+              <div class="settings-sub-title">٦. کەمترین و زۆرترین بڕی حوالە (IQD)</div>
+              <div class="ocr-form-grid">
+                <input type="text" id="adm_cfg_min_transfer" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="کەمترین (نموونە: 1,000)" />
+                <input type="text" id="adm_cfg_max_transfer" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="زۆرترین (نموونە: 5,000,000)" />
+              </div>
+            </div>
+
+            <div class="admin-cfg-block">
+              <div class="settings-sub-title">٧. دیاری دەستپێک بۆ یوزەری نوێ (Welcome Bonus IQD)</div>
+              <input type="text" id="adm_cfg_welcome_bonus" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="0 (ئەگەر تا 100,000)" />
+            </div>
+
+            <div class="admin-cfg-block">
+              <div class="settings-sub-title">٨. نرخی بنەڕەتی $100 (USD Rate)</div>
+              <input type="text" id="adm_cfg_usd_rate" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="168,600" />
+            </div>
+
+            <div class="admin-cfg-block">
+              <div class="settings-sub-title">٩. ئاگاداری نوێکردنەوەی ئەپ (Update Notice)</div>
+              <input type="text" id="adm_cfg_min_version" class="ocr-input" dir="ltr" placeholder="وەشانی داواکراو (نموونە: v18)" />
+              <input type="text" id="adm_cfg_update_msg" class="ocr-input" placeholder="پەیامی نوێکردنەوە..." />
+              <input type="url" id="adm_cfg_update_link" class="ocr-input" dir="ltr" placeholder="بەستەری نوێکردنەوە https://..." />
+            </div>
+
+            <div class="admin-cfg-block">
+              <div class="settings-sub-title">١٠. پاشەکەوتکردن و بڵاوکردنەوە</div>
+              <button type="button" id="adm_save_app_cfg_btn" class="btn-ocr-gold" style="width:100%">پاشەکەوتکردنی هەموو کۆنترۆڵەکانی ئەپ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Company Payouts -->
+        <section id="admin_pane_payouts" class="admin-pane hidden">
+          <div class="admin-card">
+            <h4 class="admin-card-title">ناردنی پارە لەلایەن کۆمپانیاوە</h4>
+            <p class="settings-sub-desc">بەپێی زمانی یوزەر خۆکارانە دەنوسرێت: <strong>پارەدراوە</strong> / <strong>تم الدفع</strong> / <strong>Paid</strong> لە ناو مێژوو و زەنگوڵەی نۆتیفیکەیشن.</p>
+
+            <div class="admin-payout-modes">
+              <button type="button" class="admin-mode-btn active" data-payout-mode="single">یەک یوزەر</button>
+              <button type="button" class="admin-mode-btn" data-payout-mode="selected">هەڵبژێردراوەکان (<span id="adm_payout_sel_count">0</span>)</button>
+              <button type="button" class="admin-mode-btn" data-payout-mode="all">هەموو یوزەرە چالاکەکان</button>
+            </div>
+
+            <div id="adm_payout_single_wrap" class="admin-form-stack" style="margin-top:0.55rem">
+              <select id="adm_payout_single_user" class="settings-select" style="width:100%"></select>
+            </div>
+
+            <div class="admin-form-stack" style="margin-top:0.55rem">
+              <input type="text" id="adm_payout_amount" class="ocr-input money-auto" inputmode="numeric" dir="ltr" placeholder="بڕی پارە (نموونە: 25,000)" />
+              <input type="text" id="adm_payout_note" class="ocr-input" placeholder="هۆکار / تێبینی (نموونە: پاداشت یان خەرجی ئەپ)" maxlength="180" />
+              <input type="url" id="adm_payout_link" class="ocr-input" dir="ltr" placeholder="بەستەر (ئارەزوومەندانە): https://..." />
+              <div id="adm_payout_preview" class="admin-payout-preview">وەرگران: 0 • کۆی گشتی: 0 IQD</div>
+              <button type="button" id="adm_payout_send_btn" class="btn-ocr-gold">ناردنی پارەی کۆمپانیا</button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h4 class="admin-card-title">دوایین پارەدانەکانی کۆمپانیا</h4>
+            <div id="adm_payouts_history" class="admin-history-list">
+              <p class="empty-hint">هێشتا هیچ پارەدانێک نییە.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Single-User Edit / Action Sheet Modal -->
+  <div id="adm_user_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="کۆنترۆڵی یوزەر">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 id="adm_um_title" class="modal-title">کۆنترۆڵی یوزەر</h3>
+        <button type="button" id="adm_um_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+      <div id="adm_um_body" class="admin-um-body"></div>
     </div>
   </div>
 
@@ -1540,6 +1910,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261231f"></script>
+  <script src="./hisaby.js?v=20261231g"></script>
 </body>
 </html>

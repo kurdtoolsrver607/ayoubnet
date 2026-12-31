@@ -4341,3 +4341,645 @@ html[dir="ltr"] .tx-card.is-savings { border-left-color: #f59e0b; }
   }
 }
 
+/* ==========================================================================
+   Auth Tabs, Signup, Forgot Password, Blocked / Maintenance Screen
+   ========================================================================== */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  background: rgba(15, 23, 42, 0.06);
+  padding: 0.25rem;
+  border-radius: 14px;
+  margin-bottom: 0.9rem;
+}
+
+.auth-tab {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 0.56rem 0.65rem;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.auth-tab.active {
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1);
+}
+
+.auth-link-btn {
+  display: block;
+  width: 100%;
+  margin-top: 0.65rem;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.auth-link-btn:hover {
+  text-decoration: underline;
+}
+
+.auth-notice {
+  margin-top: 0.7rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  border: 1px solid #fde68a;
+}
+
+.blocked-card {
+  text-align: center;
+}
+
+.blocked-icon-wrap {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+
+.blocked-title {
+  font-size: 1.25rem !important;
+  color: #991b1b;
+}
+
+.blocked-msg {
+  line-height: 1.65;
+  margin-bottom: 1.1rem;
+}
+
+.blocked-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* ==========================================================================
+   Global Announcement Banner & Header Notification Bell
+   ========================================================================== */
+.global-announce-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.45rem 0 0.65rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(59, 130, 246, 0.06));
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.global-announce-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  line-height: 1.45;
+}
+
+.global-announce-text strong {
+  color: #1d4ed8;
+  font-weight: 900;
+}
+
+.global-announce-link {
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.global-announce-close {
+  border: 0;
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-notif-bell {
+  position: relative;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+  border: 1.5px solid #fff;
+  pointer-events: none;
+}
+
+.topbar-actions-end {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+/* ==========================================================================
+   Notification Center Modal
+   ========================================================================== */
+.modal-sheet-notif {
+  max-width: 500px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.notif-filters {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.notif-filter-btn {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.notif-filter-btn.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  overflow-y: auto;
+  max-height: 60vh;
+  padding-inline-end: 2px;
+}
+
+.notif-item {
+  border-radius: 14px;
+  padding: 0.72rem 0.85rem;
+  background: rgba(248, 250, 252, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.notif-item.is-unread {
+  background: rgba(239, 246, 255, 0.96);
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+.notif-item.is-payment {
+  background: rgba(236, 253, 245, 0.94);
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.notif-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.notif-item-title {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.notif-item-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+  word-break: break-word;
+}
+
+.notif-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.notif-item-time {
+  font-size: 0.69rem;
+  color: var(--text-soft);
+  direction: ltr;
+}
+
+.notif-item-link {
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #2563eb;
+  text-decoration: none;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+}
+
+/* ==========================================================================
+   Settings Admin Entry & Full-Screen Admin Control Panel
+   ========================================================================== */
+.settings-admin-box {
+  border: 1.5px solid rgba(180, 120, 12, 0.32) !important;
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.5), rgba(255, 255, 255, 0.85)) !important;
+}
+
+.modal-sheet-admin {
+  width: min(960px, 100%);
+  max-width: 960px;
+  height: min(92vh, 920px);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.admin-header {
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  margin-bottom: 0 !important;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.admin-subtitle {
+  margin: 0.12rem 0 0;
+  font-size: 0.73rem;
+  color: #047857;
+  font-weight: 800;
+}
+
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+  padding: 0.55rem 0.9rem;
+  background: rgba(248, 250, 252, 0.94);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.admin-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0.52rem 0.4rem;
+  border-radius: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-tab.active {
+  background: #0f172a;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+
+.admin-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.9rem 1rem 1.25rem;
+}
+
+.admin-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+}
+
+.admin-stat-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 14px;
+  padding: 0.72rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.admin-stat-label {
+  font-size: 0.71rem;
+  color: var(--text-soft);
+  font-weight: 700;
+}
+
+.admin-stat-val {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.admin-stat-val.is-ok { color: #059669; }
+.admin-stat-val.is-bad { color: #dc2626; }
+
+.admin-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  padding: 0.88rem;
+}
+
+.admin-card-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.admin-quick-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.admin-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.admin-textarea {
+  resize: vertical;
+  min-height: 64px;
+  font-family: inherit;
+}
+
+.admin-cfg-block {
+  padding: 0.6rem 0;
+  border-top: 1px dashed rgba(15, 23, 42, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.admin-users-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.admin-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.admin-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+}
+
+.admin-user-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 14px;
+  padding: 0.72rem 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.admin-user-card.is-blocked {
+  background: rgba(254, 242, 242, 0.9);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+.admin-user-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-user-id-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.admin-user-cb {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: #2563eb;
+  flex-shrink: 0;
+}
+
+.admin-user-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.admin-user-name {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.admin-user-sub {
+  font-size: 0.73rem;
+  color: var(--text-soft);
+  word-break: break-all;
+}
+
+.admin-user-bal {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.admin-user-badges {
+  display: flex;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.admin-user-actions {
+  display: flex;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+}
+
+.admin-payout-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.admin-mode-btn {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(248, 250, 252, 0.9);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.5rem 0.4rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.admin-mode-btn.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+.admin-payout-preview {
+  padding: 0.55rem 0.75rem;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.admin-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.admin-hist-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.68rem;
+  border-radius: 11px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  font-size: 0.79rem;
+}
+
+.admin-um-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.modal-sheet-sm {
+  max-width: 460px;
+}
+
+.status-pill-bad {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.status-pill-blue {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.btn-mini-pill.is-bad {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.btn-mini-pill.is-blue {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.btn-ocr-gold.is-armed {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35) !important;
+}
+
+@media (max-width: 640px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .admin-tabs {
+    padding: 0.45rem 0.5rem;
+  }
+  .admin-tab {
+    font-size: 0.72rem;
+    padding: 0.46rem 0.25rem;
+  }
+  .admin-payout-modes {
+    grid-template-columns: 1fr;
+  }
+}
+
