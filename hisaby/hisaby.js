@@ -1870,13 +1870,34 @@
     const w = Math.max(1, Math.round(natW * scale));
     const h = Math.max(1, Math.round(natH * scale));
 
+    const srcCanvas = document.createElement('canvas');
+    srcCanvas.width = w;
+    srcCanvas.height = h;
+    const srcCtx = srcCanvas.getContext('2d');
+    srcCtx.imageSmoothingEnabled = true;
+    srcCtx.imageSmoothingQuality = 'high';
+    srcCtx.drawImage(img, 0, 0, w, h);
+
+    // Stage 1: Fast auto-deskew (-9° to +9°) so tilted receipts snap level before grid & OCR
+    const skewAngleDeg = estimateReceiptSkewAngle(srcCanvas, w, h);
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    if (Math.abs(skewAngleDeg) >= 0.35) {
+      const rad = (skewAngleDeg * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(rad);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(srcCanvas, -w / 2, -h / 2);
+      ctx.restore();
+    } else {
+      ctx.drawImage(srcCanvas, 0, 0);
+    }
 
     const imgData = ctx.getImageData(0, 0, w, h);
     const d = imgData.data;
@@ -2130,15 +2151,118 @@
     }
     gctx.putImageData(gImg, 0, 0);
 
+    // Cluster detected horizontal lines into clean unique row-divider Y positions
+    const clusteredH = [];
+    for (const hy of horizontalLines) {
+      const last = clusteredH[clusteredH.length - 1];
+      if (last && hy - last.y1 <= 10) {
+        last.y1 = hy;
+        last.sum += hy;
+        last.cnt++;
+      } else {
+        clusteredH.push({ y0: hy, y1: hy, sum: hy, cnt: 1 });
+      }
+    }
+    const rowDividers = clusteredH.map((c) => Math.round(c.sum / Math.max(1, c.cnt)));
+
     return {
       previewUrl: dataUrl,
       processedCanvas: canvas,
       grayCanvas,
       width: w,
       height: h,
-      tableGrid: { verticalLines, horizontalLines },
+      skewAngleDeg,
+      tableGrid: { verticalLines, horizontalLines: rowDividers },
       invertedBoxes,
     };
+  }
+
+  // Fast horizontal-projection variance skew estimator (-9° to +9°, accurate to ~0.15°)
+  function estimateReceiptSkewAngle(srcCanvas, w, h) {
+    try {
+      const sw = Math.min(380, Math.max(180, Math.round(w * 0.28)));
+      const sh = Math.max(160, Math.round((h / Math.max(1, w)) * sw));
+      const small = document.createElement('canvas');
+      small.width = sw;
+      small.height = sh;
+      const sctx = small.getContext('2d');
+      sctx.drawImage(srcCanvas, 0, 0, sw, sh);
+      const sd = sctx.getImageData(0, 0, sw, sh).data;
+
+      // Focus on central receipt region (avoids fingers/background edges skewing the projection)
+      const x0 = Math.floor(sw * 0.14);
+      const x1 = Math.floor(sw * 0.86);
+      const y0 = Math.floor(sh * 0.16);
+      const y1 = Math.floor(sh * 0.84);
+      const pointsX = [];
+      const pointsY = [];
+      // Quick adaptive threshold per row band
+      let lumSum = 0;
+      let lumCnt = 0;
+      for (let y = y0; y < y1; y += 2) {
+        for (let x = x0; x < x1; x += 2) {
+          const i = (y * sw + x) * 4;
+          lumSum += 0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2];
+          lumCnt++;
+        }
+      }
+      const meanLum = lumCnt > 0 ? lumSum / lumCnt : 180;
+      const inkCutoff = Math.max(55, meanLum * 0.76);
+      for (let y = y0; y < y1; y += 2) {
+        for (let x = x0; x < x1; x += 2) {
+          const i = (y * sw + x) * 4;
+          const g = 0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2];
+          if (g < inkCutoff) {
+            pointsX.push(x - sw / 2);
+            pointsY.push(y - sh / 2);
+          }
+        }
+      }
+      if (pointsX.length < 180) return 0;
+
+      const scoreAngle = (deg) => {
+        const rad = (deg * Math.PI) / 180;
+        const sinA = Math.sin(rad);
+        const cosA = Math.cos(rad);
+        const bins = new Int32Array(sh + 80);
+        const offset = Math.floor(bins.length / 2);
+        for (let k = 0; k < pointsX.length; k++) {
+          const ry = Math.round(pointsX[k] * sinA + pointsY[k] * cosA) + offset;
+          if (ry >= 0 && ry < bins.length) bins[ry]++;
+        }
+        // Sum of squared adjacent differences strongly peaks when table lines & text rows are flat
+        let score = 0;
+        for (let b = 1; b < bins.length; b++) {
+          const diff = bins[b] - bins[b - 1];
+          score += diff * diff;
+        }
+        return score;
+      };
+
+      const baseScore = scoreAngle(0);
+      let bestDeg = 0;
+      let bestScore = baseScore;
+      for (let deg = -8.5; deg <= 8.5; deg += 0.5) {
+        const sc = scoreAngle(deg);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestDeg = deg;
+        }
+      }
+      const center = bestDeg;
+      for (let deg = center - 0.6; deg <= center + 0.6; deg += 0.15) {
+        const sc = scoreAngle(deg);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestDeg = deg;
+        }
+      }
+      // Require meaningful sharpness improvement so straight receipts aren't rotated unnecessarily
+      if (bestScore < baseScore * 1.04) return 0;
+      return Math.round(bestDeg * 100) / 100;
+    } catch (_) {
+      return 0;
+    }
   }
 
   function parseNumberToken(token) {
@@ -2488,51 +2612,115 @@
       .replace(/\b\d+(?:[.,]\d+)?(?:غم|مل|لتر|كغم|كجم|g|gm|kg|ml|ltr)\b/gi, ' ');
   }
 
+  // Normalize Arabic/Kurdish header words (strips diacritics, tatweel, border artifacts, unifies letters)
+  function normalizeHeaderText(text) {
+    return String(text || '')
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '') // diacritics & tatweel
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/[ىيیئ]/g, 'ي')
+      .replace(/[كکگ]/g, 'ك')
+      .replace(/[پ]/g, 'ب')
+      .replace(/[ۆ]/g, 'و')
+      .replace(/[ە]/g, 'ه')
+      .replace(/[ێ]/g, 'ي')
+      .replace(/[ڵ]/g, 'ل')
+      .replace(/[ڕ]/g, 'ر')
+      .replace(/[|/\\:•\-(),.[\]{}!_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function editDistanceSmall(a, b) {
+    if (a === b) return 0;
+    const la = a.length;
+    const lb = b.length;
+    if (!la || !lb || Math.abs(la - lb) > 2) return 9;
+    const dp = new Array(lb + 1);
+    for (let j = 0; j <= lb; j++) dp[j] = j;
+    for (let i = 1; i <= la; i++) {
+      let prev = dp[0];
+      dp[0] = i;
+      for (let j = 1; j <= lb; j++) {
+        const cur = dp[j];
+        dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+    }
+    return dp[lb];
+  }
+
   function detectHeaderRole(text) {
-    const t = String(text || '').trim();
+    const t = normalizeHeaderText(text);
     if (!t) return null;
-    if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|ناونیشان|کۆمپانیا|مشتريات|اسم\s*الزبون|اسم\s*النظم|grand\s*total|net\s*total|sub\s*total)/i.test(t)) {
+    // Exclude grand total / footer / metadata phrases so they never masquerade as column headers
+    if (/(كوي كشتي|المجموع الكلي|مجموع كلي|ناونيشان|كومبانيا|مشتريات|اسم الزبون|اسم النظم|grand total|net total|sub total)/i.test(t)) {
       return null;
     }
-    const pad = ' ' + t.replace(/[|/\\:•\-(),.]/g, ' ') + ' ';
-    if (/(اسم\s*الصنف|اسم\s*الطلب|اسم\s*المادة|نوع\s*الطلب|تفاصيل\s*الطلب|\s(الصنف|الطلب|المادة|المواد|المنتج|البيان|البند|الاسم|الوصف|التفاصيل|تفاصيل|ئایتم|ئایتەم|کاڵا|مواد|بەرهەم|ناو|شت)\s|\b(item|items|desc|description|product|goods|name|article)\b)/i.test(pad)) {
+    const pad = ' ' + t + ' ';
+    // 1. Exact phrase & keyword matching (Kurdish Sorani, Arabic, English)
+    if (/(اسم الصنف|اسم الطلب|اسم الماده|نوع الطلب|تفاصيل الطلب|ناوي كالا|ناوي يايتم|ناوي ايتم|ناوي شت|\s(الصنف|صنف|الطلب|طلب|الماده|ماده|المواد|المنتج|البيان|البند|الاسم|اسم|الوصف|التفاصيل|تفاصيل|يايتم|يايتهم|ايتم|ايتهم|كالا|بهرههم|برهم|ناو|شت)\s|\b(item|items|desc|description|product|goods|name|article)\b)/i.test(pad)) {
       return 'name';
     }
-    if (/(سعری?\s*تاک|نرخی?\s*تاک|سعر\s*المفرد|سعر\s*الوحدة|سعر\s*البيع|\s(السعر|سعر|نرخ|مفرد)\s|\b(unit\s*price|u\.?price|price|rate|each)\b)/i.test(pad)) {
+    if (/(سعر تاك|سعري تاك|نرخ تاك|نرخي تاك|سعر المفرد|سعر الوحده|سعر البيع|\s(السعر|سعر|نرخ|برايس|مفرد)\s|\b(unit price|u price|price|rate|each|prc)\b)/i.test(pad)) {
       return 'unit';
     }
-    if (/(\s(الكمية|كمية|الكميه|كميه|العدد|عدد|بڕ|ژمارە|دانە|كم)\s|\b(qty|quantity|count|pcs|nos)\b)/i.test(pad)) {
+    if (/(\s(الكميه|كميه|العدد|عدد|العد|كمي|بر|ژماره|دانه|تعداد|كم)\s|\b(qty|quantity|count|cnt|pcs|nos|qnt)\b)/i.test(pad)) {
       return 'qty';
     }
-    if (/(\s(المجموع|مجموع|الاجمالي|الإجمالي|اجمالي|القيمة|المبلغ|الصافي|کۆی|کۆ|كۆ)\s|\b(amount|total|sum|value|net)\b)/i.test(pad)) {
+    if (/(\s(المجموع|مجموع|الاجمالي|اجمالي|القيمه|المبلغ|الصافي|كوي|كو)\s|\b(amount|amt|total|tot|sum|value|net)\b)/i.test(pad)) {
       return 'total';
     }
     if (/(\s(م|ت|تسلسل|رقم|#)\s|\b(no|sr|seq|sn)\b)/i.test(pad)) {
       return 'serial';
     }
+
+    // 2. Fuzzy OCR-typo fallback for single Arabic/Kurdish/English header tokens
+    const parts = t.split(' ').filter((p) => p.length >= 3);
+    const fuzzyMap = [
+      ['qty', ['الكميه', 'كميه', 'العدد', 'عدد']],
+      ['unit', ['السعر', 'سعر', 'price', 'برايس']],
+      ['total', ['المجموع', 'مجموع', 'الاجمالي', 'اجمالي', 'total', 'amount']],
+      ['name', ['الصنف', 'الطلب', 'الماده', 'البيان', 'items', 'item', 'description', 'ناو']],
+    ];
+    for (const p of parts) {
+      for (const [role, vocab] of fuzzyMap) {
+        for (const v of vocab) {
+          const maxDist = v.length >= 6 ? 2 : 1;
+          if (editDistanceSmall(p, v) <= maxDist) return role;
+        }
+      }
+    }
     return null;
   }
 
-  function detectTableHeader(rows) {
-    const scanLimit = Math.min(rows.length, Math.max(10, Math.ceil(rows.length * 0.55)));
+  function detectTableHeader(rows, verticalLines) {
+    const scanLimit = Math.min(rows.length, Math.max(12, Math.ceil(rows.length * 0.58)));
     let best = null;
     for (let i = 0; i < scanLimit; i++) {
       const row = rows[i];
-      const nums = extractRowNumericTokens(row);
-      if (nums.length > 0) continue;
-      if (/(کۆی\s*گشتی|كۆی\s*گشتی|المجموع\s*الكلي|grand\s*total|net\s*total|اسم\s*النظم|الزبون)/i.test(row.rawLine)) continue;
+      // Ignore stray single-digit/border noise ("1", "|") in header row; reject only real price rows
+      const realNums = extractRowNumericTokens(row).filter((tok) => tok.val >= 20 || /\d[.,]\d/.test(tok.raw));
+      if (realNums.length >= 1) continue;
+      const normRaw = normalizeHeaderText(row.rawLine);
+      if (/(كوي كشتي|المجموع الكلي|grand total|net total|اسم النظم|الزبون)/i.test(normRaw)) continue;
 
       const found = [];
       const seenRoles = new Set();
-      // Scan word-by-word (with RTL & LTR adjacent-pair lookahead) so tight bordered columns never merge
+
+      // Method 1: Scan word-by-word with RTL & LTR adjacent-pair lookahead
       if (row.hasBbox && row.words.length) {
-        const pairLeadRe = /^(اسم|نوع|تفاصيل|سعر|سعری|سعري|نرخ|نرخی|ناوی|unit|u\.?)\s+|\s+(price|total)$/i;
+        const pairLeadRe = /^(اسم|نوع|تفاصيل|سعر|سعري|نرخ|نرخي|ناوي|unit|u)\s+|\s+(price|total)$/i;
         for (let wi = 0; wi < row.words.length; wi++) {
           const w = row.words[wi];
+          const wNorm = normalizeHeaderText(w.text);
+          if (!wNorm) continue;
           const next = row.words[wi + 1];
-          if (next && next.x0 - w.x1 < w.h * 2.4) {
-            const pairLtr = w.text + ' ' + next.text;
-            const pairRtl = next.text + ' ' + w.text;
+          if (next && next.x0 - w.x1 < w.h * 2.8) {
+            const nNorm = normalizeHeaderText(next.text);
+            const pairLtr = wNorm + ' ' + nNorm;
+            const pairRtl = nNorm + ' ' + wNorm;
             const matchedPair = pairLeadRe.test(pairLtr)
               ? pairLtr
               : pairLeadRe.test(pairRtl)
@@ -2546,43 +2734,95 @@
                 cx: (w.x0 + next.x1) / 2,
                 x0: w.x0,
                 x1: next.x1,
-                text: matchedPair,
+                text: w.text + ' ' + next.text,
               });
               wi++;
               continue;
             }
           }
-          const role = detectHeaderRole(w.text);
+          const role = detectHeaderRole(wNorm);
           if (role && !seenRoles.has(role)) {
             seenRoles.add(role);
             found.push({ role, cx: w.cx, x0: w.x0, x1: w.x1, text: w.text });
           }
         }
       }
+
+      // Method 2: If vertical grid lines exist, also inspect text grouped inside each cell (catches split headers)
+      if (Array.isArray(verticalLines) && verticalLines.length >= 3 && row.hasBbox && row.words.length) {
+        for (let g = 0; g < verticalLines.length - 1; g++) {
+          const lx = verticalLines[g];
+          const rx = verticalLines[g + 1];
+          if (rx - lx < 20) continue;
+          const cellWords = row.words.filter((w) => w.cx >= lx && w.cx <= rx);
+          if (!cellWords.length) continue;
+          const rtlCellText = cellWords.slice().sort((a, b) => b.x0 - a.x0).map((w) => w.text).join(' ');
+          const role = detectHeaderRole(rtlCellText);
+          if (role && !seenRoles.has(role)) {
+            seenRoles.add(role);
+            found.push({
+              role,
+              cx: (lx + rx) / 2,
+              x0: lx,
+              x1: rx,
+              text: rtlCellText,
+            });
+          }
+        }
+      }
+
       const numRoleCount = found.filter((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total').length;
+      const hasName = found.some((c) => c.role === 'name');
       if (found.length >= 2 && numRoleCount >= 1) {
-        if (!best || found.length > best.columns.length) {
+        const score = found.length * 10 + numRoleCount * 6 + (hasName ? 5 : 0);
+        if (!best || score > best.score) {
           found.sort((a, b) => a.cx - b.cx);
-          best = { rowIdx: i, columns: found };
+          best = { rowIdx: i, columns: found, score };
         }
       }
     }
     return best;
   }
 
-  // Compute strict non-overlapping [xLeft, xRight] boundaries using detected grid lines OR midpoints
+  // Compute strict non-overlapping [xLeft, xRight] boundaries AND preserve physical grid columns missing a header word!
   function buildColumnRanges(headerCols, verticalLines, imgWidth) {
     const sorted = headerCols.slice().sort((a, b) => a.cx - b.cx);
     const hasMatchingGrid =
       Array.isArray(verticalLines) &&
-      verticalLines.length >= sorted.length &&
-      verticalLines.length <= sorted.length + 4;
+      verticalLines.length >= 3 &&
+      verticalLines.length <= Math.max(8, sorted.length + 4);
+
+    if (hasMatchingGrid) {
+      // Build every physical vertical band between adjacent grid lines, then attach detected header roles
+      const bands = [];
+      for (let g = 0; g < verticalLines.length - 1; g++) {
+        const xLeft = verticalLines[g];
+        const xRight = verticalLines[g + 1];
+        if (xRight - xLeft < 24) continue;
+        bands.push({ xLeft, xRight, cx: (xLeft + xRight) / 2, role: 'unknown', text: '' });
+      }
+      if (bands.length >= 2 && bands.length <= 7) {
+        const usedBands = new Set();
+        for (const col of sorted) {
+          const hitIdx = bands.findIndex((b, bi) => !usedBands.has(bi) && col.cx >= b.xLeft && col.cx <= b.xRight);
+          if (hitIdx >= 0) {
+            bands[hitIdx].role = col.role;
+            bands[hitIdx].text = col.text;
+            bands[hitIdx].cx = col.cx;
+            usedBands.add(hitIdx);
+          }
+        }
+        // Only use full grid bands if at least 2 header roles mapped into them cleanly
+        if (usedBands.size >= 2) {
+          return bands;
+        }
+      }
+    }
 
     const ranges = sorted.map((col, i) => {
       let xLeft;
       let xRight;
       if (hasMatchingGrid) {
-        // Snap strictly to the enclosing vertical border lines around the header CENTER
         const leftLine = verticalLines.filter((lx) => lx <= col.cx).pop();
         const rightLine = verticalLines.find((lx) => lx >= col.cx);
         xLeft = leftLine !== undefined ? leftLine : i === 0 ? 0 : (sorted[i - 1].cx + col.cx) / 2;
@@ -2603,6 +2843,139 @@
       }
     }
     return ranges;
+  }
+
+  // AI-like vertical column verification: infers missing/unrecognized header columns from the numbers underneath!
+  function inferMissingColumnRoles(colRanges, candidateRows, isUsd) {
+    if (!colRanges || !colRanges.length || !candidateRows.length) return colRanges;
+    const cols = colRanges.map((c) => ({ ...c }));
+    const existingRoles = new Set(cols.map((c) => c.role).filter((r) => r && r !== 'unknown'));
+
+    // Measure text/number statistics vertically inside each column
+    const stats = cols.map((col, idx) => {
+      const nums = [];
+      let alphaWords = 0;
+      let totalWords = 0;
+      let seqMatches = 0;
+      let lastInt = 0;
+      let avgWidth = col.xRight - col.xLeft;
+      for (const row of candidateRows) {
+        if (!row.hasBbox || !row.words.length) continue;
+        const cWords = row.words.filter((w) => w.cx >= col.xLeft && w.cx <= col.xRight);
+        for (const w of cWords) {
+          totalWords++;
+          if (/[\u0600-\u06FFa-zA-Z]{2,}/.test(w.text)) alphaWords++;
+          const norm = normalizeDigits(w.text).replace(/[Oo]/g, '0').replace(/[Ss]/g, '5').replace(/[^\d.,]/g, '');
+          if (norm && !isLikelyNoiseNumber(norm)) {
+            const val = parseNumberToken(norm);
+            if (val !== null) {
+              nums.push({ rowIdx: row.idx, val });
+              if (Number.isInteger(val) && val > 0 && val === lastInt + 1) seqMatches++;
+              if (Number.isInteger(val)) lastInt = val;
+            }
+          }
+        }
+      }
+      const numVals = nums.map((x) => x.val).sort((a, b) => a - b);
+      const medianNum = numVals.length ? numVals[Math.floor(numVals.length / 2)] : 0;
+      const maxNum = numVals.length ? numVals[numVals.length - 1] : 0;
+      const intRatio = numVals.length ? numVals.filter((v) => Number.isInteger(v)).length / numVals.length : 0;
+      return { idx, nums, numVals, medianNum, maxNum, intRatio, alphaWords, totalWords, seqMatches, avgWidth };
+    });
+
+    // Assign any 'unknown' physical grid bands by reading what actually lives underneath them
+    const unknowns = cols.map((c, i) => (c.role === 'unknown' ? i : -1)).filter((i) => i >= 0);
+    if (unknowns.length > 0) {
+      // Widest alpha-rich column becomes 'name' if missing
+      if (!existingRoles.has('name')) {
+        const nameCand = unknowns
+          .map((i) => stats[i])
+          .filter((s) => s.alphaWords >= 2)
+          .sort((a, b) => b.alphaWords * 3 + b.avgWidth - (a.alphaWords * 3 + a.avgWidth))[0];
+        if (nameCand) {
+          cols[nameCand.idx].role = 'name';
+          existingRoles.add('name');
+        }
+      }
+      // Sequential 1,2,3... narrow column becomes 'serial'
+      if (!existingRoles.has('serial')) {
+        const serCand = unknowns
+          .filter((i) => cols[i].role === 'unknown')
+          .map((i) => stats[i])
+          .filter((s) => s.seqMatches >= 2 && s.maxNum <= 100 && s.alphaWords === 0)
+          .sort((a, b) => b.seqMatches - a.seqMatches)[0];
+        if (serCand) {
+          cols[serCand.idx].role = 'serial';
+          existingRoles.add('serial');
+        }
+      }
+      // Small-integer column (median <= 15) becomes 'qty' if missing
+      if (!existingRoles.has('qty')) {
+        const qtyCand = unknowns
+          .filter((i) => cols[i].role === 'unknown')
+          .map((i) => stats[i])
+          .filter((s) => s.numVals.length >= 1 && s.intRatio >= 0.85 && s.medianNum > 0 && s.medianNum <= 15 && (isUsd || s.maxNum < 200))
+          .sort((a, b) => a.medianNum - b.medianNum)[0];
+        if (qtyCand) {
+          cols[qtyCand.idx].role = 'qty';
+          existingRoles.add('qty');
+        }
+      }
+      // Remaining numeric unknowns -> 'total' / 'unit'
+      for (const i of unknowns) {
+        if (cols[i].role !== 'unknown') continue;
+        const s = stats[i];
+        if (s.numVals.length === 0 && s.alphaWords >= 1 && !existingRoles.has('name')) {
+          cols[i].role = 'name';
+          existingRoles.add('name');
+        } else if (s.numVals.length >= 1) {
+          if (!existingRoles.has('unit')) {
+            cols[i].role = 'unit';
+            existingRoles.add('unit');
+          } else if (!existingRoles.has('total')) {
+            cols[i].role = 'total';
+            existingRoles.add('total');
+          }
+        }
+      }
+    }
+
+    // Cross-column arithmetic sanity check: if we have qty/unit/total columns, verify their roles match row math!
+    const qIdx = cols.findIndex((c) => c.role === 'qty');
+    const uIdx = cols.findIndex((c) => c.role === 'unit');
+    const tIdx = cols.findIndex((c) => c.role === 'total');
+    if (qIdx >= 0 && uIdx >= 0 && tIdx >= 0) {
+      const tol = isUsd ? 0.15 : 250;
+      const byRow = (ci) => {
+        const m = new Map();
+        for (const it of stats[ci].nums) m.set(it.rowIdx, it.val);
+        return m;
+      };
+      const maps = { q: byRow(qIdx), u: byRow(uIdx), t: byRow(tIdx) };
+      const testPerm = (mq, mu, mt) => {
+        let hits = 0;
+        let checks = 0;
+        for (const [rId, qv] of mq.entries()) {
+          if (mu.has(rId) && mt.has(rId)) {
+            checks++;
+            if (Math.abs(qv * mu.get(rId) - mt.get(rId)) <= tol && qv > 0 && qv <= 200) hits++;
+          }
+        }
+        return { hits, checks };
+      };
+      const cur = testPerm(maps.q, maps.u, maps.t);
+      const swapUT = testPerm(maps.q, maps.t, maps.u);
+      const swapQU = testPerm(maps.u, maps.q, maps.t);
+      if (swapUT.checks >= 2 && swapUT.hits > cur.hits + 1) {
+        cols[uIdx].role = 'total';
+        cols[tIdx].role = 'unit';
+      } else if (swapQU.checks >= 2 && swapQU.hits > cur.hits + 1) {
+        cols[qIdx].role = 'unit';
+        cols[uIdx].role = 'qty';
+      }
+    }
+
+    return cols.filter((c) => c.role !== 'unknown');
   }
 
   function findColumnForX(colRanges, cx) {
@@ -2710,10 +3083,10 @@
     const currency = isUsd ? 'USD' : 'IQD';
     const receiptDate = extractReceiptDate(fullText);
 
-    // 1. Detect table header row & lock exact column [xLeft, xRight] boundaries
-    const tableHeader = detectTableHeader(rows);
+    // 1. Detect table header row & lock exact column [xLeft, xRight] boundaries (grid-snapped + fuzzy)
     const verticalLines = (hints.tableGrid && hints.tableGrid.verticalLines) || [];
-    const colRanges = tableHeader
+    const tableHeader = detectTableHeader(rows, verticalLines);
+    let colRanges = tableHeader
       ? buildColumnRanges(tableHeader.columns, verticalLines, hints.imgWidth || 0)
       : [];
 
@@ -2877,6 +3250,11 @@
     // 5. Parse items via Path A (STRICT Column-Zone Locking for bordered/headered tables!)
     const items = [];
     let layoutLabel = '';
+    // Verify & infer any missing physical grid column roles from the actual vertical numbers underneath!
+    if (colRanges.length >= 2 && candidateRows.length >= 1) {
+      colRanges = inferMissingColumnRoles(colRanges, candidateRows, isUsd);
+    }
+
     const hasNumericCol = colRanges.some((c) => c.role === 'unit' || c.role === 'qty' || c.role === 'total');
     const hasNameCol = colRanges.some((c) => c.role === 'name');
 
@@ -2887,27 +3265,61 @@
         if (row.hasBbox && row.words.length) {
           for (const w of row.words) {
             const col = findColumnForX(colRanges, w.cx);
-            if (!col) continue;
+            if (!col || !bucket[col.role]) continue;
             bucket[col.role].push(w);
           }
         } else {
           continue;
         }
 
-        // Parse ONLY numbers inside qty / unit / total columns — NEVER inside name or serial!
-        const readColNumber = (wordsArr) => {
+        // Parse ONLY numbers inside qty / unit / total columns — rejects stray border "1"/"|" glued next to a real price!
+        const readColNumber = (wordsArr, role) => {
           if (!wordsArr.length) return null;
-          const joined = wordsArr.map((w) => w.text).join('');
-          const vals = extractLineAmounts(joined);
-          if (vals.length) return vals[vals.length - 1];
+          // Normalize common digit OCR slips inside numeric-only columns (e.g. O->0, S->5, B->8)
+          const cleanToks = [];
+          for (const w of wordsArr) {
+            const norm = normalizeDigits(w.text)
+              .replace(/(IQD|ID|USD|د\.?ع|دينار|دینار|:|=)/gi, '')
+              .replace(/[Oo]/g, '0')
+              .replace(/[Ss]/g, '5')
+              .replace(/[Bb]/g, '8')
+              .replace(/[Il|!]/g, '1')
+              .trim();
+            if (/^\d[\d.,]*$/.test(norm) && !isLikelyNoiseNumber(norm)) {
+              const val = parseNumberToken(norm);
+              if (val !== null) cleanToks.push({ raw: norm, val, x0: w.x0, x1: w.x1, conf: Number(w.conf) || 0 });
+            }
+          }
+          if (cleanToks.length === 1) return cleanToks[0].val;
+          if (cleanToks.length >= 2) {
+            // Check split Iraqi thousands pair first (e.g. "2" + "350" or "15" + "000")
+            for (let ti = 0; ti < cleanToks.length - 1; ti++) {
+              const a = cleanToks[ti];
+              const b = cleanToks[ti + 1];
+              if (/^\d{1,3}$/.test(a.raw) && /^(000|250|500|750|350|850|150|450|650|950)$/.test(b.raw) && b.x0 - a.x1 < 28) {
+                const joined = parseNumberToken(a.raw + b.raw);
+                if (joined !== null) return joined;
+              }
+            }
+            // Otherwise prefer highest-value valid Iraqi price (avoids stray "1" border artifact next to "2,350")
+            if (role === 'unit' || role === 'total') {
+              const priceCands = cleanToks.filter((t) => (isUsd ? t.val > 0 : t.val >= 50));
+              if (priceCands.length) {
+                priceCands.sort((a, b) => b.conf - a.conf || b.val - a.val);
+                return priceCands[0].val;
+              }
+            }
+            cleanToks.sort((a, b) => b.conf - a.conf);
+            return cleanToks[0].val;
+          }
           const spaced = extractLineAmounts(wordsArr.map((w) => w.text).join(' '));
           return spaced.length ? spaced[spaced.length - 1] : null;
         };
 
-        const rawQty = readColNumber(bucket.qty);
-        const rawUnit = readColNumber(bucket.unit);
-        const rawTotal = readColNumber(bucket.total);
-        const serialNum = readColNumber(bucket.serial);
+        const rawQty = readColNumber(bucket.qty, 'qty');
+        const rawUnit = readColNumber(bucket.unit, 'unit');
+        const rawTotal = readColNumber(bucket.total, 'total');
+        const serialNum = readColNumber(bucket.serial, 'serial');
 
         const rawNameWords = hasNameCol ? bucket.name.slice() : [];
         const hasArName = rawNameWords.some((w) => /[\u0600-\u06FF]/.test(w.text));
@@ -2940,7 +3352,7 @@
         let unitPrice = rawUnit !== null && rawUnit > 0 ? rawUnit : null;
         let lineTotal = rawTotal !== null && rawTotal > 0 ? rawTotal : null;
 
-        // Reconcile single-row arithmetic cleanly
+        // Reconcile single-row arithmetic cleanly (guards Iraqi trailing-zero & single-digit OCR slips)
         if (unitPrice !== null && qty !== null && lineTotal === null) {
           lineTotal = Math.round(unitPrice * qty * 100) / 100;
         } else if (lineTotal !== null && qty !== null && unitPrice === null) {
@@ -2958,19 +3370,24 @@
           const calc = Math.round(qty * unitPrice * 100) / 100;
           if (Math.abs(calc - lineTotal) > tolerance) {
             if (Math.abs(qty * lineTotal - unitPrice) <= tolerance) {
-              // Swapped unit & total
               const tmp = unitPrice;
               unitPrice = lineTotal;
               lineTotal = tmp;
+            } else if (!isUsd && Math.abs(qty * (unitPrice * 10) - lineTotal) <= tolerance) {
+              // Missed trailing zero on unit price (e.g. 235 -> 2,350)
+              unitPrice *= 10;
+            } else if (!isUsd && Math.abs(calc - lineTotal * 10) <= tolerance) {
+              // Missed trailing zero on line total (e.g. 125 -> 1,250)
+              lineTotal *= 10;
             } else if (!isUsd && lineTotal < 100 && unitPrice >= 100 && qty >= 1) {
-              // Missing zero on total
               lineTotal = calc;
             } else if (!isUsd && unitPrice >= 100 && qty === 1 && lineTotal > unitPrice && lineTotal % unitPrice === 0 && lineTotal / unitPrice <= 50) {
-              // OCR missed qty (e.g. read 2 or 5 as 1!)
               qty = Math.round(lineTotal / unitPrice);
             } else if (unitPrice > 0 && lineTotal > 0 && Math.abs(lineTotal / unitPrice - Math.round(lineTotal / unitPrice)) < 0.01 && lineTotal / unitPrice <= 50) {
-              // Trust exact unitPrice * integer = lineTotal over fuzzy qty digit!
               qty = Math.round(lineTotal / unitPrice);
+            } else if (qty >= 2 && unitPrice > 0 && Math.abs(calc - lineTotal) > tolerance && lineTotal < unitPrice) {
+              // Total column misread smaller than unit price while qty >= 2 -> trust qty * unitPrice
+              lineTotal = calc;
             }
           }
         }
@@ -3366,15 +3783,15 @@
           '<input type="text" class="ocr-item-input" data-field="name" value="' +
           escapeHtml(it.name || '') +
           '" placeholder="ناوی شت" />' +
-          '<input type="number" class="ocr-item-input ocr-item-num" data-field="qty" min="0.01" step="any" value="' +
+          '<input type="text" class="ocr-item-input ocr-item-num" data-field="qty" value="' +
           escapeHtml(String(it.qty != null ? it.qty : 1)) +
-          '" title="عدد / دانە" inputmode="decimal" />' +
-          '<input type="number" class="ocr-item-input ocr-item-num" data-field="unitPrice" min="0" step="any" value="' +
-          escapeHtml(String(it.unitPrice != null ? it.unitPrice : it.lineTotal || 0)) +
-          '" title="سعری تاک" inputmode="decimal" />' +
-          '<input type="number" class="ocr-item-input ocr-item-num" data-field="lineTotal" min="0" step="any" value="' +
-          escapeHtml(String(it.lineTotal != null ? it.lineTotal : 0)) +
-          '" title="مجموع / کۆ" inputmode="decimal" />' +
+          '" title="عدد / دانە" inputmode="decimal" dir="ltr" />' +
+          '<input type="text" class="ocr-item-input ocr-item-num" data-field="unitPrice" value="' +
+          escapeHtml(formatMoneyInputStr(it.unitPrice != null ? it.unitPrice : it.lineTotal || 0)) +
+          '" title="سعری تاک" inputmode="decimal" dir="ltr" />' +
+          '<input type="text" class="ocr-item-input ocr-item-num" data-field="lineTotal" value="' +
+          escapeHtml(formatMoneyInputStr(it.lineTotal != null ? it.lineTotal : 0)) +
+          '" title="مجموع / کۆ" inputmode="decimal" dir="ltr" />' +
           '<button type="button" class="ocr-item-del" data-del-idx="' +
           idx +
           '" aria-label="سڕینەوە">' +
@@ -3680,52 +4097,76 @@
         invertedTotals,
       });
 
-      // Pass 3: If bordered numeric columns didn't match grandTotal yet, re-read numeric cols with digits-only whitelist!
+      // Pass 3: Per-Column High-Precision Digits-Only Re-Read (2.5x upscaled strip + PSM 6 per column!)
       if (worker && !parsed.mathMatches && parsed.colRanges && parsed.colRanges.length >= 2) {
         const numCols = parsed.colRanges.filter((c) => c.role === 'qty' || c.role === 'unit' || c.role === 'total');
-        if (numCols.length >= 2 && parsed.items.length > 0) {
-          ocrProgressFill.style.width = '94%';
-          ocrProgressText.textContent = 'پشکنینەوەی وردی ژمارەکان...';
+        if (numCols.length >= 1 && (parsed.headerBottomY || 0) > 0) {
+          ocrProgressFill.style.width = '92%';
+          ocrProgressText.textContent = 'پشکنینەوەی ستوون بە ستوونی ژمارەکان...';
           try {
-            const xMin = Math.max(0, Math.floor(Math.min(...numCols.map((c) => c.xLeft)) - 4));
-            const xMax = Math.min(pre.width, Math.ceil(Math.max(...numCols.map((c) => c.xRight)) + 4));
             const yMin = Math.max(0, Math.floor((parsed.headerBottomY || 0) + 2));
             const yMax = Math.min(
               pre.height,
               parsed.footerTopY > yMin + 40 ? Math.ceil(parsed.footerTopY - 2) : pre.height
             );
-            const cropW = xMax - xMin;
             const cropH = yMax - yMin;
-            if (cropW > 40 && cropH > 40 && cropW < pre.width * 0.72) {
-              const cropCanvas = document.createElement('canvas');
-              cropCanvas.width = cropW;
-              cropCanvas.height = cropH;
-              const cctx = cropCanvas.getContext('2d');
-              cctx.drawImage(pre.processedCanvas, xMin, yMin, cropW, cropH, 0, 0, cropW, cropH);
+            if (cropH > 40) {
+              const allNewColWords = [];
+              const replaceZones = [];
+              await worker.setParameters({
+                tessedit_char_whitelist: '0123456789.,',
+                tessedit_pageseg_mode: '6',
+              });
+              for (const col of numCols) {
+                const xMin = Math.max(0, Math.floor(col.xLeft + 2));
+                const xMax = Math.min(pre.width, Math.ceil(col.xRight - 2));
+                const cropW = xMax - xMin;
+                if (cropW < 18 || cropW > pre.width * 0.42) continue;
 
-              await worker.setParameters({ tessedit_char_whitelist: '0123456789.,' });
-              const numRes = await worker.recognize(cropCanvas);
-              await worker.setParameters({ tessedit_char_whitelist: '' });
+                // 2.5x upscale + crisp white padding makes thin thermal digits razor sharp for Tesseract
+                const up = 2.5;
+                const pad = 22;
+                const stripCanvas = document.createElement('canvas');
+                stripCanvas.width = Math.round(cropW * up) + pad * 2;
+                stripCanvas.height = Math.round(cropH * up) + pad * 2;
+                const sctx = stripCanvas.getContext('2d');
+                sctx.fillStyle = '#ffffff';
+                sctx.fillRect(0, 0, stripCanvas.width, stripCanvas.height);
+                sctx.imageSmoothingEnabled = true;
+                sctx.imageSmoothingQuality = 'high';
+                sctx.drawImage(pre.processedCanvas, xMin, yMin, cropW, cropH, pad, pad, Math.round(cropW * up), Math.round(cropH * up));
 
-              const numWords = ((numRes && numRes.data && numRes.data.words) || []).map((w) => ({
-                ...w,
-                bbox: {
-                  x0: w.bbox.x0 + xMin,
-                  y0: w.bbox.y0 + yMin,
-                  x1: w.bbox.x1 + xMin,
-                  y1: w.bbox.y1 + yMin,
-                },
-              }));
+                const colRes = await worker.recognize(stripCanvas);
+                const mappedWords = ((colRes && colRes.data && colRes.data.words) || [])
+                  .filter((w) => w && w.bbox && typeof w.text === 'string' && w.text.trim())
+                  .map((w) => ({
+                    ...w,
+                    bbox: {
+                      x0: xMin + Math.max(0, (w.bbox.x0 - pad) / up),
+                      y0: yMin + Math.max(0, (w.bbox.y0 - pad) / up),
+                      x1: xMin + Math.max(0, (w.bbox.x1 - pad) / up),
+                      y1: yMin + Math.max(0, (w.bbox.y1 - pad) / up),
+                    },
+                  }));
+                if (mappedWords.length) {
+                  allNewColWords.push(...mappedWords);
+                  replaceZones.push({ xMin, xMax, yMin, yMax });
+                }
+              }
+              await worker.setParameters({
+                tessedit_char_whitelist: '',
+                tessedit_pageseg_mode: '3',
+              });
 
-              if (numWords.length) {
-                // Keep header, footer, and non-numeric column words intact; replace ONLY the data cells in numeric cols
+              if (allNewColWords.length) {
+                // Keep header, footer, serial, and item-name columns intact; swap in high-precision column strips
                 const keepWords = ((ocrData && ocrData.words) || []).filter((w) => {
                   const cx = ((Number(w.bbox && w.bbox.x0) || 0) + (Number(w.bbox && w.bbox.x1) || 0)) / 2;
                   const cy = ((Number(w.bbox && w.bbox.y0) || 0) + (Number(w.bbox && w.bbox.y1) || 0)) / 2;
-                  return cx < xMin || cx > xMax || cy < yMin || cy > yMax;
+                  return !replaceZones.some((z) => cx >= z.xMin && cx <= z.xMax && cy >= z.yMin && cy <= z.yMax);
                 });
                 const mergedParsed = parseReceiptSmart(
-                  { words: [...keepWords, ...numWords], text: ocrData.text },
+                  { words: [...keepWords, ...allNewColWords], text: ocrData.text },
                   {
                     imgWidth: pre.width,
                     imgHeight: pre.height,
@@ -3735,6 +4176,7 @@
                 );
                 if (
                   mergedParsed.mathMatches ||
+                  mergedParsed.items.length > parsed.items.length ||
                   (mergedParsed.items.length >= parsed.items.length && mergedParsed.diff < parsed.diff)
                 ) {
                   parsed = mergedParsed;
@@ -4051,21 +4493,25 @@
     if (field === 'name') {
       item.name = target.value;
     } else if (field === 'qty') {
-      item.qty = Math.max(0.01, Number(target.value) || 1);
+      item.qty = Math.max(0.01, parseMoney(target.value) || 1);
       if (item.unitPrice > 0) {
         item.lineTotal = Math.round(item.qty * item.unitPrice * 100) / 100;
         const totEl = row.querySelector('input[data-field="lineTotal"]');
-        if (totEl) totEl.value = String(item.lineTotal);
+        if (totEl) totEl.value = formatMoneyInputStr(item.lineTotal);
         recalculateOcrMath();
       }
     } else if (field === 'unitPrice') {
-      item.unitPrice = Math.max(0, Number(target.value) || 0);
+      const formatted = formatMoneyInputStr(target.value);
+      if (formatted !== target.value) target.value = formatted;
+      item.unitPrice = Math.max(0, parseMoney(formatted));
       item.lineTotal = Math.round(item.qty * item.unitPrice * 100) / 100;
       const totEl = row.querySelector('input[data-field="lineTotal"]');
-      if (totEl) totEl.value = String(item.lineTotal);
+      if (totEl) totEl.value = formatMoneyInputStr(item.lineTotal);
       recalculateOcrMath();
     } else if (field === 'lineTotal') {
-      item.lineTotal = Math.max(0, Number(target.value) || 0);
+      const formatted = formatMoneyInputStr(target.value);
+      if (formatted !== target.value) target.value = formatted;
+      item.lineTotal = Math.max(0, parseMoney(formatted));
       recalculateOcrMath();
     }
   });
