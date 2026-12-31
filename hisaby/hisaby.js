@@ -380,11 +380,11 @@
   let lastSuggestedSaveAmt = 0;
   let pdfLibsPromise = null;
 
-  // Restore last USD rate
+  // Restore last USD rate with Iraqi banking comma formatting
   try {
-    const savedRate = Number(localStorage.getItem(LS_USD_RATE));
+    const savedRate = parseMoney(localStorage.getItem(LS_USD_RATE));
     if (savedRate > 0) {
-      usdRateInput.value = String(savedRate);
+      usdRateInput.value = formatMoney(savedRate);
     }
   } catch (_) {}
 
@@ -416,6 +416,97 @@
     return String(str == null ? '' : str)
       .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
       .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  }
+
+  // ---------- Iraqi Banking Money Formatting (1,000 | 10,000 | 100,000 | 1,000,000) ----------
+  function formatMoney(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return '0';
+    return Math.round(num).toLocaleString('en-US');
+  }
+
+  function formatMoneyExact(value) {
+    const num = Math.round((Number(value) || 0) * 100) / 100;
+    if (!Number.isFinite(num)) return '0';
+    return Number.isInteger(num)
+      ? num.toLocaleString('en-US')
+      : num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatIqd(value) {
+    return formatMoney(value) + ' IQD';
+  }
+
+  function parseMoney(raw) {
+    const clean = normalizeDigits(String(raw == null ? '' : raw))
+      .replace(/[,\s٬٫_]/g, '')
+      .replace(/[^\d.\-]/g, '');
+    if (!clean || clean === '-' || clean === '.') return 0;
+    const n = Number(clean);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function formatMoneyInputStr(raw) {
+    const norm = normalizeDigits(String(raw == null ? '' : raw));
+    const hasDot = norm.includes('.');
+    const stripped = norm.replace(/[^\d.]/g, '');
+    if (!stripped) return '';
+    if (hasDot) {
+      const parts = stripped.split('.');
+      const intPart = (parts[0] || '').replace(/^0+(?=\d)/, '');
+      const decPart = parts.slice(1).join('').slice(0, 2);
+      const formattedInt = intPart ? Number(intPart).toLocaleString('en-US') : '0';
+      return formattedInt + '.' + decPart;
+    }
+    const digitsOnly = stripped.replace(/^0+(?=\d)/, '');
+    if (!digitsOnly) return '';
+    return digitsOnly.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function setMoneyInputValue(el, numVal) {
+    if (!el) return;
+    const n = Number(numVal);
+    el.value = Number.isFinite(n) && n > 0 ? formatMoney(n) : '';
+  }
+
+  function attachMoneyInput(el, onChange) {
+    if (!el || el.dataset.moneyBound === '1') return;
+    el.dataset.moneyBound = '1';
+    el.addEventListener('input', () => {
+      const prev = el.value;
+      const selEnd = typeof el.selectionStart === 'number' ? el.selectionStart : prev.length;
+      const digitsBeforeCursor = normalizeDigits(prev.slice(0, selEnd)).replace(/[^\d.]/g, '').length;
+      const next = formatMoneyInputStr(prev);
+      if (next !== prev) {
+        el.value = next;
+        let seen = 0;
+        let newPos = next.length;
+        for (let i = 0; i < next.length; i++) {
+          if (/[\d.]/.test(next[i])) seen++;
+          if (seen >= digitsBeforeCursor) {
+            newPos = i + 1;
+            break;
+          }
+        }
+        if (digitsBeforeCursor === 0) newPos = 0;
+        try { el.setSelectionRange(newPos, newPos); } catch (_) {}
+      }
+      if (typeof onChange === 'function') onChange();
+    });
+  }
+
+  function normalizeTransferCode(raw) {
+    return normalizeDigits(String(raw == null ? '' : raw)).replace(/\D/g, '').slice(0, 12);
+  }
+
+  function formatTransferCode(code) {
+    const d = normalizeTransferCode(code);
+    if (!d) return '—';
+    return d.replace(/(\d{4})(?=\d)/g, '$1 ');
+  }
+
+  function isBalanceHidden() {
+    try { return localStorage.getItem('hisaby_hide_balance_v1') === '1'; } catch (_) { return false; }
   }
 
   function withTimeout(promise, ms) {
@@ -552,10 +643,17 @@
   function updateBalanceDisplay() {
     const spendable = getEffectiveBalance();
     const locked = getTotalLockedSavings();
-    balanceEl.textContent = Math.round(spendable).toLocaleString() + ' IQD';
-    cardSavingsTotal.textContent = Math.round(locked).toLocaleString() + ' IQD';
-    lockedSavingsVal.textContent = Math.round(locked).toLocaleString() + ' IQD';
-    netWorthVal.textContent = Math.round(spendable + locked).toLocaleString() + ' IQD';
+    const hidden = isBalanceHidden();
+    balanceEl.textContent = hidden ? '•••••• IQD' : formatIqd(spendable);
+    cardSavingsTotal.textContent = hidden ? '•••• IQD' : formatIqd(locked);
+    lockedSavingsVal.textContent = hidden ? '•••••• IQD' : formatIqd(locked);
+    netWorthVal.textContent = hidden ? '•••••• IQD' : formatIqd(spendable + locked);
+    const privacyLabel = document.getElementById('menu_privacy_label');
+    if (privacyLabel) {
+      privacyLabel.textContent = hidden ? t('menuShowBal') : t('menuHideBal');
+    }
+    const setHideChk = document.getElementById('set_hide_balance');
+    if (setHideChk) setHideChk.checked = hidden;
   }
 
   function updateSyncBanner() {
@@ -700,7 +798,7 @@
 
   function calculateAllPrices() {
     if (currentOunce === 0) return;
-    const rawUsd = Number(usdRateInput.value);
+    const rawUsd = parseMoney(usdRateInput.value);
     const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 150000;
     const usdFactor = usd / 100;
 
@@ -715,11 +813,11 @@
     menuOunce.textContent = '$' + currentOunce.toFixed(2);
     menuSilver.textContent = '$' + currentSilverOunce.toFixed(2);
 
-    m24Val.textContent = Math.round(m24).toLocaleString() + ' IQD';
-    m22Val.textContent = Math.round(m22).toLocaleString() + ' IQD';
-    m21Val.textContent = Math.round(m21).toLocaleString() + ' IQD';
-    m18Val.textContent = Math.round(m18).toLocaleString() + ' IQD';
-    msilverVal.textContent = Math.round(mSilver).toLocaleString() + ' IQD';
+    m24Val.textContent = formatIqd(m24);
+    m22Val.textContent = formatIqd(m22);
+    m21Val.textContent = formatIqd(m21);
+    m18Val.textContent = formatIqd(m18);
+    msilverVal.textContent = formatIqd(mSilver);
   }
 
   function updateTrend() {
@@ -868,7 +966,7 @@
       return true;
     }
     const rawAmt = normalizeDigits(item.para || '').replace(/[,\s٬٫]/g, '');
-    const fmtAmt = (Number(item.para) || 0).toLocaleString().toLowerCase();
+    const fmtAmt = (Number(item.para) || 0).toLocaleString('en-US').toLowerCase();
     const fmtCompact = fmtAmt.replace(/[,\s٬٫]/g, '');
     if (qCompact && (rawAmt.includes(qCompact) || fmtCompact.includes(qCompact))) {
       return true;
@@ -904,7 +1002,7 @@
         const name = escapeHtml(item.name || '');
         const tarex = escapeHtml(item.tarex || '');
         const wasf = escapeHtml(item.wasf || '');
-        const amt = (Number(item.para) || 0).toLocaleString();
+        const amt = formatMoney(Number(item.para) || 0);
         const keyAttr = escapeHtml(item.key || '');
         const pendingAttr = isPending ? '1' : '0';
         return `
@@ -1001,9 +1099,9 @@
     });
 
     filterStatusLabel.textContent = statusLabel;
-    txCountBadge.textContent = filtered.length.toLocaleString() + ' مامەڵە';
-    sumAddVal.textContent = Math.round(totalAdd).toLocaleString();
-    sumSubVal.textContent = Math.round(totalSub).toLocaleString();
+    txCountBadge.textContent = formatMoney(filtered.length) + ' مامەڵە';
+    sumAddVal.textContent = formatMoney(totalAdd);
+    sumSubVal.textContent = formatMoney(totalSub);
 
     renderList(filtered, canOfferShowAll);
     updateSpendingGuardian();
@@ -1181,11 +1279,11 @@
     const rawPct = budget > 0 ? Math.round((monthSpent / budget) * 100) : 0;
     const remaining = Math.max(0, budget - monthSpent);
 
-    gmTodayVal.textContent = Math.round(todaySpent).toLocaleString();
-    gmAvgVal.textContent = dailyAvg.toLocaleString();
-    gmLeftVal.textContent = budget > 0 ? Math.round(remaining).toLocaleString() : '—';
+    gmTodayVal.textContent = formatMoney(todaySpent);
+    gmAvgVal.textContent = formatMoney(dailyAvg);
+    gmLeftVal.textContent = budget > 0 ? formatMoney(remaining) : '—';
     budgetSpentLabel.textContent =
-      'سەرفکراو: ' + Math.round(monthSpent).toLocaleString() + (budget > 0 ? ' / ' + Math.round(budget).toLocaleString() : '') + ' IQD';
+      'سەرفکراو: ' + formatMoney(monthSpent) + (budget > 0 ? ' / ' + formatMoney(budget) : '') + ' IQD';
     budgetPctLabel.textContent = budget > 0 ? rawPct + '%' : 'بودجە دیاری نەکراوە';
 
     budgetFill.style.width = (budget > 0 ? pct : 0) + '%';
@@ -1222,7 +1320,7 @@
 
     if (biggest) {
       gmBiggestExpense.textContent =
-        'گەورەترین مەسرەفی ئەم مانگە: ' + biggest.name + ' (' + Math.round(biggest.amount).toLocaleString() + ' IQD)';
+        'گەورەترین مەسرەفی ئەم مانگە: ' + biggest.name + ' (' + formatIqd(biggest.amount) + ')';
       gmBiggestExpense.classList.remove('hidden');
     } else {
       gmBiggestExpense.classList.add('hidden');
@@ -1281,10 +1379,10 @@
               const perDay = Math.ceil(remaining / daysLeft);
               const paceLabel =
                 currentLang === 'en'
-                  ? daysLeft + 'd left · Save ' + perDay.toLocaleString() + '/day'
+                  ? daysLeft + 'd left · Save ' + formatMoney(perDay) + '/day'
                   : currentLang === 'ar'
-                    ? 'متبقي ' + daysLeft + ' يوم · ادخر ' + perDay.toLocaleString() + '/يوم'
-                    : 'ماوە ' + daysLeft + ' ڕۆژ · ڕۆژانە ' + perDay.toLocaleString() + ' IQD';
+                    ? 'متبقي ' + daysLeft + ' يوم · ادخر ' + formatMoney(perDay) + '/يوم'
+                    : 'ماوە ' + daysLeft + ' ڕۆژ · ڕۆژانە ' + formatIqd(perDay);
               paceHtml = '<div class="jar-pace-pill">' + escapeHtml(paceLabel) + '</div>';
             } else if (daysLeft === 0) {
               const dueLabel =
@@ -1313,7 +1411,7 @@
                 <span class="jar-icon">${renderGoalIcon(goal.icon)}</span>
                 <div style="min-width:0">
                   <h4 class="jar-name">${escapeHtml(goal.name || 'دەخیلە')}${lockBadgeHtml}</h4>
-                  <p class="jar-target-sub">${t('goalTargetPrefix')} ${Math.round(target).toLocaleString()} IQD</p>
+                  <p class="jar-target-sub">${t('goalTargetPrefix')} ${formatIqd(target)}</p>
                 </div>
               </div>
               <div class="jar-pct" style="color:${liquid.textCol}">${isComplete ? SVG_ICONS.award + ' ' + rawPct + '%' : rawPct + '%'}</div>
@@ -1335,8 +1433,8 @@
             </div>
 
             <div class="jar-meta-line">
-              <span class="jar-saved-val">${Math.round(saved).toLocaleString()} IQD</span>
-              <span>${isComplete ? t('jarComplete') : t('jarRemaining') + ' ' + Math.round(remaining).toLocaleString() + ' IQD'}</span>
+              <span class="jar-saved-val">${formatIqd(saved)}</span>
+              <span>${isComplete ? t('jarComplete') : t('jarRemaining') + ' ' + formatIqd(remaining)}</span>
             </div>
 
             ${paceHtml}
@@ -1363,7 +1461,7 @@
                                 : 'گەڕاندنەوە';
                             return `<div class="jar-log-item">
                               <span>${escapeHtml(label)}${lg.note ? ' · ' + escapeHtml(lg.note) : ''} · ${escapeHtml(lg.tarex || '')}</span>
-                              <span class="jar-log-amt${ret ? ' is-return' : ''}">${ret ? '-' : '+'}${Math.round(Number(lg.amount) || 0).toLocaleString()}</span>
+                              <span class="jar-log-amt${ret ? ' is-return' : ''}">${ret ? '-' : '+'}${formatMoney(Number(lg.amount) || 0)}</span>
                             </div>`;
                           })
                           .join('')
@@ -1415,7 +1513,7 @@
         if (shell) {
           const badge = document.createElement('span');
           badge.className = 'jar-float-delta' + (anim.isReturn ? ' is-return' : '');
-          badge.textContent = (anim.isReturn ? '-' : '+') + Math.round(anim.delta).toLocaleString() + ' IQD';
+          badge.textContent = (anim.isReturn ? '-' : '+') + formatIqd(anim.delta);
           shell.appendChild(badge);
           setTimeout(() => badge.remove(), 1400);
         }
@@ -1433,7 +1531,7 @@
     selectedGoalIcon = resolveGoalIconKey(goal && goal.icon);
     goalModalTitle.textContent = goal ? 'دەستکاریکردنی دەخیلە' : 'دروستکردنی دەخیلەی نوێ';
     goalNameInput.value = goal ? goal.name : '';
-    goalTargetInput.value = goal ? String(goal.target) : '';
+    goalTargetInput.value = goal ? formatMoney(goal.target) : '';
     if (goalTargetDateInput) goalTargetDateInput.value = (goal && goal.targetDate) || '';
     if (goalLockedInput) goalLockedInput.checked = Boolean(goal && goal.locked);
     goalDeleteBtn.classList.toggle('hidden', !goal);
@@ -1454,7 +1552,7 @@
   function updateGoalTxPreview() {
     const goal = savingsGoals.find((g) => g.id === txGoalId);
     if (!goal) return;
-    const raw = Number(goalTxAmount.value) || 0;
+    const raw = parseMoney(goalTxAmount.value);
     const cur = Number(goal.saved) || 0;
     const target = Math.max(1, Number(goal.target) || 1);
     const next = txGoalMode === 'return' ? Math.max(0, cur - raw) : cur + raw;
@@ -1464,7 +1562,7 @@
     goalTxPreviewFill.style.background = liquid.bg;
     goalTxPreviewFill.style.boxShadow = liquid.glow;
     goalTxPreviewText.textContent =
-      Math.round(next).toLocaleString() + ' / ' + Math.round(target).toLocaleString() + ' IQD (' + pct + '%)';
+      formatMoney(next) + ' / ' + formatMoney(target) + ' IQD (' + pct + '%)';
   }
 
   function setGoalTxMode(mode) {
@@ -1510,7 +1608,7 @@
   }
 
   function openBudgetModal() {
-    budgetLimitInput.value = monthlyBudget > 0 ? String(monthlyBudget) : '';
+    budgetLimitInput.value = monthlyBudget > 0 ? formatMoney(monthlyBudget) : '';
     budgetModal.classList.remove('hidden');
     setTimeout(() => budgetLimitInput.focus(), 80);
   }
@@ -1550,6 +1648,9 @@
           const pinHash =
             d.PIN != null ? hashPinSync(String(d.PIN), uid) : correctPinHash;
           correctPinHash = pinHash;
+          if (d.transferCode && typeof onUserTransferCodeLoaded === 'function') {
+            onUserTransferCodeLoaded(String(d.transferCode), name);
+          }
           saveSessionCache({ uid, name, para: serverBalance, pinHash });
           updateBalanceDisplay();
         }
@@ -1614,7 +1715,7 @@
 
   async function saveRecord(type, overrideFields) {
     if (isSaving || !currentUid) return false;
-    const rawAmt = Number(overrideFields ? overrideFields.amount : inpAmt.value);
+    const rawAmt = parseMoney(overrideFields ? overrideFields.amount : inpAmt.value);
     const cli = String(overrideFields ? overrideFields.client : inpCli.value).trim();
     const note = String(overrideFields ? overrideFields.note : inpNote.value).trim();
 
@@ -3191,9 +3292,9 @@
           : ': ' + fmtReceiptNum(price);
       parts.push('• ' + (name || 'شت') + detail);
     }
-    const discount = Math.max(0, Number(ocrDiscountInput.value) || 0);
-    const tax = Math.max(0, Number(ocrTaxInput.value) || 0);
-    const total = Math.max(0, Number(ocrTotalInput.value) || 0);
+    const discount = Math.max(0, parseMoney(ocrDiscountInput.value));
+    const tax = Math.max(0, parseMoney(ocrTaxInput.value));
+    const total = Math.max(0, parseMoney(ocrTotalInput.value));
     if (discount > 0) parts.push('داشکاندن: -' + fmtReceiptNum(discount));
     if (tax > 0) parts.push('باج/خزمەتگوزاری: +' + fmtReceiptNum(tax));
     if (total > 0) parts.push('کۆی گشتی: ' + fmtReceiptNum(total));
@@ -3204,10 +3305,10 @@
     const itemsSum = Math.round(
       ocrItemsState.reduce((sum, it) => sum + Math.max(0, Number(it.lineTotal) || 0), 0) * 100
     ) / 100;
-    const discount = Math.max(0, Number(ocrDiscountInput.value) || 0);
-    const tax = Math.max(0, Number(ocrTaxInput.value) || 0);
+    const discount = Math.max(0, parseMoney(ocrDiscountInput.value));
+    const tax = Math.max(0, parseMoney(ocrTaxInput.value));
     const expected = Math.max(0, Math.round((itemsSum - discount + tax) * 100) / 100);
-    const enteredTotal = Math.max(0, Number(ocrTotalInput.value) || 0);
+    const enteredTotal = Math.max(0, parseMoney(ocrTotalInput.value));
 
     ocrCalculatedTotal = expected;
     ocrItemsCount.textContent = String(ocrItemsState.length);
@@ -3332,9 +3433,9 @@
 
     ocrStoreInput.value = opts.storeName || inpCli.value.trim() || 'مەسرەف / وەسڵ';
     ocrDateInput.value = opts.receiptDate || '';
-    ocrTotalInput.value = opts.grandTotal > 0 ? String(opts.grandTotal) : '';
-    ocrDiscountInput.value = opts.discount > 0 ? String(opts.discount) : '';
-    ocrTaxInput.value = opts.taxOrService > 0 ? String(opts.taxOrService) : '';
+    ocrTotalInput.value = opts.grandTotal > 0 ? formatMoneyInputStr(opts.grandTotal) : '';
+    ocrDiscountInput.value = opts.discount > 0 ? formatMoneyInputStr(opts.discount) : '';
+    ocrTaxInput.value = opts.taxOrService > 0 ? formatMoneyInputStr(opts.taxOrService) : '';
 
     ocrItemsState = Array.isArray(opts.items)
       ? opts.items.map((it) => {
@@ -3689,7 +3790,7 @@
       .filter(Boolean)
       .join(' | ');
     if (store) inpCli.value = store;
-    if (total) inpAmt.value = total;
+    if (total) inpAmt.value = formatMoneyInputStr(total);
     if (itemsText) inpNote.value = itemsText;
   }
 
@@ -3830,11 +3931,15 @@
   syncRetryBtn.addEventListener('click', () => syncOfflineQueue(true));
 
   usdRateInput.addEventListener('input', () => {
-    const val = Number(usdRateInput.value);
+    const val = parseMoney(usdRateInput.value);
     if (Number.isFinite(val) && val > 0) {
       try {
-        localStorage.setItem(LS_USD_RATE, String(val));
+        localStorage.setItem(LS_USD_RATE, String(Math.round(val)));
       } catch (_) {}
+      const rateDisp = document.getElementById('set_usd_rate_display');
+      if (rateDisp) rateDisp.textContent = '$100 = ' + formatMoney(val);
+      const convLbl = document.getElementById('conv_rate_label');
+      if (convLbl) convLbl.textContent = '$100 = ' + formatIqd(val);
     }
     calculateAllPrices();
   });
@@ -3925,7 +4030,7 @@
   ocrTaxInput.addEventListener('input', recalculateOcrMath);
   ocrUseCalcBtn.addEventListener('click', () => {
     if (ocrCalculatedTotal > 0) {
-      ocrTotalInput.value = String(ocrCalculatedTotal);
+      ocrTotalInput.value = formatMoneyInputStr(ocrCalculatedTotal);
       recalculateOcrMath();
     }
   });
@@ -3980,7 +4085,7 @@
   });
 
   ocrSaveExpenseBtn.addEventListener('click', async () => {
-    const total = Number(ocrTotalInput.value);
+    const total = parseMoney(ocrTotalInput.value);
     const store = ocrStoreInput.value.trim() || 'مەسرەف / وەسڵ';
     const note = formatOcrNoteSummary()
       .split(/\r?\n/)
@@ -4096,11 +4201,11 @@
   });
   budgetModal.querySelectorAll('[data-budget-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      budgetLimitInput.value = btn.dataset.budgetPreset;
+      budgetLimitInput.value = formatMoney(btn.dataset.budgetPreset);
     });
   });
   budgetSaveBtn.addEventListener('click', () => {
-    const val = Number(budgetLimitInput.value);
+    const val = parseMoney(budgetLimitInput.value);
     if (!Number.isFinite(val) || val < 0) {
       showToast('تکایە بڕی بودجەی دروست بنووسە', 'error');
       return;
@@ -4127,13 +4232,13 @@
   });
   goalModal.querySelectorAll('[data-goal-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      goalTargetInput.value = btn.dataset.goalPreset;
+      goalTargetInput.value = formatMoney(btn.dataset.goalPreset);
     });
   });
   goalForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = goalNameInput.value.trim();
-    const target = Number(goalTargetInput.value);
+    const target = parseMoney(goalTargetInput.value);
     if (!name) {
       showToast('تکایە ناوی دەخیلە بنووسە', 'error');
       goalNameInput.focus();
@@ -4227,7 +4332,7 @@
   });
   goalTxModal.querySelectorAll('[data-tx-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      goalTxAmount.value = btn.dataset.txPreset;
+      goalTxAmount.value = formatMoney(btn.dataset.txPreset);
       updateGoalTxPreview();
     });
   });
@@ -4236,7 +4341,7 @@
   goalTxSubmitBtn.addEventListener('click', async () => {
     const goal = savingsGoals.find((g) => g.id === txGoalId);
     if (!goal) return;
-    const amt = Number(goalTxAmount.value);
+    const amt = parseMoney(goalTxAmount.value);
     const note = goalTxNote.value.trim();
 
     if (!Number.isFinite(amt) || amt <= 0) {
@@ -4400,7 +4505,7 @@
     editingTxKey = item.key;
     editingTxIsPending = found.isPending;
     setEditTxType(item.color === 'مضاف' ? 'مضاف' : 'سحب');
-    editTxAmount.value = String(Number(item.para) || '');
+    editTxAmount.value = formatMoneyInputStr(Number(item.para) || '');
     editTxName.value = String(item.name || '');
     editTxNote.value = String(item.wasf || '');
     const iso = parseItemDate(item.tarex);
@@ -4428,7 +4533,7 @@
       return;
     }
 
-    const newAmt = Number(editTxAmount.value);
+    const newAmt = parseMoney(editTxAmount.value);
     const newName = editTxName.value.trim();
     const newNote = editTxNote.value.trim();
     const newDate = editTxDate.value;
@@ -4527,13 +4632,13 @@
     const isExpense = item.color === 'سحب';
     deleteTxSummary.innerHTML =
       '<div class="del-row"><span class="del-label">ناو:</span><strong>' + escapeHtml(item.name || '') + '</strong></div>' +
-      '<div class="del-row"><span class="del-label">بڕ:</span><strong dir="ltr" class="' + (isExpense ? 'sum-sub' : 'sum-add') + '">' + (isExpense ? '-' : '+') + amt.toLocaleString() + ' IQD</strong></div>' +
+      '<div class="del-row"><span class="del-label">بڕ:</span><strong dir="ltr" class="' + (isExpense ? 'sum-sub' : 'sum-add') + '">' + (isExpense ? '-' : '+') + formatIqd(amt) + '</strong></div>' +
       '<div class="del-row"><span class="del-label">بەروار:</span><span dir="ltr">' + escapeHtml(item.tarex || '') + '</span></div>' +
       (item.wasf ? '<div class="del-row"><span class="del-label">تێبینی:</span><span>' + escapeHtml(item.wasf) + '</span></div>' : '');
 
     deleteTxBalanceNote.textContent = isExpense
-      ? 'بە سڕینەوەی ئەم مەسرەفە، بڕی ' + amt.toLocaleString() + ' IQD دەگەڕێتەوە سەر باڵانسەکەت.'
-      : 'بە سڕینەوەی ئەم زیادکردنە، بڕی ' + amt.toLocaleString() + ' IQD لە باڵانسەکەت کەم دەکرێتەوە.';
+      ? 'بە سڕینەوەی ئەم مەسرەفە، بڕی ' + formatIqd(amt) + ' دەگەڕێتەوە سەر باڵانسەکەت.'
+      : 'بە سڕینەوەی ئەم زیادکردنە، بڕی ' + formatIqd(amt) + ' لە باڵانسەکەت کەم دەکرێتەوە.';
 
     deleteTxSavingsNote.classList.toggle('hidden', !isSavingsTxRecord(item));
     deleteTxModal.classList.remove('hidden');
@@ -4776,39 +4881,39 @@
       kpiHtml =
         '<div class="rp-kpi rp-kpi-expense">' +
         '<span class="rp-kpi-label">کۆی گشتی مەسرەفیات</span>' +
-        '<strong class="rp-kpi-val" dir="ltr">' + data.totalExpense.toLocaleString() + ' IQD</strong>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + formatIqd(data.totalExpense) + '</strong>' +
         '</div>' +
         '<div class="rp-kpi">' +
         '<span class="rp-kpi-label">ژمارەی مامەڵەکان</span>' +
-        '<strong class="rp-kpi-val">' + data.rows.length + ' مامەڵە</strong>' +
+        '<strong class="rp-kpi-val">' + formatMoney(data.rows.length) + ' مامەڵە</strong>' +
         '</div>';
     } else if (reportType === 'income') {
       kpiHtml =
         '<div class="rp-kpi rp-kpi-income">' +
         '<span class="rp-kpi-label">کۆی گشتی زیادکردنەکان</span>' +
-        '<strong class="rp-kpi-val" dir="ltr">' + data.totalIncome.toLocaleString() + ' IQD</strong>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + formatIqd(data.totalIncome) + '</strong>' +
         '</div>' +
         '<div class="rp-kpi">' +
         '<span class="rp-kpi-label">ژمارەی مامەڵەکان</span>' +
-        '<strong class="rp-kpi-val">' + data.rows.length + ' مامەڵە</strong>' +
+        '<strong class="rp-kpi-val">' + formatMoney(data.rows.length) + ' مامەڵە</strong>' +
         '</div>';
     } else {
       kpiHtml =
         '<div class="rp-kpi rp-kpi-income">' +
         '<span class="rp-kpi-label">کۆی زیادکردن</span>' +
-        '<strong class="rp-kpi-val" dir="ltr">+' + data.totalIncome.toLocaleString() + '</strong>' +
+        '<strong class="rp-kpi-val" dir="ltr">+' + formatIqd(data.totalIncome) + '</strong>' +
         '</div>' +
         '<div class="rp-kpi rp-kpi-expense">' +
         '<span class="rp-kpi-label">کۆی مەسرەف</span>' +
-        '<strong class="rp-kpi-val" dir="ltr">-' + data.totalExpense.toLocaleString() + '</strong>' +
+        '<strong class="rp-kpi-val" dir="ltr">-' + formatIqd(data.totalExpense) + '</strong>' +
         '</div>' +
         '<div class="rp-kpi rp-kpi-net">' +
         '<span class="rp-kpi-label">جیاوازی (پاکتاو)</span>' +
-        '<strong class="rp-kpi-val" dir="ltr">' + (data.net >= 0 ? '+' : '') + data.net.toLocaleString() + ' IQD</strong>' +
+        '<strong class="rp-kpi-val" dir="ltr">' + (data.net >= 0 ? '+' : '') + formatIqd(data.net) + '</strong>' +
         '</div>' +
         '<div class="rp-kpi">' +
         '<span class="rp-kpi-label">مامەڵەکان</span>' +
-        '<strong class="rp-kpi-val">' + data.rows.length + '</strong>' +
+        '<strong class="rp-kpi-val">' + formatMoney(data.rows.length) + '</strong>' +
         '</div>';
     }
 
@@ -4816,7 +4921,7 @@
       ? data.rows
           .map((item, idx) => {
             const isExp = item.color !== 'مضاف';
-            const amt = Math.round(Number(item.para) || 0).toLocaleString();
+            const amt = formatMoney(Number(item.para) || 0);
             const isPend = Boolean(item.pendingSync);
             return (
               '<tr class="' + (idx % 2 === 1 ? 'rp-row-alt' : '') + '">' +
@@ -4834,16 +4939,16 @@
 
     const footTotal =
       reportType === 'expense'
-        ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی مەسرەفیات (IQD)</td><td class="rp-col-amt rp-amt-exp" dir="ltr">-' + data.totalExpense.toLocaleString() + '</td></tr>'
+        ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی مەسرەفیات (IQD)</td><td class="rp-col-amt rp-amt-exp" dir="ltr">-' + formatIqd(data.totalExpense) + '</td></tr>'
         : reportType === 'income'
-          ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی زیادکردنەکان (IQD)</td><td class="rp-col-amt rp-amt-inc" dir="ltr">+' + data.totalIncome.toLocaleString() + '</td></tr>'
-          : '<tr class="rp-tfoot-row"><td colspan="5">پاکتاوی کۆتایی (زیادکردن - مەسرەف)</td><td class="rp-col-amt" dir="ltr">' + (data.net >= 0 ? '+' : '') + data.net.toLocaleString() + ' IQD</td></tr>';
+          ? '<tr class="rp-tfoot-row"><td colspan="5">کۆی گشتی زیادکردنەکان (IQD)</td><td class="rp-col-amt rp-amt-inc" dir="ltr">+' + formatIqd(data.totalIncome) + '</td></tr>'
+          : '<tr class="rp-tfoot-row"><td colspan="5">پاکتاوی کۆتایی (زیادکردن - مەسرەف)</td><td class="rp-col-amt" dir="ltr">' + (data.net >= 0 ? '+' : '') + formatIqd(data.net) + '</td></tr>';
 
     const balanceStrip = data.includeBalance
       ? '<div class="rp-balance-strip">' +
-        '<div><span>باڵانسی بەردەست بۆ سەرف:</span> <strong dir="ltr">' + data.spendableBalance.toLocaleString() + ' IQD</strong></div>' +
-        '<div><span>دەخیلە و پاشەکەوت:</span> <strong dir="ltr">' + data.lockedSavings.toLocaleString() + ' IQD</strong></div>' +
-        '<div><span>کۆی سامانی گشتی:</span> <strong dir="ltr">' + (data.spendableBalance + data.lockedSavings).toLocaleString() + ' IQD</strong></div>' +
+        '<div><span>باڵانسی بەردەست بۆ سەرف:</span> <strong dir="ltr">' + formatIqd(data.spendableBalance) + '</strong></div>' +
+        '<div><span>دەخیلە و پاشەکەوت:</span> <strong dir="ltr">' + formatIqd(data.lockedSavings) + '</strong></div>' +
+        '<div><span>کۆی سامانی گشتی:</span> <strong dir="ltr">' + formatIqd(data.spendableBalance + data.lockedSavings) + '</strong></div>' +
         '</div>'
       : '';
 
@@ -4900,6 +5005,11 @@
   function refreshReportPreview() {
     const data = buildReportData();
     reportPreviewContent.innerHTML = renderReportHtml(data);
+    const metaEl = document.getElementById('report_review_meta');
+    if (metaEl) {
+      const estPages = Math.max(1, Math.ceil(data.rows.length / 22));
+      metaEl.textContent = formatMoney(data.rows.length) + ' مامەڵە · ~' + estPages + ' پەڕەی A4';
+    }
     return data;
   }
 
@@ -4963,6 +5073,20 @@
       pdfSavedToast: 'فایلی PDF بە سەرکەوتوویی دروستکرا و داگیرا',
       pdfErrorToast: 'نەتوانرا PDF دروستبکرێت — دوگمەی HTML بەکاربهێنە',
       noRowsPrint: 'هیچ مامەڵەیەک نییە لەم ماوەیەدا',
+      menuTitle: 'خزمەتگوزارییەکان',
+      menuTransfer: 'حوالەی پارە (١٢ رقم)',
+      menuDebts: 'دەفتەری قەرز',
+      menuBills: 'وەبیرهێنەرەوەی پارەدان',
+      menuConverter: 'گۆڕینی دراو (IQD / USD)',
+      menuReview: 'پێشبینینی چاپ و PDF',
+      menuHideBal: 'شاردنەوەی باڵانس',
+      menuShowBal: 'پیشاندانی باڵانس',
+      menuSettings: 'ڕێکخستن و سیکوریتی',
+      menuLock: 'قوفڵکردنی واڵێت',
+      menuLogout: 'چوونەدەرەوە',
+      quickTransfer: 'حوالە',
+      transferTitle: 'حوالەی پارە (١٢ رقم)',
+      settingsTitle: 'ڕێکخستن و سیکوریتی',
     },
     ar: {
       dir: 'rtl',
@@ -5007,6 +5131,20 @@
       pdfSavedToast: 'تم إنشاء وتنزيل ملف PDF بنجاح',
       pdfErrorToast: 'تعذر إنشاء PDF — استخدم زر ملف HTML',
       noRowsPrint: 'لا توجد معاملات في هذه الفترة',
+      menuTitle: 'الخدمات',
+      menuTransfer: 'حوالة مالية (١٢ رقم)',
+      menuDebts: 'دفتر الديون',
+      menuBills: 'تذكير الفواتير',
+      menuConverter: 'تحويل العملة (IQD / USD)',
+      menuReview: 'معاينة الطباعة و PDF',
+      menuHideBal: 'إخفاء الرصيد',
+      menuShowBal: 'إظهار الرصيد',
+      menuSettings: 'الإعدادات والأمان',
+      menuLock: 'قفل المحفظة',
+      menuLogout: 'تسجيل الخروج',
+      quickTransfer: 'حوالة',
+      transferTitle: 'حوالة مالية (١٢ رقم)',
+      settingsTitle: 'الإعدادات والأمان',
     },
     en: {
       dir: 'ltr',
@@ -5051,6 +5189,20 @@
       pdfSavedToast: 'PDF statement downloaded successfully',
       pdfErrorToast: 'Could not generate PDF — try HTML File button',
       noRowsPrint: 'No transactions found in this period',
+      menuTitle: 'Wallet Menu',
+      menuTransfer: 'Transfer (12-Digit ID)',
+      menuDebts: 'Debt Book',
+      menuBills: 'Monthly Bills',
+      menuConverter: 'Currency Converter',
+      menuReview: 'Print / PDF Preview',
+      menuHideBal: 'Hide Balance',
+      menuShowBal: 'Show Balance',
+      menuSettings: 'Settings & Security',
+      menuLock: 'Lock Wallet',
+      menuLogout: 'Sign Out',
+      quickTransfer: 'Transfer',
+      transferTitle: 'Transfer (12-Digit ID)',
+      settingsTitle: 'Settings & Security',
     },
   };
 
@@ -5129,8 +5281,8 @@
     const gap = Math.max(0, suggested - Math.round(monthSaved));
     lastSuggestedSaveAmt = gap;
 
-    ruleTargetVal.textContent = suggested.toLocaleString() + ' IQD';
-    ruleSavedVal.textContent = Math.round(monthSaved).toLocaleString() + ' IQD';
+    ruleTargetVal.textContent = formatIqd(suggested);
+    ruleSavedVal.textContent = formatIqd(monthSaved);
 
     if (savingsRuleCard) {
       savingsRuleCard.querySelectorAll('.rule-pct-btn').forEach((btn) => {
@@ -5156,10 +5308,10 @@
       } else {
         saveRuleSub.textContent =
           currentLang === 'en'
-            ? saveRulePct + '% of monthly income (' + Math.round(monthIncome).toLocaleString() + ' IQD)'
+            ? saveRulePct + '% of monthly income (' + formatIqd(monthIncome) + ')'
             : currentLang === 'ar'
-              ? saveRulePct + '% من دخل هذا الشهر (' + Math.round(monthIncome).toLocaleString() + ' IQD)'
-              : saveRulePct + '%ـی داهاتی ئەم مانگە (' + Math.round(monthIncome).toLocaleString() + ' IQD)';
+              ? saveRulePct + '% من دخل هذا الشهر (' + formatIqd(monthIncome) + ')'
+              : saveRulePct + '%ـی داهاتی ئەم مانگە (' + formatIqd(monthIncome) + ')';
       }
     }
 
@@ -5168,10 +5320,10 @@
         ruleQuickTransferBtn.classList.remove('hidden');
         ruleTransferLabel.textContent =
           currentLang === 'en'
-            ? 'Save ' + gap.toLocaleString() + ' IQD to jar'
+            ? 'Save ' + formatIqd(gap) + ' to jar'
             : currentLang === 'ar'
-              ? 'تحويل ' + gap.toLocaleString() + ' د.ع للحصالة'
-              : 'گواستنەوەی ' + gap.toLocaleString() + ' IQD بۆ دەخیلە';
+              ? 'تحويل ' + formatIqd(gap) + ' للحصالة'
+              : 'گواستنەوەی ' + formatIqd(gap) + ' بۆ دەخیلە';
       } else {
         ruleQuickTransferBtn.classList.add('hidden');
       }
@@ -5209,19 +5361,19 @@
         insightsMomBadge.textContent = diffPct + '%';
         insightsMomText.textContent =
           currentLang === 'en'
-            ? 'Less than last month (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+            ? 'Less than last month (' + formatIqd(prevSpent) + ')'
             : currentLang === 'ar'
-              ? 'أقل من الشهر السابق (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
-              : 'کەمتر لە مانگی پێشوو (' + Math.round(prevSpent).toLocaleString() + ' IQD)';
+              ? 'أقل من الشهر السابق (' + formatIqd(prevSpent) + ')'
+              : 'کەمتر لە مانگی پێشوو (' + formatIqd(prevSpent) + ')';
       } else {
         insightsMomBadge.classList.add('is-up');
         insightsMomBadge.textContent = '+' + diffPct + '%';
         insightsMomText.textContent =
           currentLang === 'en'
-            ? 'More than last month (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
+            ? 'More than last month (' + formatIqd(prevSpent) + ')'
             : currentLang === 'ar'
-              ? 'أكثر من الشهر السابق (' + Math.round(prevSpent).toLocaleString() + ' IQD)'
-              : 'زیاتر لە مانگی پێشوو (' + Math.round(prevSpent).toLocaleString() + ' IQD)';
+              ? 'أكثر من الشهر السابق (' + formatIqd(prevSpent) + ')'
+              : 'زیاتر لە مانگی پێشوو (' + formatIqd(prevSpent) + ')';
       }
     } else {
       insightsMomBadge.classList.add('hidden');
@@ -5258,7 +5410,7 @@
           '<div class="insight-row">' +
           '<div class="insight-meta">' +
           '<span class="insight-name">' + escapeHtml(name) + '</span>' +
-          '<span class="insight-val" dir="ltr">' + Math.round(total).toLocaleString() + ' IQD · ' + share + '%</span>' +
+          '<span class="insight-val" dir="ltr">' + formatIqd(total) + ' · ' + share + '%</span>' +
           '</div>' +
           '<div class="insight-track"><div class="insight-fill" style="width:' + barW + '%"></div></div>' +
           '</div>'
@@ -5294,7 +5446,7 @@
       const targetJar = savingsGoals.find((g) => (Number(g.saved) || 0) < (Number(g.target) || 1)) || savingsGoals[0];
       openGoalTxModal(targetJar.id, 'wallet');
       if (lastSuggestedSaveAmt > 0) {
-        goalTxAmount.value = String(lastSuggestedSaveAmt);
+        goalTxAmount.value = formatMoney(lastSuggestedSaveAmt);
         goalTxNote.value =
           currentLang === 'en'
             ? saveRulePct + '% monthly saving rule'
@@ -5595,6 +5747,1198 @@
   reportPrintPdfBtn.addEventListener('click', printReportPdf);
   reportDownloadHtmlBtn.addEventListener('click', downloadReportHtml);
 
+  // ---------- New Wallet Suite: Auto-Comma, 3-Dot Menu, 12-Digit Transfer, Debts, Bills, Converter, Settings, A4 Review ----------
+  const LS_HIDE_BAL = 'hisaby_hide_balance_v1';
+  const LS_REQ_PIN_TR = 'hisaby_req_pin_transfer_v1';
+  const LS_AUTOLOCK_MIN = 'hisaby_autolock_min_v1';
+  const LS_DEBTS_PREFIX = 'hisaby_debts_v1_';
+  const LS_BILLS_PREFIX = 'hisaby_bills_v1_';
+  // Optional server-side 6-digit email OTP endpoint for PIN change (empty = uses real Firebase email verification + password re-auth)
+  const PIN_EMAIL_API_URL = '';
+
+  const moreMenuToggle = document.getElementById('more_menu_toggle');
+  const moreMenu = document.getElementById('more_menu');
+  const moreMenuCode = document.getElementById('more_menu_code');
+  const menuTransferBtn = document.getElementById('menu_transfer_btn');
+  const menuDebtsBtn = document.getElementById('menu_debts_btn');
+  const menuBillsBtn = document.getElementById('menu_bills_btn');
+  const menuConverterBtn = document.getElementById('menu_converter_btn');
+  const menuReviewBtn = document.getElementById('menu_review_btn');
+  const menuPrivacyBtn = document.getElementById('menu_privacy_btn');
+  const menuSettingsBtn = document.getElementById('menu_settings_btn');
+  const menuLockBtn = document.getElementById('menu_lock_btn');
+  const balanceEyeBtn = document.getElementById('balance_eye_btn');
+  const quickTransferBtn = document.getElementById('quick_transfer_btn');
+
+  // Transfer DOM
+  const transferModal = document.getElementById('transfer_modal');
+  const transferModalClose = document.getElementById('transfer_modal_close');
+  const myTransferCodeVal = document.getElementById('my_transfer_code_val');
+  const copyMyTransferCodeBtn = document.getElementById('copy_my_transfer_code_btn');
+  const transferSendPane = document.getElementById('transfer_send_pane');
+  const transferHistoryPane = document.getElementById('transfer_history_pane');
+  const transferCodeInput = document.getElementById('transfer_code_input');
+  const transferLookupBox = document.getElementById('transfer_lookup_box');
+  const transferAmountInput = document.getElementById('transfer_amount_input');
+  const transferNoteInput = document.getElementById('transfer_note_input');
+  const transferPinWrap = document.getElementById('transfer_pin_wrap');
+  const transferPinInput = document.getElementById('transfer_pin_input');
+  const transferSubmitBtn = document.getElementById('transfer_submit_btn');
+  const transferHistoryList = document.getElementById('transfer_history_list');
+
+  // Transfer Receipt DOM
+  const transferReceiptModal = document.getElementById('transfer_receipt_modal');
+  const trReceiptClose = document.getElementById('tr_receipt_close');
+  const trReceiptBody = document.getElementById('tr_receipt_body');
+  const trReceiptCopyBtn = document.getElementById('tr_receipt_copy_btn');
+  const trReceiptPrintBtn = document.getElementById('tr_receipt_print_btn');
+
+  // Debts DOM
+  const debtsModal = document.getElementById('debts_modal');
+  const debtsModalClose = document.getElementById('debts_modal_close');
+  const debtInTotal = document.getElementById('debt_in_total');
+  const debtOutTotal = document.getElementById('debt_out_total');
+  const debtTypeIn = document.getElementById('debt_type_in');
+  const debtTypeOut = document.getElementById('debt_type_out');
+  const debtPersonInput = document.getElementById('debt_person_input');
+  const debtAmountInput = document.getElementById('debt_amount_input');
+  const debtNoteInput = document.getElementById('debt_note_input');
+  const debtAddBtn = document.getElementById('debt_add_btn');
+  const debtsList = document.getElementById('debts_list');
+
+  // Bills DOM
+  const billsModal = document.getElementById('bills_modal');
+  const billsModalClose = document.getElementById('bills_modal_close');
+  const billTitleInput = document.getElementById('bill_title_input');
+  const billAmountInput = document.getElementById('bill_amount_input');
+  const billDayInput = document.getElementById('bill_day_input');
+  const billAddBtn = document.getElementById('bill_add_btn');
+  const billsList = document.getElementById('bills_list');
+
+  // Converter DOM
+  const converterModal = document.getElementById('converter_modal');
+  const converterModalClose = document.getElementById('converter_modal_close');
+  const convRateLabel = document.getElementById('conv_rate_label');
+  const convUsdInput = document.getElementById('conv_usd_input');
+  const convIqdInput = document.getElementById('conv_iqd_input');
+  const convCopyIqdBtn = document.getElementById('conv_copy_iqd_btn');
+  const convUseInWalletBtn = document.getElementById('conv_use_in_wallet_btn');
+
+  // Settings DOM
+  const settingsModal = document.getElementById('settings_modal');
+  const settingsModalClose = document.getElementById('settings_modal_close');
+  const setAccountName = document.getElementById('set_account_name');
+  const setAccountEmail = document.getElementById('set_account_email');
+  const setEmailVerifiedBadge = document.getElementById('set_email_verified_badge');
+  const setTransferCode = document.getElementById('set_transfer_code');
+  const setCopyCodeBtn = document.getElementById('set_copy_code_btn');
+  const setVerifyEmailBtn = document.getElementById('set_verify_email_btn');
+  const setSendPinEmailBtn = document.getElementById('set_send_pin_email_btn');
+  const setPinCurrPass = document.getElementById('set_pin_curr_pass');
+  const setPinNewInput = document.getElementById('set_pin_new_input');
+  const setPinConfirmInput = document.getElementById('set_pin_confirm_input');
+  const setPinOtpInput = document.getElementById('set_pin_otp_input');
+  const setChangePinBtn = document.getElementById('set_change_pin_btn');
+  const setResetPassBtn = document.getElementById('set_reset_pass_btn');
+  const setReqPinTransfer = document.getElementById('set_req_pin_transfer');
+  const setHideBalance = document.getElementById('set_hide_balance');
+  const setAutolockSelect = document.getElementById('set_autolock_select');
+  const setLockNowBtn = document.getElementById('set_lock_now_btn');
+  const setExportBackupBtn = document.getElementById('set_export_backup_btn');
+  const setClearCacheBtn = document.getElementById('set_clear_cache_btn');
+  const setUsdRateDisplay = document.getElementById('set_usd_rate_display');
+
+  // Report Review Mode DOM
+  const reportTabOpts = document.getElementById('report_tab_opts');
+  const reportTabReview = document.getElementById('report_tab_review');
+  const reportZoomOut = document.getElementById('report_zoom_out');
+  const reportZoomIn = document.getElementById('report_zoom_in');
+  const reportZoomVal = document.getElementById('report_zoom_val');
+  const reportPreviewZoom = document.getElementById('report_preview_zoom');
+  const reportSheetEl = reportModal ? reportModal.querySelector('.modal-sheet-report') : null;
+
+  let myTransferCode = '';
+  let transferLookupTarget = null; // { code, uid, name }
+  let transferLookupTimer = null;
+  let lastReceiptObj = null;
+  let isSendingTransfer = false;
+  let debtMode = 'in'; // 'in' | 'out'
+  let debtsState = [];
+  let billsState = [];
+  let reportZoomPct = 100;
+  let autoLockTimerId = null;
+
+  // Bind live auto-comma formatting to ALL banking money inputs
+  document.querySelectorAll('.money-auto-input').forEach((el) => {
+    attachMoneyInput(el);
+  });
+
+  // Helper: copy text safely with fallback
+  async function copyPlainText(text, successMsg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast(successMsg || 'کۆپی کرا', 'success');
+    } catch (_) {
+      showToast('نەتوانرا کۆپی بکرێت', 'error');
+    }
+  }
+
+  // ---------- Three-Dot Menu & Privacy Toggle ----------
+  function toggleMoreMenu(force) {
+    if (!moreMenu || !moreMenuToggle) return;
+    const next = typeof force === 'boolean' ? force : !moreMenu.classList.contains('active');
+    if (next && priceMenu && priceMenu.classList.contains('active')) togglePriceMenu(false);
+    moreMenu.classList.toggle('active', next);
+    moreMenuToggle.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+
+  if (moreMenuToggle && moreMenu) {
+    moreMenuToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMoreMenu();
+    });
+    moreMenu.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => {
+      if (moreMenu.classList.contains('active')) toggleMoreMenu(false);
+    });
+  }
+
+  function setBalanceHidden(hidden) {
+    try { localStorage.setItem(LS_HIDE_BAL, hidden ? '1' : '0'); } catch (_) {}
+    updateBalanceDisplay();
+  }
+
+  if (balanceEyeBtn) {
+    balanceEyeBtn.addEventListener('click', () => {
+      setBalanceHidden(!isBalanceHidden());
+    });
+  }
+
+  if (menuPrivacyBtn) {
+    menuPrivacyBtn.addEventListener('click', () => {
+      toggleMoreMenu(false);
+      setBalanceHidden(!isBalanceHidden());
+    });
+  }
+
+  // ---------- Instant Lock & Auto-Lock Inactivity Timer ----------
+  function lockWalletToPin() {
+    if (!currentUid) return;
+    toggleMoreMenu(false);
+    settingsModal && settingsModal.classList.add('hidden');
+    transferModal && transferModal.classList.add('hidden');
+    debtsModal && debtsModal.classList.add('hidden');
+    billsModal && billsModal.classList.add('hidden');
+    converterModal && converterModal.classList.add('hidden');
+    pinInput.value = '';
+    pinSubtitle.textContent = 'واڵێت قوفڵکرا — کۆدی PIN بنووسە بۆ کردنەوە';
+    showScreen(pinScreen);
+    setTimeout(() => pinInput.focus(), 80);
+  }
+
+  function getAutoLockMinutes() {
+    try { return Number(localStorage.getItem(LS_AUTOLOCK_MIN)) || 0; } catch (_) { return 0; }
+  }
+
+  function resetAutoLockTimer() {
+    if (autoLockTimerId) {
+      clearTimeout(autoLockTimerId);
+      autoLockTimerId = null;
+    }
+    const mins = getAutoLockMinutes();
+    if (mins > 0 && currentUid && !mainScreen.classList.contains('hidden')) {
+      autoLockTimerId = setTimeout(lockWalletToPin, mins * 60 * 1000);
+    }
+  }
+
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+    document.addEventListener(ev, resetAutoLockTimer, { passive: true });
+  });
+
+  if (menuLockBtn) menuLockBtn.addEventListener('click', lockWalletToPin);
+
+  // ---------- 12-Digit Transfer Number Generation & Registration ----------
+  function generate12DigitCode(uidSeed) {
+    // Cryptographically random 12 digits (never starting with 0 for clean banking look)
+    const arr = new Uint32Array(3);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+      const first = String(1000 + (arr[0] % 9000));
+      const mid = String(arr[1] % 10000).padStart(4, '0');
+      const last = String(arr[2] % 10000).padStart(4, '0');
+      return first + mid + last;
+    }
+    let h = 0;
+    const s = String(uidSeed || Date.now());
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 2654435761) >>> 0;
+    return String(1000 + (h % 9000)) + String(Math.floor(Math.random() * 100000000)).padStart(8, '0');
+  }
+
+  function syncTransferCodeUi() {
+    const formatted = formatTransferCode(myTransferCode);
+    if (moreMenuCode) moreMenuCode.textContent = myTransferCode ? formatted : '—';
+    if (myTransferCodeVal) myTransferCodeVal.textContent = formatted;
+    if (setTransferCode) setTransferCode.textContent = formatted;
+  }
+
+  async function ensureUserTransferCode(uid, displayName) {
+    if (!uid || !navigator.onLine) return;
+    try {
+      const userCodeRef = db.ref('andam/' + uid + '/transferCode');
+      const snap = await withTimeout(userCodeRef.once('value'), 4000);
+      let code = normalizeTransferCode(snap.val());
+      if (code.length !== 12) {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const candidate = generate12DigitCode(uid + attempt);
+          const dirSnap = await withTimeout(db.ref('transfer_directory/' + candidate).once('value'), 4000);
+          if (!dirSnap.exists()) {
+            code = candidate;
+            await withTimeout(userCodeRef.set(code), 4000);
+            break;
+          }
+        }
+      }
+      if (code.length === 12) {
+        myTransferCode = code;
+        syncTransferCodeUi();
+        // Public lookup directory exposes ONLY uid & name (never email, PIN, or balance!)
+        await withTimeout(
+          db.ref('transfer_directory/' + code).set({
+            uid,
+            name: String(displayName || userNameEl.textContent || 'بەکارهێنەر').trim(),
+          }),
+          4000
+        );
+      }
+    } catch (_) {}
+  }
+
+  function onUserTransferCodeLoaded(code, name) {
+    const clean = normalizeTransferCode(code);
+    if (clean.length === 12) {
+      myTransferCode = clean;
+      syncTransferCodeUi();
+      // Keep display name synced inside directory (no private fields)
+      if (currentUid && navigator.onLine) {
+        db.ref('transfer_directory/' + clean).update({
+          uid: currentUid,
+          name: String(name || 'بەکارهێنەر').trim(),
+        }).catch(() => {});
+      }
+    } else if (currentUid) {
+      ensureUserTransferCode(currentUid, name);
+    }
+  }
+
+  // ---------- P2P 12-Digit Transfer Modal Logic ----------
+  function requirePinForTransfer() {
+    try {
+      const v = localStorage.getItem(LS_REQ_PIN_TR);
+      return v === null ? true : v === '1';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function openTransferModal() {
+    toggleMoreMenu(false);
+    if (!transferModal) return;
+    if (!myTransferCode && currentUid) {
+      ensureUserTransferCode(currentUid, userNameEl.textContent);
+    }
+    syncTransferCodeUi();
+    transferCodeInput.value = '';
+    transferAmountInput.value = '';
+    transferNoteInput.value = '';
+    transferPinInput.value = '';
+    transferLookupTarget = null;
+    transferLookupBox.classList.add('hidden');
+    transferSubmitBtn.disabled = true;
+    if (transferPinWrap) {
+      transferPinWrap.classList.toggle('hidden', !requirePinForTransfer());
+    }
+    setTransferTab('send');
+    transferModal.classList.remove('hidden');
+    setTimeout(() => transferCodeInput.focus(), 80);
+  }
+
+  function setTransferTab(tab) {
+    if (!transferModal) return;
+    transferModal.querySelectorAll('[data-tr-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.trTab === tab);
+    });
+    if (transferSendPane) transferSendPane.classList.toggle('hidden', tab !== 'send');
+    if (transferHistoryPane) transferHistoryPane.classList.toggle('hidden', tab !== 'history');
+    if (tab === 'history') renderTransferHistory();
+  }
+
+  function updateTransferSubmitState() {
+    const amt = parseMoney(transferAmountInput.value);
+    const hasRecipient = Boolean(transferLookupTarget && transferLookupTarget.uid);
+    transferSubmitBtn.disabled = !hasRecipient || amt <= 0 || isSendingTransfer;
+  }
+
+  async function lookupTransferRecipient(code12) {
+    transferLookupTarget = null;
+    updateTransferSubmitState();
+    if (code12.length !== 12) {
+      transferLookupBox.classList.add('hidden');
+      return;
+    }
+    if (code12 === myTransferCode) {
+      transferLookupBox.className = 'transfer-lookup-box is-err';
+      transferLookupBox.textContent = 'ناتوانیت حوالە بۆ ژمارەی خۆت بنێریت';
+      transferLookupBox.classList.remove('hidden');
+      return;
+    }
+    if (!navigator.onLine) {
+      transferLookupBox.className = 'transfer-lookup-box is-err';
+      transferLookupBox.textContent = 'بۆ دۆزینەوەی ناوی وەرگر ئینتەرنێت پێویستە';
+      transferLookupBox.classList.remove('hidden');
+      return;
+    }
+    transferLookupBox.className = 'transfer-lookup-box is-loading';
+    transferLookupBox.textContent = 'گەڕان بەدوای ناوی وەرگر...';
+    transferLookupBox.classList.remove('hidden');
+    try {
+      const snap = await withTimeout(db.ref('transfer_directory/' + code12).once('value'), 4500);
+      const val = snap.val();
+      if (!val || !val.uid || !val.name) {
+        transferLookupBox.className = 'transfer-lookup-box is-err';
+        transferLookupBox.textContent = 'ئەم ژمارەی حوالەیە نەدۆزرایەوە';
+        return;
+      }
+      if (val.uid === currentUid) {
+        transferLookupBox.className = 'transfer-lookup-box is-err';
+        transferLookupBox.textContent = 'ناتوانیت حوالە بۆ خۆت بنێریت';
+        return;
+      }
+      // Show ONLY the recipient's name (zero email/PIN/balance exposure!)
+      transferLookupTarget = { code: code12, uid: String(val.uid), name: String(val.name) };
+      transferLookupBox.className = 'transfer-lookup-box is-ok';
+      transferLookupBox.innerHTML =
+        '<span>وەرگر: <strong>' + escapeHtml(transferLookupTarget.name) + '</strong></span>' +
+        '<span>✓</span>';
+      updateTransferSubmitState();
+    } catch (err) {
+      transferLookupBox.className = 'transfer-lookup-box is-err';
+      transferLookupBox.textContent =
+        err && err.code === 'PERMISSION_DENIED'
+          ? 'ڕێسای Firebase ڕێگە بە خوێندنەوەی transfer_directory نادات'
+          : 'کێشە لە گەڕان — تکایە دووبارە تاقیبکەرەوە';
+    }
+  }
+
+  function showTransferReceipt(obj) {
+    lastReceiptObj = obj;
+    if (!transferReceiptModal || !trReceiptBody) return;
+    trReceiptBody.innerHTML =
+      '<div class="tr-rec-head">' +
+      '<div class="tr-rec-brand">AYOUBI · HISABY TRANSFER</div>' +
+      '<div class="tr-rec-amt" dir="ltr">' + formatIqd(obj.amount) + '</div>' +
+      '</div>' +
+      '<div class="tr-rec-row"><span>کۆدی حوالە (Ref):</span><strong dir="ltr">' + escapeHtml(obj.refId) + '</strong></div>' +
+      '<div class="tr-rec-row"><span>نێردەر:</span><strong>' + escapeHtml(obj.fromName) + '</strong></div>' +
+      '<div class="tr-rec-row"><span>وەرگر:</span><strong>' + escapeHtml(obj.toName) + '</strong></div>' +
+      '<div class="tr-rec-row"><span>ژمارەی حوالەی وەرگر:</span><strong dir="ltr">' + escapeHtml(formatTransferCode(obj.toCode)) + '</strong></div>' +
+      '<div class="tr-rec-row"><span>بەروار و کات:</span><strong dir="ltr">' + escapeHtml(obj.dateStr) + '</strong></div>' +
+      (obj.note ? '<div class="tr-rec-row"><span>تێبینی:</span><strong>' + escapeHtml(obj.note) + '</strong></div>' : '');
+    transferReceiptModal.classList.remove('hidden');
+  }
+
+  async function executeP2PTransfer() {
+    if (isSendingTransfer || !currentUid || !transferLookupTarget) return;
+    const amt = Math.round(parseMoney(transferAmountInput.value));
+    const note = transferNoteInput.value.trim();
+
+    if (!navigator.onLine) {
+      showToast('بۆ ناردنی حوالە ئینتەرنێت پێویستە', 'error');
+      return;
+    }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      showToast('تکایە بڕی پارەی دروست بنووسە', 'error');
+      return;
+    }
+    if (amt > getEffectiveBalance()) {
+      showToast('باڵانسەکەت بەش ناکات بۆ ئەم حوالەیە', 'error');
+      return;
+    }
+    if (requirePinForTransfer()) {
+      const enteredPin = transferPinInput.value.trim();
+      if (hashPinSync(enteredPin, currentUid) !== correctPinHash) {
+        showToast('کۆدی PIN هەڵەیە', 'error');
+        transferPinInput.focus();
+        return;
+      }
+    }
+
+    isSendingTransfer = true;
+    transferSubmitBtn.disabled = true;
+    transferSubmitBtn.textContent = 'خەریکی ناردنە...';
+
+    const senderName = (userNameEl.textContent || 'بەکارهێنەر').trim();
+    const rec = transferLookupTarget;
+    const refId = 'HW-' + Date.now().toString().slice(-8) + '-' + Math.floor(10 + Math.random() * 89);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('en-GB') + ' | ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    try {
+      // Atomic debit on sender (aborts if server balance < amt)
+      const debitRes = await withTimeout(
+        db.ref('andam/' + currentUid + '/para').transaction((curr) => {
+          const curVal = Number(curr) || 0;
+          if (curVal < amt) return; // abort
+          return curVal - amt;
+        }),
+        6000
+      );
+      if (!debitRes.committed) {
+        showToast('باڵانسەکەت لە سێرڤەر بەش ناکات', 'error');
+        return;
+      }
+
+      // Credit recipient atomically (roll back sender debit if credit fails)
+      if (rec.uid === currentUid || !Number.isSafeInteger(amt)) {
+        await withTimeout(
+          db.ref('andam/' + currentUid + '/para').transaction((curr) => (Number(curr) || 0) + amt),
+          5000
+        ).catch(() => {});
+        showToast('کرداری حوالە هەڵوەشایەوە', 'error');
+        return;
+      }
+      try {
+        await withTimeout(
+          db.ref('andam/' + rec.uid + '/para').transaction((curr) => (Number(curr) || 0) + amt),
+          6000
+        );
+      } catch (creditErr) {
+        await withTimeout(
+          db.ref('andam/' + currentUid + '/para').transaction((curr) => (Number(curr) || 0) + amt),
+          5000
+        ).catch(() => {});
+        showToast('نەتوانرا پارە بچێتە سەر حسابی وەرگر — باڵانسەکەت گەڕێندرایەوە', 'error');
+        return;
+      }
+
+      // Record both sides in casher/ and audit log in transfers/
+      const senderKey = makeRecordKey();
+      const recKey = makeRecordKey();
+      const fullNote = (note ? note + ' | ' : '') + 'کۆد: ' + refId;
+
+      await Promise.all([
+        withTimeout(
+          db.ref('casher/' + senderKey).set({
+            name: 'حوالە بۆ: ' + rec.name,
+            para: String(amt),
+            wasf: fullNote,
+            tarex: dateStr,
+            color: 'سحب',
+            uid: currentUid,
+            key: senderKey,
+            transferRef: refId,
+            toCode: rec.code,
+          }),
+          5000
+        ),
+        withTimeout(
+          db.ref('casher/' + recKey).set({
+            name: 'حوالە لە: ' + senderName,
+            para: String(amt),
+            wasf: fullNote,
+            tarex: dateStr,
+            color: 'مضاف',
+            uid: rec.uid,
+            key: recKey,
+            transferRef: refId,
+            fromCode: myTransferCode,
+          }),
+          5000
+        ),
+        withTimeout(
+          db.ref('transfers/' + refId).set({
+            refId,
+            amount: amt,
+            fromUid: currentUid,
+            fromName: senderName,
+            fromCode: myTransferCode,
+            toUid: rec.uid,
+            toName: rec.name,
+            toCode: rec.code,
+            note,
+            dateStr,
+            createdAt: Date.now(),
+          }),
+          5000
+        ),
+      ]);
+
+      transferModal.classList.add('hidden');
+      showToast('حوالە بە سەرکەوتوویی نێردرا بۆ ' + rec.name, 'success');
+      showTransferReceipt({ refId, amount: amt, fromName: senderName, toName: rec.name, toCode: rec.code, dateStr, note });
+    } catch (_) {
+      showToast('کێشەی ئینتەرنێت — تکایە سەرەتا باڵانسەکەت بپشکنە', 'error');
+    } finally {
+      isSendingTransfer = false;
+      transferSubmitBtn.textContent = 'ناردنی حوالە';
+      updateTransferSubmitState();
+    }
+  }
+
+  function renderTransferHistory() {
+    if (!transferHistoryList) return;
+    const rows = getMergedTransactions()
+      .slice()
+      .reverse()
+      .filter((tx) => /^(حوالە بۆ:|حوالە لە:)/.test(String(tx.name || '')));
+    if (!rows.length) {
+      transferHistoryList.innerHTML = '<div class="extra-empty">هێشتا هیچ حوالەیەک تۆمار نەکراوە</div>';
+      return;
+    }
+    transferHistoryList.innerHTML = rows
+      .map((tx) => {
+        const isOut = tx.color === 'سحب';
+        const amt = formatIqd(Number(tx.para) || 0);
+        return (
+          '<div class="extra-item">' +
+          '<div class="extra-item-main">' +
+          '<div class="extra-item-title">' + escapeHtml(tx.name || '') + '</div>' +
+          '<div class="extra-item-sub" dir="ltr">' + escapeHtml(tx.tarex || '') + (tx.wasf ? ' · ' + escapeHtml(tx.wasf) : '') + '</div>' +
+          '</div>' +
+          '<div class="extra-item-side">' +
+          '<span class="extra-item-amt ' + (isOut ? 'is-out' : 'is-in') + '" dir="ltr">' + (isOut ? '-' : '+') + amt + '</span>' +
+          '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  if (quickTransferBtn) quickTransferBtn.addEventListener('click', openTransferModal);
+  if (menuTransferBtn) menuTransferBtn.addEventListener('click', openTransferModal);
+  if (transferModalClose) transferModalClose.addEventListener('click', () => transferModal.classList.add('hidden'));
+  if (transferModal) {
+    transferModal.addEventListener('click', (e) => {
+      if (e.target === transferModal) transferModal.classList.add('hidden');
+    });
+    transferModal.querySelectorAll('[data-tr-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setTransferTab(btn.dataset.trTab));
+    });
+    transferModal.querySelectorAll('[data-tr-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        transferAmountInput.value = formatMoney(btn.dataset.trPreset);
+        updateTransferSubmitState();
+      });
+    });
+  }
+  if (copyMyTransferCodeBtn) {
+    copyMyTransferCodeBtn.addEventListener('click', () => {
+      if (myTransferCode) copyPlainText(myTransferCode, 'ژمارەی حوالەکەت کۆپی کرا');
+    });
+  }
+  if (transferCodeInput) {
+    transferCodeInput.addEventListener('input', () => {
+      const digits = normalizeTransferCode(transferCodeInput.value);
+      transferCodeInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+      clearTimeout(transferLookupTimer);
+      if (digits.length === 12) {
+        transferLookupTimer = setTimeout(() => lookupTransferRecipient(digits), 180);
+      } else {
+        transferLookupTarget = null;
+        transferLookupBox.classList.add('hidden');
+        updateTransferSubmitState();
+      }
+    });
+  }
+  if (transferAmountInput) transferAmountInput.addEventListener('input', updateTransferSubmitState);
+  if (transferSubmitBtn) transferSubmitBtn.addEventListener('click', executeP2PTransfer);
+
+  if (trReceiptClose) trReceiptClose.addEventListener('click', () => transferReceiptModal.classList.add('hidden'));
+  if (transferReceiptModal) {
+    transferReceiptModal.addEventListener('click', (e) => {
+      if (e.target === transferReceiptModal) transferReceiptModal.classList.add('hidden');
+    });
+  }
+  if (trReceiptCopyBtn) {
+    trReceiptCopyBtn.addEventListener('click', () => {
+      if (!lastReceiptObj) return;
+      const txt =
+        'وەسڵی حوالە — Ayoubi Hisaby\n' +
+        'بڕ: ' + formatIqd(lastReceiptObj.amount) + '\n' +
+        'کۆد: ' + lastReceiptObj.refId + '\n' +
+        'نێردەر: ' + lastReceiptObj.fromName + '\n' +
+        'وەرگر: ' + lastReceiptObj.toName + ' (' + formatTransferCode(lastReceiptObj.toCode) + ')\n' +
+        'بەروار: ' + lastReceiptObj.dateStr +
+        (lastReceiptObj.note ? '\nتێبینی: ' + lastReceiptObj.note : '');
+      copyPlainText(txt, 'وەسڵی حوالە کۆپی کرا');
+    });
+  }
+  if (trReceiptPrintBtn) {
+    trReceiptPrintBtn.addEventListener('click', () => {
+      if (!lastReceiptObj || !printReportRoot) return;
+      printReportRoot.innerHTML = '<div style="max-width:420px;margin:24px auto">' + trReceiptBody.outerHTML + '</div>';
+      document.body.classList.add('printing-report');
+      const cleanup = () => {
+        document.body.classList.remove('printing-report');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      setTimeout(() => window.print(), 120);
+    });
+  }
+
+  // ---------- Extras Persistence Helper (Debts & Monthly Bills) ----------
+  function loadExtrasState(uid) {
+    if (!uid) return;
+    const ld = readJsonStorage(LS_DEBTS_PREFIX + uid, []);
+    const lb = readJsonStorage(LS_BILLS_PREFIX + uid, []);
+    debtsState = Array.isArray(ld) ? ld : [];
+    billsState = Array.isArray(lb) ? lb : [];
+    if (navigator.onLine) {
+      db.ref('daxela/' + uid + '/web_extras')
+        .once('value')
+        .then((snap) => {
+          const val = snap.val();
+          if (val && typeof val === 'object') {
+            if (Array.isArray(val.debts)) {
+              debtsState = val.debts;
+              writeJsonStorage(LS_DEBTS_PREFIX + uid, debtsState);
+            }
+            if (Array.isArray(val.bills)) {
+              billsState = val.bills;
+              writeJsonStorage(LS_BILLS_PREFIX + uid, billsState);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  function persistExtrasState() {
+    if (!currentUid) return;
+    writeJsonStorage(LS_DEBTS_PREFIX + currentUid, debtsState);
+    writeJsonStorage(LS_BILLS_PREFIX + currentUid, billsState);
+    if (navigator.onLine) {
+      db.ref('daxela/' + currentUid + '/web_extras')
+        .set({ debts: debtsState, bills: billsState, updatedAt: Date.now() })
+        .catch(() => {});
+    }
+  }
+
+  // ---------- Debt / Loan Book (دەفتەری قەرز) ----------
+  function renderDebts() {
+    if (!debtsList) return;
+    let totalIn = 0;
+    let totalOut = 0;
+    debtsState.forEach((d) => {
+      if (d.settled) return;
+      if (d.type === 'in') totalIn += Number(d.amount) || 0;
+      else totalOut += Number(d.amount) || 0;
+    });
+    if (debtInTotal) debtInTotal.textContent = formatIqd(totalIn);
+    if (debtOutTotal) debtOutTotal.textContent = formatIqd(totalOut);
+    if (!debtsState.length) {
+      debtsList.innerHTML = '<div class="extra-empty">هیچ قەرزێک تۆمار نەکراوە</div>';
+      return;
+    }
+    debtsList.innerHTML = debtsState
+      .slice()
+      .reverse()
+      .map((d) => {
+        const isIn = d.type === 'in';
+        return (
+          '<div class="extra-item' + (d.settled ? ' is-settled' : '') + '">' +
+          '<div class="extra-item-main">' +
+          '<div class="extra-item-title">' + escapeHtml(d.person) + (d.settled ? ' (پاکتاوکراو)' : '') + '</div>' +
+          '<div class="extra-item-sub">' + (isIn ? 'قەرزاری منە' : 'قەرزاری ئەوەم') + (d.note ? ' · ' + escapeHtml(d.note) : '') + ' · ' + escapeHtml(d.date || '') + '</div>' +
+          '</div>' +
+          '<div class="extra-item-side">' +
+          '<span class="extra-item-amt ' + (isIn ? 'is-in' : 'is-out') + '" dir="ltr">' + formatIqd(d.amount) + '</span>' +
+          '<div class="extra-item-btns">' +
+          (!d.settled ? '<button type="button" class="btn-mini-pill is-ok" data-debt-settle="' + escapeHtml(d.id) + '">پاکتاو</button>' : '') +
+          '<button type="button" class="btn-mini-pill is-del" data-debt-del="' + escapeHtml(d.id) + '">سڕینەوە</button>' +
+          '</div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function openDebtsModal() {
+    toggleMoreMenu(false);
+    if (currentUid) loadExtrasState(currentUid);
+    renderDebts();
+    debtsModal.classList.remove('hidden');
+  }
+
+  if (menuDebtsBtn) menuDebtsBtn.addEventListener('click', openDebtsModal);
+  if (debtsModalClose) debtsModalClose.addEventListener('click', () => debtsModal.classList.add('hidden'));
+  if (debtsModal) debtsModal.addEventListener('click', (e) => { if (e.target === debtsModal) debtsModal.classList.add('hidden'); });
+  if (debtTypeIn && debtTypeOut) {
+    debtTypeIn.addEventListener('click', () => {
+      debtMode = 'in';
+      debtTypeIn.classList.add('active-income');
+      debtTypeOut.classList.remove('active-expense');
+    });
+    debtTypeOut.addEventListener('click', () => {
+      debtMode = 'out';
+      debtTypeOut.classList.add('active-expense');
+      debtTypeIn.classList.remove('active-income');
+    });
+  }
+  if (debtAddBtn) {
+    debtAddBtn.addEventListener('click', () => {
+      const person = debtPersonInput.value.trim();
+      const amount = Math.round(parseMoney(debtAmountInput.value));
+      const note = debtNoteInput.value.trim();
+      if (!person || amount <= 0) {
+        showToast('ناوی کەس و بڕی پارە بنووسە', 'error');
+        return;
+      }
+      debtsState.push({
+        id: 'db_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: debtMode,
+        person,
+        amount,
+        note,
+        date: getTodayIso(),
+        settled: false,
+      });
+      debtPersonInput.value = '';
+      debtAmountInput.value = '';
+      debtNoteInput.value = '';
+      persistExtrasState();
+      renderDebts();
+      showToast('تۆمارکرا لە دەفتەری قەرز', 'success');
+    });
+  }
+  if (debtsList) {
+    debtsList.addEventListener('click', (e) => {
+      const setBtn = e.target.closest('[data-debt-settle]');
+      if (setBtn) {
+        const d = debtsState.find((x) => x.id === setBtn.dataset.debtSettle);
+        if (d) {
+          d.settled = true;
+          persistExtrasState();
+          renderDebts();
+          showToast('قەرزەکە وەک پاکتاوکراو نیشانەکرا', 'success');
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-debt-del]');
+      if (delBtn) {
+        debtsState = debtsState.filter((x) => x.id !== delBtn.dataset.debtDel);
+        persistExtrasState();
+        renderDebts();
+      }
+    });
+  }
+
+  // ---------- Monthly Bills / Reminders ----------
+  function getCurMonthKey() {
+    const n = new Date();
+    return n.getFullYear() + '-' + pad2(n.getMonth() + 1);
+  }
+
+  function renderBills() {
+    if (!billsList) return;
+    if (!billsState.length) {
+      billsList.innerHTML = '<div class="extra-empty">هیچ پارەدانێکی مانگانە زیاد نەکراوە</div>';
+      return;
+    }
+    const curMonth = getCurMonthKey();
+    billsList.innerHTML = billsState
+      .slice()
+      .sort((a, b) => (Number(a.day) || 1) - (Number(b.day) || 1))
+      .map((b) => {
+        const paid = b.lastPaidMonth === curMonth;
+        return (
+          '<div class="extra-item' + (paid ? ' is-settled' : '') + '">' +
+          '<div class="extra-item-main">' +
+          '<div class="extra-item-title">' + escapeHtml(b.title) + (paid ? ' — دراوە' : '') + '</div>' +
+          '<div class="extra-item-sub">ڕۆژی ' + (Number(b.day) || 1) + 'ـی هەموو مانگێک</div>' +
+          '</div>' +
+          '<div class="extra-item-side">' +
+          '<span class="extra-item-amt is-out" dir="ltr">' + formatIqd(b.amount) + '</span>' +
+          '<div class="extra-item-btns">' +
+          (!paid ? '<button type="button" class="btn-mini-pill is-ok" data-bill-pay="' + escapeHtml(b.id) + '">پارەدان</button>' : '') +
+          '<button type="button" class="btn-mini-pill is-del" data-bill-del="' + escapeHtml(b.id) + '">سڕینەوە</button>' +
+          '</div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function openBillsModal() {
+    toggleMoreMenu(false);
+    if (currentUid) loadExtrasState(currentUid);
+    renderBills();
+    billsModal.classList.remove('hidden');
+  }
+
+  if (menuBillsBtn) menuBillsBtn.addEventListener('click', openBillsModal);
+  if (billsModalClose) billsModalClose.addEventListener('click', () => billsModal.classList.add('hidden'));
+  if (billsModal) billsModal.addEventListener('click', (e) => { if (e.target === billsModal) billsModal.classList.add('hidden'); });
+  if (billAddBtn) {
+    billAddBtn.addEventListener('click', () => {
+      const title = billTitleInput.value.trim();
+      const amount = Math.round(parseMoney(billAmountInput.value));
+      const day = Math.min(31, Math.max(1, Math.round(Number(billDayInput.value) || 1)));
+      if (!title || amount <= 0) {
+        showToast('ناو و بڕی پارەدان بنووسە', 'error');
+        return;
+      }
+      billsState.push({
+        id: 'bl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title,
+        amount,
+        day,
+        lastPaidMonth: '',
+      });
+      billTitleInput.value = '';
+      billAmountInput.value = '';
+      billDayInput.value = '';
+      persistExtrasState();
+      renderBills();
+      showToast('پارەدانی مانگانە زیادکرا', 'success');
+    });
+  }
+  if (billsList) {
+    billsList.addEventListener('click', async (e) => {
+      const payBtn = e.target.closest('[data-bill-pay]');
+      if (payBtn) {
+        const b = billsState.find((x) => x.id === payBtn.dataset.billPay);
+        if (!b) return;
+        const ok = await saveRecord('سحب', { amount: b.amount, client: b.title, note: 'پارەدانی مانگانە' });
+        if (ok) {
+          b.lastPaidMonth = getCurMonthKey();
+          persistExtrasState();
+          renderBills();
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-bill-del]');
+      if (delBtn) {
+        billsState = billsState.filter((x) => x.id !== delBtn.dataset.billDel);
+        persistExtrasState();
+        renderBills();
+      }
+    });
+  }
+
+  // ---------- Currency Converter (IQD / USD) ----------
+  function getUsdPer100() {
+    const r = parseMoney(usdRateInput.value);
+    return r > 0 ? r : 150000;
+  }
+
+  function openConverterModal() {
+    toggleMoreMenu(false);
+    const rate = getUsdPer100();
+    if (convRateLabel) convRateLabel.textContent = '$100 = ' + formatIqd(rate);
+    convUsdInput.value = '100';
+    convIqdInput.value = formatMoney(rate);
+    converterModal.classList.remove('hidden');
+  }
+
+  if (menuConverterBtn) menuConverterBtn.addEventListener('click', openConverterModal);
+  if (converterModalClose) converterModalClose.addEventListener('click', () => converterModal.classList.add('hidden'));
+  if (converterModal) {
+    converterModal.addEventListener('click', (e) => { if (e.target === converterModal) converterModal.classList.add('hidden'); });
+    converterModal.querySelectorAll('[data-conv-usd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const u = Number(btn.dataset.convUsd) || 0;
+        convUsdInput.value = formatMoney(u);
+        convIqdInput.value = formatMoney(u * (getUsdPer100() / 100));
+      });
+    });
+  }
+  if (convUsdInput) {
+    convUsdInput.addEventListener('input', () => {
+      const u = parseMoney(convUsdInput.value);
+      convIqdInput.value = u > 0 ? formatMoney(u * (getUsdPer100() / 100)) : '';
+    });
+  }
+  if (convIqdInput) {
+    convIqdInput.addEventListener('input', () => {
+      const iqd = parseMoney(convIqdInput.value);
+      const u = iqd > 0 ? iqd / (getUsdPer100() / 100) : 0;
+      convUsdInput.value = u > 0 ? formatMoneyExact(u) : '';
+    });
+  }
+  if (convCopyIqdBtn) {
+    convCopyIqdBtn.addEventListener('click', () => {
+      const iqd = parseMoney(convIqdInput.value);
+      if (iqd > 0) copyPlainText(formatIqd(iqd), 'بڕی دینار کۆپی کرا');
+    });
+  }
+  if (convUseInWalletBtn) {
+    convUseInWalletBtn.addEventListener('click', () => {
+      const iqd = Math.round(parseMoney(convIqdInput.value));
+      if (iqd > 0) {
+        inpAmt.value = formatMoney(iqd);
+        converterModal.classList.add('hidden');
+        inpAmt.focus();
+        showToast('خرایە ناو فۆرمی سەرەکی', 'success');
+      }
+    });
+  }
+
+  // ---------- Full-Screen A4 Print / PDF Review Studio ----------
+  function setReportMode(mode) {
+    if (!reportSheetEl) return;
+    const isReview = mode === 'review';
+    reportSheetEl.classList.toggle('is-review-mode', isReview);
+    if (reportTabOpts) {
+      reportTabOpts.classList.toggle('active', !isReview);
+      reportTabOpts.setAttribute('aria-selected', !isReview ? 'true' : 'false');
+    }
+    if (reportTabReview) {
+      reportTabReview.classList.toggle('active', isReview);
+      reportTabReview.setAttribute('aria-selected', isReview ? 'true' : 'false');
+    }
+  }
+
+  function applyReportZoom(pct) {
+    reportZoomPct = Math.max(60, Math.min(160, pct));
+    if (reportZoomVal) reportZoomVal.textContent = reportZoomPct + '%';
+    if (reportPreviewZoom) {
+      reportPreviewZoom.style.transform = reportZoomPct === 100 ? '' : 'scale(' + (reportZoomPct / 100).toFixed(2) + ')';
+    }
+  }
+
+  if (reportTabOpts) reportTabOpts.addEventListener('click', () => setReportMode('opts'));
+  if (reportTabReview) reportTabReview.addEventListener('click', () => { refreshReportPreview(); setReportMode('review'); });
+  if (reportZoomOut) reportZoomOut.addEventListener('click', () => applyReportZoom(reportZoomPct - 15));
+  if (reportZoomIn) reportZoomIn.addEventListener('click', () => applyReportZoom(reportZoomPct + 15));
+  if (menuReviewBtn) {
+    menuReviewBtn.addEventListener('click', () => {
+      toggleMoreMenu(false);
+      openReportModal();
+      setReportMode('review');
+    });
+  }
+
+  // ---------- Settings & Security Modal (10 Features) ----------
+  function openSettingsModal() {
+    toggleMoreMenu(false);
+    const user = auth.currentUser;
+    if (setAccountName) setAccountName.textContent = (userNameEl.textContent || 'بەکارهێنەر').trim();
+    if (setAccountEmail) setAccountEmail.textContent = (user && user.email) || '—';
+    const verified = Boolean(user && user.emailVerified);
+    if (setEmailVerifiedBadge) {
+      setEmailVerifiedBadge.textContent = verified ? 'پشتڕاستکراوە' : 'پشتڕاستنەکراوە';
+      setEmailVerifiedBadge.className = 'status-pill ' + (verified ? 'status-pill-ok' : 'status-pill-warn');
+    }
+    if (setVerifyEmailBtn) setVerifyEmailBtn.classList.toggle('hidden', verified || !user);
+    if (setTransferCode) setTransferCode.textContent = formatTransferCode(myTransferCode);
+    if (setReqPinTransfer) setReqPinTransfer.checked = requirePinForTransfer();
+    if (setHideBalance) setHideBalance.checked = isBalanceHidden();
+    if (setAutolockSelect) setAutolockSelect.value = String(getAutoLockMinutes());
+    if (setUsdRateDisplay) setUsdRateDisplay.textContent = '$100 = ' + formatMoney(getUsdPer100());
+    if (setPinOtpInput) setPinOtpInput.classList.toggle('hidden', !PIN_EMAIL_API_URL);
+    if (setPinCurrPass) setPinCurrPass.value = '';
+    if (setPinNewInput) setPinNewInput.value = '';
+    if (setPinConfirmInput) setPinConfirmInput.value = '';
+    settingsModal.classList.remove('hidden');
+  }
+
+  if (menuSettingsBtn) menuSettingsBtn.addEventListener('click', openSettingsModal);
+  if (settingsModalClose) settingsModalClose.addEventListener('click', () => settingsModal.classList.add('hidden'));
+  if (settingsModal) settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.classList.add('hidden'); });
+  if (setCopyCodeBtn) {
+    setCopyCodeBtn.addEventListener('click', () => {
+      if (myTransferCode) copyPlainText(myTransferCode, 'ژمارەی حوالەکەت کۆپی کرا');
+    });
+  }
+  if (setVerifyEmailBtn) {
+    setVerifyEmailBtn.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      try {
+        await user.sendEmailVerification();
+        showToast('بەستەری پشتڕاستکردنەوە نێردرا بۆ ئیمەیڵەکەت', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'نەتوانرا ئیمەیڵ بنێردرێت', 'error');
+      }
+    });
+  }
+  if (setSendPinEmailBtn) {
+    setSendPinEmailBtn.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user || !user.email) {
+        showToast('تکایە سەرەتا بچۆ ژوورەوە', 'error');
+        return;
+      }
+      if (PIN_EMAIL_API_URL) {
+        try {
+          const token = await user.getIdToken();
+          const res = await fetch(PIN_EMAIL_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ email: user.email }),
+          });
+          if (!res.ok) throw new Error('failed');
+          showToast('کۆدی 6 رقمی نێردرا بۆ ئیمەیڵەکەت', 'success');
+        } catch (_) {
+          showToast('کێشە لە ناردنی کۆدی ئیمەیڵ', 'error');
+        }
+        return;
+      }
+      // Honest real Firebase verification email flow (no fake OTPs!)
+      try {
+        if (!user.emailVerified) {
+          await user.sendEmailVerification();
+          showToast('بەستەری پشتڕاستکردنەوە نێردرا بۆ ' + user.email + ' — دوای کلیککردن پاسوۆرد بنووسە بۆ گۆڕینی PIN', 'success');
+        } else {
+          showToast('ئیمەیڵەکەت پشتڕاستکراوەتەوە — پاسوۆردی ئێستات بنووسە بۆ گۆڕینی PIN', 'success');
+        }
+      } catch (err) {
+        showToast((err && err.message) || 'نەتوانرا ئیمەیڵ بنێردرێت', 'error');
+      }
+    });
+  }
+  if (setChangePinBtn) {
+    setChangePinBtn.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user || !user.email || !currentUid) return;
+      const currPass = setPinCurrPass.value;
+      const newPin = normalizeDigits(setPinNewInput.value).replace(/\D/g, '');
+      const confirmPin = normalizeDigits(setPinConfirmInput.value).replace(/\D/g, '');
+      if (!currPass) {
+        showToast('پاسوۆردی ئێستات بنووسە بۆ پشتڕاستکردنەوە', 'error');
+        setPinCurrPass.focus();
+        return;
+      }
+      if (newPin.length !== 4) {
+        showToast('PINـی نوێ دەبێت 4 رقم بێت', 'error');
+        setPinNewInput.focus();
+        return;
+      }
+      if (newPin !== confirmPin) {
+        showToast('PINـی نوێ و دووبارەکردنەوە وەک یەک نین', 'error');
+        return;
+      }
+      setChangePinBtn.disabled = true;
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, currPass);
+        await user.reauthenticateWithCredential(cred);
+        await withTimeout(db.ref('andam/' + currentUid + '/PIN').set(newPin), 5000);
+        correctPinHash = hashPinSync(newPin, currentUid);
+        saveSessionCache({ uid: currentUid, pinHash: correctPinHash });
+        setPinCurrPass.value = '';
+        setPinNewInput.value = '';
+        setPinConfirmInput.value = '';
+        showToast('کۆدی PINـی واڵێتەکەت بە سەرکەوتوویی گۆڕدرا', 'success');
+      } catch (err) {
+        showToast('پاسوۆرد هەڵەیە یان کێشەی پەیوەندی هەیە', 'error');
+      } finally {
+        setChangePinBtn.disabled = false;
+      }
+    });
+  }
+  if (setResetPassBtn) {
+    setResetPassBtn.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user || !user.email) return;
+      try {
+        await auth.sendPasswordResetEmail(user.email);
+        showToast('لینکی ڕیسێتکردنی پاسوۆرد نێردرا بۆ ' + user.email, 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'نەتوانرا لینک بنێردرێت', 'error');
+      }
+    });
+  }
+  if (setReqPinTransfer) {
+    setReqPinTransfer.addEventListener('change', () => {
+      try { localStorage.setItem(LS_REQ_PIN_TR, setReqPinTransfer.checked ? '1' : '0'); } catch (_) {}
+      showToast(setReqPinTransfer.checked ? 'PIN داوادەکرێت لە کاتی حوالە' : 'PIN لە کاتی حوالە لادرا', 'success');
+    });
+  }
+  if (setHideBalance) {
+    setHideBalance.addEventListener('change', () => setBalanceHidden(setHideBalance.checked));
+  }
+  if (setAutolockSelect) {
+    setAutolockSelect.addEventListener('change', () => {
+      try { localStorage.setItem(LS_AUTOLOCK_MIN, setAutolockSelect.value); } catch (_) {}
+      resetAutoLockTimer();
+      showToast('کاتی قوفڵبوونی خۆکار پاشەکەوتکرا', 'success');
+    });
+  }
+  if (setLockNowBtn) setLockNowBtn.addEventListener('click', lockWalletToPin);
+  if (setExportBackupBtn) {
+    setExportBackupBtn.addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        uid: currentUid,
+        name: (userNameEl.textContent || '').trim(),
+        balance: serverBalance,
+        transferCode: myTransferCode,
+        transactions: getMergedTransactions(),
+        savingsGoals,
+        monthlyBudget,
+        debts: debtsState,
+        bills: billsState,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hisaby-backup-' + getTodayIso() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast('کۆپیی یەدەگی داتا داگیرا', 'success');
+    });
+  }
+  if (setClearCacheBtn) {
+    setClearCacheBtn.addEventListener('click', () => {
+      if (!currentUid) return;
+      try {
+        localStorage.removeItem(LS_TX_CACHE_PREFIX + currentUid);
+        localStorage.removeItem(LS_GOALS_PREFIX + currentUid);
+        localStorage.removeItem(LS_DEBTS_PREFIX + currentUid);
+        localStorage.removeItem(LS_BILLS_PREFIX + currentUid);
+      } catch (_) {}
+      loadDashboard(currentUid);
+      loadExtrasState(currentUid);
+      showToast('کاشی ناوخۆیی نوێکرایەوە لە Firebase', 'success');
+    });
+  }
+
+  // Boot extras & transfer code once auth finishes
+  // Also ensure transfer code + extras load on initial session restore
+  auth.onAuthStateChanged((user) => {
+    if (user) {
+      loadExtrasState(user.uid);
+      resetAutoLockTimer();
+      setTimeout(() => {
+        if (currentUid === user.uid && !myTransferCode && navigator.onLine) {
+          ensureUserTransferCode(user.uid, userNameEl.textContent);
+        }
+      }, 1500);
+    } else {
+      myTransferCode = '';
+      debtsState = [];
+      billsState = [];
+      if (autoLockTimerId) {
+        clearTimeout(autoLockTimerId);
+        autoLockTimerId = null;
+      }
+      syncTransferCodeUi();
+    }
+  });
+
   // Boot helpers
   try {
     const savedLang = localStorage.getItem(LS_LANG_KEY);
@@ -5602,6 +6946,7 @@
   } catch (_) {
     applyLanguage('ckb');
   }
+  syncTransferCodeUi();
   initLedCoveLighting();
   initPwaInstall();
   registerServiceWorker();

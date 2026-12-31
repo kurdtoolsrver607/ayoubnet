@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261230c" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261231a" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -162,19 +162,78 @@
           </button>
         </div>
 
-        <button
-          type="button"
-          id="logout_btn"
-          class="icon-btn btn-logout"
-          title="چوونەدەرەوە"
-          aria-label="چوونەدەرەوە"
-        >
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-        </button>
+        <div class="topbar-actions-end">
+          <button
+            type="button"
+            id="more_menu_toggle"
+            class="icon-btn btn-more-dots"
+            title="مینیوی خزمەتگوزاری"
+            aria-label="مینیوی خزمەتگوزاری"
+            aria-expanded="false"
+            aria-controls="more_menu"
+          >
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="12" cy="19" r="2" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Clean Three-Dot Wallet Menu -->
+        <div id="more_menu" class="more-menu glass-panel" role="menu" aria-label="مینیوی واڵێت">
+          <div class="more-menu-head">
+            <span class="more-menu-title" data-i18n="menuTitle">خزمەتگوزارییەکان</span>
+            <span id="more_menu_code" class="more-menu-code" dir="ltr">—</span>
+          </div>
+
+          <button type="button" class="more-item" id="menu_transfer_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 23l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
+            <span data-i18n="menuTransfer">حوالەی پارە (١٢ رقم)</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_debts_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+            <span data-i18n="menuDebts">دەفتەری قەرز</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_bills_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+            <span data-i18n="menuBills">وەبیرهێنەرەوەی پارەدان</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_converter_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 2.5 5 1.5 5 4a2.5 2.5 0 0 1-5 0" /><line x1="12" y1="6.5" x2="12" y2="17.5" /></svg>
+            <span data-i18n="menuConverter">گۆڕینی دراو (IQD / USD)</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_review_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
+            <span data-i18n="menuReview">پێشبینینی چاپ و PDF</span>
+          </button>
+
+          <div class="more-menu-divider"></div>
+
+          <button type="button" class="more-item" id="menu_privacy_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+            <span id="menu_privacy_label" data-i18n="menuHideBal">شاردنەوەی باڵانس</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_settings_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+            <span data-i18n="menuSettings">ڕێکخستن و سیکوریتی</span>
+          </button>
+
+          <button type="button" class="more-item" id="menu_lock_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+            <span data-i18n="menuLock">قوفڵکردنی واڵێت</span>
+          </button>
+
+          <button type="button" class="more-item more-item-danger" id="logout_btn" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+            <span data-i18n="menuLogout">چوونەدەرەوە</span>
+          </button>
+        </div>
 
         <!-- Dropdown Live Gold & Silver Price Menu -->
         <div id="price_menu" class="price-menu glass-panel" role="dialog" aria-label="نرخەکانی بۆرسە و بازاڕ">
@@ -241,24 +300,39 @@
       <section class="gold-card" aria-label="ڕەسیدی ئێستا">
         <div class="gold-card-sheen" aria-hidden="true"></div>
         <div class="gold-card-glow" aria-hidden="true"></div>
-        <p class="balance-label" data-i18n="balanceLabel">باڵانسی بەردەست بۆ سەرف</p>
-        <h2 id="balance" class="balance-amount">0 IQD</h2>
+        <div class="balance-label-row">
+          <p class="balance-label" data-i18n="balanceLabel">باڵانسی بەردەست بۆ سەرف</p>
+          <button type="button" id="balance_eye_btn" class="balance-eye-btn" title="شاردنەوە / پیشاندانی باڵانس" aria-label="شاردنەوە یان پیشاندانی باڵانس">
+            <svg id="balance_eye_icon" class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+        <h2 id="balance" class="balance-amount" dir="ltr">0 IQD</h2>
         <div class="gold-card-footer">
           <div class="usd-rate-pill">
             <span class="usd-rate-prefix">$100 =</span>
             <input
-              type="number"
+              type="text"
               id="web_usd_rate"
-              class="usd-rate-input"
-              value="150000"
+              class="usd-rate-input money-auto-input"
+              value="150,000"
               inputmode="numeric"
+              dir="ltr"
               aria-label="USD rate"
             />
           </div>
-          <button type="button" id="quick_savings_jump" class="card-savings-link">
-            <span data-i18n="jarsShort">دەخیلەکان:</span>
-            <strong id="card_savings_total">0 IQD</strong>
-          </button>
+          <div class="card-footer-links">
+            <button type="button" id="quick_transfer_btn" class="card-transfer-link">
+              <svg class="ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 23l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
+              <span data-i18n="quickTransfer">حوالە</span>
+            </button>
+            <button type="button" id="quick_savings_jump" class="card-savings-link">
+              <span data-i18n="jarsShort">دەخیلەکان:</span>
+              <strong id="card_savings_total" dir="ltr">0 IQD</strong>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -488,12 +562,12 @@
       <div class="bottom-dock-inner">
         <div class="dock-row">
           <input
-            type="number"
+            type="text"
             id="inp_amt"
-            class="dock-input"
-            placeholder="پارە"
-            inputmode="decimal"
-            min="0"
+            class="dock-input money-auto-input"
+            placeholder="بڕی پارە (نموونە: 10,000)"
+            inputmode="numeric"
+            dir="ltr"
           />
           <input
             type="text"
@@ -583,14 +657,14 @@
 
         <label class="ocr-field">
           <span class="ocr-label">ئامانج بە دینار (IQD)</span>
-          <input type="number" id="goal_target_input" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="1" placeholder="5000000" required />
+          <input type="text" id="goal_target_input" class="ocr-input ocr-total-input gold-num money-auto-input" inputmode="numeric" dir="ltr" placeholder="5,000,000" required />
         </label>
 
         <div class="quick-amt-grid">
-          <button type="button" class="quick-amt-btn" data-goal-preset="1000000">1M</button>
-          <button type="button" class="quick-amt-btn" data-goal-preset="2500000">2.5M</button>
-          <button type="button" class="quick-amt-btn" data-goal-preset="5000000">5M</button>
-          <button type="button" class="quick-amt-btn" data-goal-preset="10000000">10M</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="1000000">1,000,000</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="2500000">2,500,000</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="5000000">5,000,000</button>
+          <button type="button" class="quick-amt-btn" data-goal-preset="10000000">10,000,000</button>
         </div>
 
         <label class="ocr-field">
@@ -637,16 +711,16 @@
 
         <label class="ocr-field">
           <span class="ocr-label">بڕی پارە (دینار)</span>
-          <input type="number" id="goal_tx_amount" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="1" placeholder="100000" />
+          <input type="text" id="goal_tx_amount" class="ocr-input ocr-total-input gold-num money-auto-input" inputmode="numeric" dir="ltr" placeholder="100,000" />
         </label>
 
         <div class="quick-amt-grid">
-          <button type="button" class="quick-amt-btn" data-tx-preset="25000">25K</button>
-          <button type="button" class="quick-amt-btn" data-tx-preset="50000">50K</button>
-          <button type="button" class="quick-amt-btn" data-tx-preset="100000">100K</button>
-          <button type="button" class="quick-amt-btn" data-tx-preset="250000">250K</button>
-          <button type="button" class="quick-amt-btn" data-tx-preset="500000">500K</button>
-          <button type="button" class="quick-amt-btn" data-tx-preset="1000000">1M</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="25000">25,000</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="50000">50,000</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="100000">100,000</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="250000">250,000</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="500000">500,000</button>
+          <button type="button" class="quick-amt-btn" data-tx-preset="1000000">1,000,000</button>
         </div>
 
         <label class="ocr-field">
@@ -689,14 +763,14 @@
 
         <label class="ocr-field">
           <span class="ocr-label">بودجەی مانگانە (دینار)</span>
-          <input type="number" id="budget_limit_input" class="ocr-input ocr-total-input gold-num" inputmode="numeric" min="0" placeholder="1000000" />
+          <input type="text" id="budget_limit_input" class="ocr-input ocr-total-input gold-num money-auto-input" inputmode="numeric" dir="ltr" placeholder="1,000,000" />
         </label>
 
         <div class="quick-amt-grid">
-          <button type="button" class="quick-amt-btn" data-budget-preset="500000">500K</button>
-          <button type="button" class="quick-amt-btn" data-budget-preset="1000000">1M</button>
-          <button type="button" class="quick-amt-btn" data-budget-preset="1500000">1.5M</button>
-          <button type="button" class="quick-amt-btn" data-budget-preset="2500000">2.5M</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="500000">500,000</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="1000000">1,000,000</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="1500000">1,500,000</button>
+          <button type="button" class="quick-amt-btn" data-budget-preset="2500000">2,500,000</button>
         </div>
 
         <button type="button" id="budget_save_btn" class="btn-ocr-gold" style="width:100%">پاشەکەوتکردن</button>
@@ -810,13 +884,13 @@
         <div class="ocr-split-row">
           <label class="ocr-field">
             <span class="ocr-label">کۆی گشتی (پارە)</span>
-            <input type="number" id="ocr_total_input" class="ocr-input ocr-total-input" inputmode="decimal" min="0" placeholder="0" />
+            <input type="text" id="ocr_total_input" class="ocr-input ocr-total-input money-auto-input" inputmode="decimal" dir="ltr" placeholder="0" />
           </label>
           <label class="ocr-field">
             <span class="ocr-label">داشکاندن / باج</span>
             <div class="ocr-mini-adj">
-              <input type="number" id="ocr_discount_input" class="ocr-input ocr-adj-input" inputmode="decimal" min="0" placeholder="داشکاندن" title="داشکاندن" />
-              <input type="number" id="ocr_tax_input" class="ocr-input ocr-adj-input" inputmode="decimal" min="0" placeholder="باج" title="باج یان خزمەتگوزاری" />
+              <input type="text" id="ocr_discount_input" class="ocr-input ocr-adj-input money-auto-input" inputmode="decimal" dir="ltr" placeholder="داشکاندن" title="داشکاندن" />
+              <input type="text" id="ocr_tax_input" class="ocr-input ocr-adj-input money-auto-input" inputmode="decimal" dir="ltr" placeholder="باج" title="باج یان خزمەتگوزاری" />
             </div>
           </label>
         </div>
@@ -905,7 +979,7 @@
       <div class="ocr-form-grid">
         <label class="ocr-field">
           <span class="ocr-label">بڕی پارە (IQD)</span>
-          <input type="number" id="edit_tx_amount" class="ocr-input" inputmode="decimal" min="1" placeholder="نموونە: 25000" />
+          <input type="text" id="edit_tx_amount" class="ocr-input money-auto-input" inputmode="decimal" dir="ltr" placeholder="نموونە: 25,000" />
         </label>
         <label class="ocr-field">
           <span class="ocr-label">ناو / کڕیار</span>
@@ -979,7 +1053,12 @@
         </button>
       </div>
 
-      <div class="report-controls">
+      <div class="report-mode-bar" role="tablist" aria-label="شێوازی بینین">
+        <button type="button" id="report_tab_opts" class="report-mode-btn active" role="tab" aria-selected="true">ڕێکخستنی قائمە</button>
+        <button type="button" id="report_tab_review" class="report-mode-btn" role="tab" aria-selected="false">پێشبینینی تەواوی A4</button>
+      </div>
+
+      <div id="report_controls_wrap" class="report-controls">
         <div class="report-control-group">
           <span class="ocr-label">ماوەی قائمە</span>
           <div class="report-seg-row" role="tablist" aria-label="ماوەی قائمە">
@@ -1030,8 +1109,19 @@
         </label>
       </div>
 
-      <div class="report-preview-frame">
-        <div id="report_preview_content" class="report-sheet"></div>
+      <div class="report-preview-toolbar">
+        <span id="report_review_meta" class="report-review-meta">0 مامەڵە</span>
+        <div class="report-zoom-group" role="group" aria-label="Zoom">
+          <button type="button" id="report_zoom_out" class="report-zoom-btn" aria-label="بچووککردنەوە">-</button>
+          <span id="report_zoom_val" class="report-zoom-val" dir="ltr">100%</span>
+          <button type="button" id="report_zoom_in" class="report-zoom-btn" aria-label="گەورەکردن">+</button>
+        </div>
+      </div>
+
+      <div id="report_preview_frame" class="report-preview-frame">
+        <div id="report_preview_zoom" class="report-preview-zoom">
+          <div id="report_preview_content" class="report-sheet"></div>
+        </div>
       </div>
 
       <div class="report-actions report-actions-3">
@@ -1062,11 +1152,347 @@
     </div>
   </div>
 
+  <!-- ============ P2P 12-DIGIT TRANSFER MODAL (حوالە) ============ -->
+  <div id="transfer_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="حوالەی پارە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="transferTitle">حوالەی پارە (١٢ رقم)</h3>
+        <button type="button" id="transfer_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="my-code-card">
+        <div>
+          <span class="my-code-label">ژمارەی حوالەی تۆ (١٢ رقم)</span>
+          <strong id="my_transfer_code_val" class="my-code-val" dir="ltr">—</strong>
+        </div>
+        <button type="button" id="copy_my_transfer_code_btn" class="btn-glass-sm">کۆپی</button>
+      </div>
+
+      <div class="tx-mode-tabs">
+        <button type="button" class="tx-mode-tab active" data-tr-tab="send">ناردنی حوالە</button>
+        <button type="button" class="tx-mode-tab" data-tr-tab="history">مێژووی حوالە</button>
+      </div>
+
+      <div id="transfer_send_pane" class="ocr-view">
+        <label class="ocr-field">
+          <span class="ocr-label">ژمارەی حوالەی وەرگر (١٢ رقم)</span>
+          <input type="text" id="transfer_code_input" class="ocr-input transfer-code-input" inputmode="numeric" maxlength="14" dir="ltr" placeholder="0000 0000 0000" />
+        </label>
+
+        <div id="transfer_lookup_box" class="transfer-lookup-box hidden"></div>
+
+        <label class="ocr-field">
+          <span class="ocr-label">بڕی پارە (IQD)</span>
+          <input type="text" id="transfer_amount_input" class="ocr-input ocr-total-input gold-num money-auto-input" inputmode="numeric" dir="ltr" placeholder="50,000" />
+        </label>
+
+        <div class="quick-amt-grid">
+          <button type="button" class="quick-amt-btn" data-tr-preset="25000">25,000</button>
+          <button type="button" class="quick-amt-btn" data-tr-preset="50000">50,000</button>
+          <button type="button" class="quick-amt-btn" data-tr-preset="100000">100,000</button>
+          <button type="button" class="quick-amt-btn" data-tr-preset="250000">250,000</button>
+          <button type="button" class="quick-amt-btn" data-tr-preset="500000">500,000</button>
+          <button type="button" class="quick-amt-btn" data-tr-preset="1000000">1,000,000</button>
+        </div>
+
+        <label class="ocr-field">
+          <span class="ocr-label">تێبینی (ئارەزوومەندانە)</span>
+          <input type="text" id="transfer_note_input" class="ocr-input" placeholder="بۆ نموونە: پارەی کاڵا / قەرز" />
+        </label>
+
+        <label id="transfer_pin_wrap" class="ocr-field">
+          <span class="ocr-label">کۆدی PIN بۆ دڵنیابوونەوە</span>
+          <input type="password" id="transfer_pin_input" class="ocr-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="••••" />
+        </label>
+
+        <button type="button" id="transfer_submit_btn" class="btn-ocr-gold" style="width:100%" disabled>ناردنی حوالە</button>
+      </div>
+
+      <div id="transfer_history_pane" class="ocr-view hidden">
+        <div id="transfer_history_list" class="extra-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TRANSFER RECEIPT REVIEW MODAL ============ -->
+  <div id="transfer_receipt_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="وەسڵی حوالە">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">وەسڵی حوالە</h3>
+        <button type="button" id="tr_receipt_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+      <div id="tr_receipt_body" class="tr-receipt-sheet"></div>
+      <div class="ocr-actions" style="margin-top:0.75rem">
+        <button type="button" id="tr_receipt_copy_btn" class="btn-ocr-secondary">کۆپی کردنی وەسڵ</button>
+        <button type="button" id="tr_receipt_print_btn" class="btn-ocr-primary">چاپکردنی وەسڵ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DEBT / LOAN BOOK MODAL (دەفتەری قەرز) ============ -->
+  <div id="debts_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="دەفتەری قەرز">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">دەفتەری قەرز</h3>
+        <button type="button" id="debts_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="debt-summary-grid">
+        <div class="debt-kpi debt-kpi-in">
+          <span>قەرزاری منن</span>
+          <strong id="debt_in_total" dir="ltr">0 IQD</strong>
+        </div>
+        <div class="debt-kpi debt-kpi-out">
+          <span>قەرزاری ئەوانم</span>
+          <strong id="debt_out_total" dir="ltr">0 IQD</strong>
+        </div>
+      </div>
+
+      <div class="tx-edit-type-row">
+        <button type="button" id="debt_type_in" class="tx-type-pill active-income">پارە لای خەڵکە</button>
+        <button type="button" id="debt_type_out" class="tx-type-pill">قەرزاری خەڵکم</button>
+      </div>
+
+      <div class="ocr-form-grid">
+        <input type="text" id="debt_person_input" class="ocr-input" placeholder="ناوی کەس" />
+        <input type="text" id="debt_amount_input" class="ocr-input money-auto-input" inputmode="numeric" dir="ltr" placeholder="بڕ (IQD)" />
+      </div>
+      <div class="ocr-form-grid" style="margin-top:0.45rem">
+        <input type="text" id="debt_note_input" class="ocr-input" placeholder="تێبینی (ئارەزوومەندانە)" />
+        <button type="button" id="debt_add_btn" class="btn-ocr-gold">تۆمارکردن</button>
+      </div>
+
+      <div id="debts_list" class="extra-list" style="margin-top:0.75rem"></div>
+    </div>
+  </div>
+
+  <!-- ============ MONTHLY BILLS / REMINDERS MODAL ============ -->
+  <div id="bills_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="وەبیرهێنەرەوەی پارەدان">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">وەبیرهێنەرەوەی پارەدانی مانگانە</h3>
+        <button type="button" id="bills_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="ocr-form-grid">
+        <input type="text" id="bill_title_input" class="ocr-input" placeholder="ناو (ئینتەرنێت، کرێ...)" />
+        <input type="text" id="bill_amount_input" class="ocr-input money-auto-input" inputmode="numeric" dir="ltr" placeholder="بڕ (IQD)" />
+      </div>
+      <div class="ocr-form-grid" style="margin-top:0.45rem">
+        <input type="number" id="bill_day_input" class="ocr-input" min="1" max="31" inputmode="numeric" placeholder="ڕۆژی مانگ (1-31)" />
+        <button type="button" id="bill_add_btn" class="btn-ocr-gold">زیادکردن</button>
+      </div>
+
+      <div id="bills_list" class="extra-list" style="margin-top:0.75rem"></div>
+    </div>
+  </div>
+
+  <!-- ============ CURRENCY CONVERTER MODAL (IQD / USD) ============ -->
+  <div id="converter_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="گۆڕینی دراو">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">گۆڕینی دراو (IQD / USD)</h3>
+        <button type="button" id="converter_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <p class="ocr-hint">بەگوێرەی نرخی دۆلاری ناو کارتەکەت: <strong id="conv_rate_label" dir="ltr">$100 = 150,000 IQD</strong></p>
+
+      <label class="ocr-field">
+        <span class="ocr-label">دۆلار (USD)</span>
+        <input type="text" id="conv_usd_input" class="ocr-input ocr-total-input money-auto-input" inputmode="decimal" dir="ltr" placeholder="100" />
+      </label>
+
+      <div class="quick-amt-grid" style="margin:0.5rem 0">
+        <button type="button" class="quick-amt-btn" data-conv-usd="10">$10</button>
+        <button type="button" class="quick-amt-btn" data-conv-usd="50">$50</button>
+        <button type="button" class="quick-amt-btn" data-conv-usd="100">$100</button>
+        <button type="button" class="quick-amt-btn" data-conv-usd="500">$500</button>
+        <button type="button" class="quick-amt-btn" data-conv-usd="1000">$1,000</button>
+      </div>
+
+      <label class="ocr-field">
+        <span class="ocr-label">دیناری عێراقی (IQD)</span>
+        <input type="text" id="conv_iqd_input" class="ocr-input ocr-total-input gold-num money-auto-input" inputmode="numeric" dir="ltr" placeholder="150,000" />
+      </label>
+
+      <div class="ocr-actions" style="margin-top:0.75rem">
+        <button type="button" id="conv_copy_iqd_btn" class="btn-ocr-secondary">کۆپی دینار</button>
+        <button type="button" id="conv_use_in_wallet_btn" class="btn-ocr-gold">بەکارهێنان لە فۆرم</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS & SECURITY MODAL (10 Features) ============ -->
+  <div id="settings_modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="ڕێکخستن و سیکوریتی">
+    <div class="modal-sheet modal-sheet-settings">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="settingsTitle">ڕێکخستن و سیکوریتی</h3>
+        <button type="button" id="settings_modal_close" class="modal-close" aria-label="داخستن">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+
+      <div class="settings-sections">
+        <!-- 1. Account & Email -->
+        <section class="settings-group">
+          <h4 class="settings-group-title">١. هەژمار و ئیمەیڵ</h4>
+          <div class="settings-info-box">
+            <div class="settings-kv">
+              <span>ناو:</span>
+              <strong id="set_account_name">—</strong>
+            </div>
+            <div class="settings-kv">
+              <span>ئیمەیڵ:</span>
+              <strong id="set_account_email" dir="ltr">—</strong>
+            </div>
+            <div class="settings-kv">
+              <span>دۆخی ئیمەیڵ:</span>
+              <span id="set_email_verified_badge" class="status-pill">—</span>
+            </div>
+            <div class="settings-kv">
+              <span>ژمارەی حوالە (١٢ رقم):</span>
+              <div class="settings-inline-copy">
+                <strong id="set_transfer_code" dir="ltr">—</strong>
+                <button type="button" id="set_copy_code_btn" class="btn-mini-pill">کۆپی</button>
+              </div>
+            </div>
+            <button type="button" id="set_verify_email_btn" class="btn-ocr-secondary hidden" style="margin-top:0.5rem;width:100%">ناردنی بەستەری پشتڕاستکردنەوەی ئیمەیڵ</button>
+          </div>
+        </section>
+
+        <!-- 2. Security: PIN Change & Password Reset -->
+        <section class="settings-group">
+          <h4 class="settings-group-title">٢. سیکوریتی و پاراستن</h4>
+
+          <div class="settings-card-sub">
+            <div class="settings-sub-title">گۆڕینی کۆدی PINـی واڵێت</div>
+            <p class="settings-sub-desc">بۆ پاراستن، پێویستە ئیمەیڵەکەت پشتڕاستکرابێتەوە و پاسوۆردی هەژمارەکەت دابنێیتەوە پێش گۆڕینی PIN.</p>
+            <div class="ocr-form-grid">
+              <button type="button" id="set_send_pin_email_btn" class="btn-ocr-secondary">ناردنی ئیمەیڵی پشتڕاستکردنەوە</button>
+              <input type="password" id="set_pin_curr_pass" class="ocr-input" placeholder="پاسوۆردی ئێستا" autocomplete="current-password" />
+            </div>
+            <div class="ocr-form-grid" style="margin-top:0.45rem">
+              <input type="password" id="set_pin_new_input" class="ocr-input" maxlength="4" inputmode="numeric" dir="ltr" placeholder="PINـی نوێ (4 رقم)" />
+              <input type="password" id="set_pin_confirm_input" class="ocr-input" maxlength="4" inputmode="numeric" dir="ltr" placeholder="دووبارەکردنەوەی PIN" />
+            </div>
+            <input type="text" id="set_pin_otp_input" class="ocr-input hidden" maxlength="6" inputmode="numeric" dir="ltr" placeholder="کۆدی 6 رقمی ئیمەیڵ" style="margin-top:0.45rem" />
+            <button type="button" id="set_change_pin_btn" class="btn-ocr-gold" style="width:100%;margin-top:0.5rem">پشتڕاستکردنەوە و گۆڕینی PIN</button>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>ڕیسێتکردنی پاسوۆرد</strong>
+              <p>ناردنی بەستەری گۆڕینی پاسوۆرد بۆ ئیمەیڵەکەت</p>
+            </div>
+            <button type="button" id="set_reset_pass_btn" class="btn-glass-sm">ناردنی لینک</button>
+          </div>
+
+          <label class="settings-row settings-toggle-row">
+            <div>
+              <strong>داواکردنی PIN لە کاتی حوالە</strong>
+              <p>پێش ناردنی پارە کۆدی 4 رقمی داوابکرێت</p>
+            </div>
+            <input type="checkbox" id="set_req_pin_transfer" checked />
+          </label>
+
+          <label class="settings-row settings-toggle-row">
+            <div>
+              <strong>شاردنەوەی باڵانس (Privacy Mode)</strong>
+              <p>باڵانس بە •••••• پیشان بدات لە شوێنی گشتی</p>
+            </div>
+            <input type="checkbox" id="set_hide_balance" />
+          </label>
+
+          <div class="settings-row">
+            <div>
+              <strong>قوفڵبوونی خۆکار (Auto-Lock)</strong>
+              <p>گەڕانەوە بۆ شاشەی PIN دوای بێدەنگی</p>
+            </div>
+            <select id="set_autolock_select" class="settings-select">
+              <option value="0">کوژراوەتەوە</option>
+              <option value="1">1 خولەک</option>
+              <option value="5">5 خولەک</option>
+              <option value="15">15 خولەک</option>
+              <option value="30">30 خولەک</option>
+            </select>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>قوفڵکردنی خێرا</strong>
+              <p>ئێستا واڵێتەکە بە کۆدی PIN دابخە</p>
+            </div>
+            <button type="button" id="set_lock_now_btn" class="btn-glass-sm">قوفڵکردن</button>
+          </div>
+        </section>
+
+        <!-- 3. Wallet Features & Preferences -->
+        <section class="settings-group">
+          <h4 class="settings-group-title">٣. ممیزات و ڕێکخستنی گشتی</h4>
+
+          <div class="settings-row">
+            <div>
+              <strong>شێوازی نووسینی پارە</strong>
+              <p dir="ltr">1,000 IQD · 100,000 IQD · 1,000,000 IQD</p>
+            </div>
+            <span class="status-pill status-pill-ok">بانکی عێراقی</span>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>زمانی ئەپ</strong>
+              <p>کوردی • عربي • English</p>
+            </div>
+            <div class="lang-switcher">
+              <button type="button" class="lang-btn" data-lang="ckb">کوردی</button>
+              <button type="button" class="lang-btn" data-lang="ar">عربي</button>
+              <button type="button" class="lang-btn" data-lang="en">EN</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>کۆپیی یەدەگی داتا (Backup)</strong>
+              <p>داگرتنی هەموو مامەڵە، دەخیلە و قەرزەکان وەک JSON</p>
+            </div>
+            <button type="button" id="set_export_backup_btn" class="btn-glass-sm">داگرتن</button>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>پاککردنەوەی کاشی ناوخۆیی</strong>
+              <p>نوێکردنەوەی داتا لە Firebase (هیچ شتێک ناسڕدرێتەوە)</p>
+            </div>
+            <button type="button" id="set_clear_cache_btn" class="btn-glass-sm">نوێکردنەوە</button>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <strong>نرخی ئێستای دۆلار</strong>
+              <p>بۆ حیسابکردنی زێڕ و گۆڕینی دراو</p>
+            </div>
+            <strong id="set_usd_rate_display" dir="ltr">$100 = 150,000</strong>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <!-- Dedicated Printable A4 Report Root (hidden on screen, sole content in print/PDF) -->
   <div id="print_report_root" class="print-report-root" aria-hidden="true"></div>
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261230c"></script>
+  <script src="./hisaby.js?v=20261231a"></script>
 </body>
 </html>
