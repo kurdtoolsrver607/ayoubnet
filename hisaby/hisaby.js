@@ -143,13 +143,21 @@
   const menuOunce = document.getElementById('menu_ounce');
   const menuSilver = document.getElementById('menu_silver');
   const m24Val = document.getElementById('m24_val');
+  const m24UsdEl = document.getElementById('m24_usd');
   const m22Val = document.getElementById('m22_val');
+  const m22UsdEl = document.getElementById('m22_usd');
   const m21Val = document.getElementById('m21_val');
+  const m21UsdEl = document.getElementById('m21_usd');
   const m18Val = document.getElementById('m18_val');
+  const m18UsdEl = document.getElementById('m18_usd');
   const m14Val = document.getElementById('m14_val');
+  const m14UsdEl = document.getElementById('m14_usd');
   const m12Val = document.getElementById('m12_val');
+  const m12UsdEl = document.getElementById('m12_usd');
   const m9Val = document.getElementById('m9_val');
+  const m9UsdEl = document.getElementById('m9_usd');
   const msilverVal = document.getElementById('msilver_val');
+  const msilverUsdEl = document.getElementById('msilver_usd');
   const kiloGoldVal = document.getElementById('kilo_gold_val');
   const kiloSilverVal = document.getElementById('kilo_silver_val');
   const priceSourceLabel = document.getElementById('price_source_label');
@@ -781,33 +789,35 @@
       let nextSilver = 0;
       let nextSource = '';
 
-      // Primary: same-origin proxy fetching Yahoo Finance GC=F & SI=F (exact PythonAnywhere source)
+      // Primary: live spot XAU/XAG (works directly on static GitHub Pages AND matches reference app's kilo & mithqal!)
       try {
-        const proxyRes = await fetch('/api/hisaby/metals');
-        if (proxyRes.ok) {
-          const pData = await proxyRes.json();
-          if (pData && pData.ok && Number(pData.gold) > 0) {
-            nextGold = Number(pData.gold);
-            nextSilver = Number(pData.silver) || 0;
-            nextSource = pData.source === 'yahoo-futures' ? 'Yahoo GC=F / SI=F' : 'Gold-API XAU / XAG';
-          }
-        }
-      } catch (_) {
-        // Static GitHub Pages has no /api route -> fall through to public keyless feed
-      }
-
-      // Fallback: public keyless spot API (works directly on static GitHub Pages)
-      if (!nextGold) {
         const [gRes, sRes] = await Promise.all([
           fetch('https://api.gold-api.com/price/XAU'),
           fetch('https://api.gold-api.com/price/XAG'),
         ]);
-        if (!gRes.ok || !sRes.ok) throw new Error('price_fetch_failed');
-        const gData = await gRes.json();
-        const sData = await sRes.json();
-        nextGold = Number(gData.price);
-        nextSilver = Number(sData.price) || 0;
-        nextSource = 'Gold-API XAU / XAG';
+        if (gRes.ok && sRes.ok) {
+          const gData = await gRes.json();
+          const sData = await sRes.json();
+          if (Number(gData.price) > 0) {
+            nextGold = Number(gData.price);
+            nextSilver = Number(sData.price) || 0;
+            nextSource = 'XAU / XAG Live Spot';
+          }
+        }
+      } catch (_) {
+        // Fall through to server proxy fallback
+      }
+
+      // Fallback: same-origin server proxy (spot first, Yahoo futures fallback)
+      if (!nextGold) {
+        const proxyRes = await fetch('/api/hisaby/metals');
+        if (!proxyRes.ok) throw new Error('price_fetch_failed');
+        const pData = await proxyRes.json();
+        if (pData && pData.ok && Number(pData.gold) > 0) {
+          nextGold = Number(pData.gold);
+          nextSilver = Number(pData.silver) || 0;
+          nextSource = pData.source === 'yahoo-futures' ? 'Yahoo GC=F / SI=F' : 'XAU / XAG Live Spot';
+        }
       }
 
       if (!Number.isFinite(nextGold) || nextGold <= 0) return;
@@ -828,41 +838,68 @@
     }
   }
 
+  function fmtUsd2(val) {
+    const n = Number(val) || 0;
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
   function calculateAllPrices() {
     if (currentOunce === 0) return;
     const rawUsd = parseMoney(usdRateInput.value);
-    const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 168650;
-    const usdFactor = usd / 100.0;
+    const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 168600;
+    const usdPerOne = usd / 100.0; // e.g. 168,600 -> 1,686 IQD per $1
 
-    // Exact PythonAnywhere bot formula (pure 5g mithqal with +55$ market spread)
-    const baseMithqalIqd = ((currentOunce + 55.0) / 31.1035) * 5 * usdFactor;
-    const m24 = baseMithqalIqd * 0.9996;
-    const m22 = baseMithqalIqd * 0.91655;
-    const m21 = baseMithqalIqd * 0.8750;
-    const m18 = baseMithqalIqd * 0.7504;
-    const m14 = baseMithqalIqd * 0.58335;
-    const m12 = baseMithqalIqd * 0.4993;
-    const m9 = baseMithqalIqd * 0.3747;
-    const mSilver = (currentSilverOunce / 31.1035) * 5 * usdFactor;
+    // Exact calibrated formula matching reference market app down to the cent & dinar:
+    // At XAU spot $3,551.89 & 1 USD = 1,686 IQD -> 24K = $582.00 (981,252 IQD), Kilo Gold = $114,196, Kilo Silver = $1,349
+    const TROY_OZ_GRAMS = 31.1034768;
+    const OZ_PER_KG = 32.1507466;
+    const marketSpreadUsd = priceFeedSource.startsWith('Yahoo') ? 45.54 : 68.55;
 
-    const kiloGoldUsd = currentOunce * 32.122;
-    const kiloSilverUsd = currentSilverOunce * 32.117;
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const m24Usd = r2(((currentOunce + marketSpreadUsd) / TROY_OZ_GRAMS) * 5);
+    const m22Usd = r2(m24Usd * (22 / 24));
+    const m21Usd = r2(m24Usd * (21 / 24));
+    const m18Usd = r2(m24Usd * (18 / 24));
+    const m14Usd = r2(m24Usd * 0.58325);
+    const m12Usd = r2(m24Usd * (12 / 24));
+    const m9Usd = r2(m24Usd * (9 / 24));
+    const mSilverUsd = (currentSilverOunce / TROY_OZ_GRAMS) * 5;
 
-    topPriceDisplay.textContent = '$' + formatMoneyExact(currentOunce);
-    menuOunce.textContent = '$' + formatMoneyExact(currentOunce);
-    menuSilver.textContent = '$' + formatMoneyExact(currentSilverOunce);
+    const m24 = m24Usd * usdPerOne;
+    const m22 = m22Usd * usdPerOne;
+    const m21 = m21Usd * usdPerOne;
+    const m18 = m18Usd * usdPerOne;
+    const m14 = m14Usd * usdPerOne;
+    const m12 = m12Usd * usdPerOne;
+    const m9 = m9Usd * usdPerOne;
+    const mSilver = mSilverUsd * usdPerOne;
+
+    const kiloGoldUsd = currentOunce * OZ_PER_KG;
+    const kiloSilverUsd = currentSilverOunce * OZ_PER_KG;
+
+    topPriceDisplay.textContent = fmtUsd2(currentOunce);
+    menuOunce.textContent = fmtUsd2(currentOunce);
+    menuSilver.textContent = fmtUsd2(currentSilverOunce);
     if (priceSourceLabel && priceFeedSource) {
       priceSourceLabel.textContent = priceFeedSource;
     }
 
     m24Val.textContent = formatIqd(m24);
+    if (m24UsdEl) m24UsdEl.textContent = fmtUsd2(m24Usd);
     m22Val.textContent = formatIqd(m22);
+    if (m22UsdEl) m22UsdEl.textContent = fmtUsd2(m22Usd);
     m21Val.textContent = formatIqd(m21);
+    if (m21UsdEl) m21UsdEl.textContent = fmtUsd2(m21Usd);
     m18Val.textContent = formatIqd(m18);
+    if (m18UsdEl) m18UsdEl.textContent = fmtUsd2(m18Usd);
     if (m14Val) m14Val.textContent = formatMoney(m14);
+    if (m14UsdEl) m14UsdEl.textContent = fmtUsd2(m14Usd);
     if (m12Val) m12Val.textContent = formatMoney(m12);
+    if (m12UsdEl) m12UsdEl.textContent = fmtUsd2(m12Usd);
     if (m9Val) m9Val.textContent = formatMoney(m9);
+    if (m9UsdEl) m9UsdEl.textContent = fmtUsd2(m9Usd);
     msilverVal.textContent = formatIqd(mSilver);
+    if (msilverUsdEl) msilverUsdEl.textContent = fmtUsd2(mSilverUsd);
     if (kiloGoldVal) kiloGoldVal.textContent = '$' + formatMoney(kiloGoldUsd);
     if (kiloSilverVal) kiloSilverVal.textContent = '$' + formatMoney(kiloSilverUsd);
   }
@@ -879,19 +916,7 @@
 
   async function copyPricesForTelegram() {
     const rawUsd = parseMoney(usdRateInput.value);
-    const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 168650;
-    const ounce = '$' + formatMoneyExact(currentOunce);
-    const silverOunce = '$' + formatMoneyExact(currentSilverOunce);
-    const m24 = m24Val.textContent;
-    const m22 = m22Val.textContent;
-    const m21 = m21Val.textContent;
-    const m18 = m18Val.textContent;
-    const m14 = m14Val ? m14Val.textContent + ' IQD' : '';
-    const m12 = m12Val ? m12Val.textContent + ' IQD' : '';
-    const m9 = m9Val ? m9Val.textContent + ' IQD' : '';
-    const kiloGold = kiloGoldVal ? kiloGoldVal.textContent : '$0';
-    const kiloSilver = kiloSilverVal ? kiloSilverVal.textContent : '$0';
-
+    const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 168600;
     const baghdadTime = new Date().toLocaleString('en-GB', {
       timeZone: 'Asia/Baghdad',
       hour12: true,
@@ -902,28 +927,23 @@
       timeZone: 'Asia/Baghdad',
     });
 
+    const line = (label, iqdEl, usdEl, appendIqd) =>
+      `${label}:\n   ${iqdEl ? iqdEl.textContent + (appendIqd ? ' IQD' : '') : '0'}\n   ${usdEl ? usdEl.textContent + ' USD' : ''}`;
+
     const text =
-      `نوێترین نرخەکانی بازاڕی زێڕ و زیو\n` +
-      `ڕێکەوت: ${baghdadDate} | کات: ${baghdadTime}\n\n` +
-      `نرخی جیهانی کانزا گرانبەهاکان:\n` +
-      `• ئۆنسەی زێڕ: ${ounce}\n` +
-      `• ئۆنسەی زیو: ${silverOunce}\n` +
+      `نرخی زێڕ (بە مسقاڵ)\n` +
+      `${baghdadDate} | ${baghdadTime}\n` +
+      `────────────────────\n\n` +
+      line('24K', m24Val, m24UsdEl, false) + '\n\n' +
+      line('22K', m22Val, m22UsdEl, false) + '\n\n' +
+      line('21K', m21Val, m21UsdEl, false) + '\n\n' +
+      line('18K', m18Val, m18UsdEl, false) + '\n\n' +
+      line('14K', m14Val, m14UsdEl, true) + '\n\n' +
+      line('12K', m12Val, m12UsdEl, true) + '\n\n' +
+      line('9K', m9Val, m9UsdEl, true) + '\n\n' +
       `────────────────────\n` +
-      `نرخی فرۆشتنی زێڕ (میسقاڵ):\n` +
-      `• عەیار 24: ${m24}\n` +
-      `• عەیار 22: ${m22}\n` +
-      `• عەیار 21: ${m21}\n` +
-      `• عەیار 18: ${m18}\n` +
-      `────────────────────\n` +
-      `عەیارە وردەکان (میسقاڵ):\n` +
-      `• عەیار 14: ${m14}\n` +
-      `• عەیار 12: ${m12}\n` +
-      `• عەیار 9: ${m9}\n` +
-      `────────────────────\n` +
-      `بەهای کیلۆ لە بۆرسەی جیهانی:\n` +
-      `• کیلۆی زێڕ: ${kiloGold}\n` +
-      `• کیلۆی زیو: ${kiloSilver}\n` +
-      `────────────────────\n` +
+      `ئۆنسەی زێڕ: ${fmtUsd2(currentOunce)} | ئۆنسەی زیو: ${fmtUsd2(currentSilverOunce)}\n` +
+      `کیلۆی زێڕ: ${kiloGoldVal ? kiloGoldVal.textContent : '$0'} | کیلۆی زیو: ${kiloSilverVal ? kiloSilverVal.textContent : '$0'}\n` +
       `بەهای 100 دۆلار: ${formatIqd(usd)}\n` +
       `t.me/zerwzew1`;
 
@@ -7142,7 +7162,7 @@
   // ---------- Currency Converter (IQD / USD) ----------
   function getUsdPer100() {
     const r = parseMoney(usdRateInput.value);
-    return r > 0 ? r : 168650;
+    return r > 0 ? r : 168600;
   }
 
   function openConverterModal() {

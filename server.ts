@@ -218,44 +218,44 @@ app.get('/api/hisaby/metals', async (_req: Request, res: Response) => {
   let silver = 0;
   let source = '';
 
-  // Primary: Yahoo Finance GC=F & SI=F (exact match to PythonAnywhere bot)
+  // Primary: live spot XAU/XAG (exact match to reference gold market app & kilo prices)
   try {
-    const yfHeaders = { 'User-Agent': 'Mozilla/5.0' };
     const [gResp, sResp] = await Promise.all([
-      fetch('https://query1.finance.yahoo.com/v8/finance/chart/GC=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
-      fetch('https://query1.finance.yahoo.com/v8/finance/chart/SI=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
+      fetch('https://api.gold-api.com/price/XAU', { signal: AbortSignal.timeout(7000) }),
+      fetch('https://api.gold-api.com/price/XAG', { signal: AbortSignal.timeout(7000) }),
     ]);
     if (gResp.ok && sResp.ok) {
-      const gJson = (await gResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
-      const sJson = (await sResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
-      const gVal = Number(gJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
-      const sVal = Number(sJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
+      const gJson = (await gResp.json()) as { price?: number };
+      const sJson = (await sResp.json()) as { price?: number };
+      const gVal = Number(gJson?.price);
+      const sVal = Number(sJson?.price);
       if (Number.isFinite(gVal) && gVal > 0) {
         gold = gVal;
         if (Number.isFinite(sVal) && sVal > 0) silver = sVal;
-        source = 'yahoo-futures';
+        source = 'gold-api-spot';
       }
     }
   } catch {
-    // Fall through to spot fallback
+    // Fall through to Yahoo futures fallback
   }
 
-  // Fallback: public keyless spot feed
+  // Fallback: Yahoo Finance GC=F & SI=F futures
   if (!gold) {
     try {
+      const yfHeaders = { 'User-Agent': 'Mozilla/5.0' };
       const [gResp, sResp] = await Promise.all([
-        fetch('https://api.gold-api.com/price/XAU', { signal: AbortSignal.timeout(7000) }),
-        fetch('https://api.gold-api.com/price/XAG', { signal: AbortSignal.timeout(7000) }),
+        fetch('https://query1.finance.yahoo.com/v8/finance/chart/GC=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
+        fetch('https://query1.finance.yahoo.com/v8/finance/chart/SI=F', { headers: yfHeaders, signal: AbortSignal.timeout(7000) }),
       ]);
       if (gResp.ok && sResp.ok) {
-        const gJson = (await gResp.json()) as { price?: number };
-        const sJson = (await sResp.json()) as { price?: number };
-        const gVal = Number(gJson?.price);
-        const sVal = Number(sJson?.price);
+        const gJson = (await gResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
+        const sJson = (await sResp.json()) as { chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> } };
+        const gVal = Number(gJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
+        const sVal = Number(sJson?.chart?.result?.[0]?.meta?.regularMarketPrice);
         if (Number.isFinite(gVal) && gVal > 0) {
           gold = gVal;
           if (Number.isFinite(sVal) && sVal > 0) silver = sVal;
-          source = 'gold-api-spot';
+          source = 'yahoo-futures';
         }
       }
     } catch {
