@@ -4789,18 +4789,51 @@
 
   syncRetryBtn.addEventListener('click', () => syncOfflineQueue(true));
 
+  function applyAndSaveUsdRate(rawVal, showFeedback) {
+    const val = Math.round(Number(rawVal) || 0);
+    if (!Number.isFinite(val) || val < 1000 || val > 10000000) {
+      if (showFeedback) showToast('تکایە نرخێکی دروست بنووسە (نموونە: 168,600)', 'error');
+      return false;
+    }
+    try {
+      localStorage.setItem(LS_USD_RATE, String(val));
+    } catch (_) {}
+    const formatted = formatMoney(val);
+    if (usdRateInput) {
+      usdRateInput.dataset.userEdited = '1';
+      if (document.activeElement !== usdRateInput) usdRateInput.value = formatted;
+    }
+    const convInp = document.getElementById('conv_rate_input');
+    if (convInp && document.activeElement !== convInp) convInp.value = formatted;
+    const rateDisp = document.getElementById('set_usd_rate_display');
+    if (rateDisp) rateDisp.textContent = '$100 = ' + formatted;
+    const convLbl = document.getElementById('conv_rate_label');
+    if (convLbl) convLbl.textContent = '$100 = ' + formatIqd(val);
+    calculateAllPrices();
+    if (typeof convUsdInput !== 'undefined' && convUsdInput && typeof convIqdInput !== 'undefined' && convIqdInput) {
+      const u = parseMoney(convUsdInput.value);
+      if (u > 0) convIqdInput.value = formatMoney(u * (val / 100));
+    }
+    if (showFeedback) {
+      showToast('نرخی $100 خەزن کرا: ' + formatIqd(val), 'success');
+    }
+    return true;
+  }
+
   usdRateInput.addEventListener('input', () => {
     const val = parseMoney(usdRateInput.value);
-    if (Number.isFinite(val) && val > 0) {
-      try {
-        localStorage.setItem(LS_USD_RATE, String(Math.round(val)));
-      } catch (_) {}
-      const rateDisp = document.getElementById('set_usd_rate_display');
-      if (rateDisp) rateDisp.textContent = '$100 = ' + formatMoney(val);
-      const convLbl = document.getElementById('conv_rate_label');
-      if (convLbl) convLbl.textContent = '$100 = ' + formatIqd(val);
+    if (Number.isFinite(val) && val >= 1000) {
+      applyAndSaveUsdRate(val, false);
+    } else {
+      calculateAllPrices();
     }
-    calculateAllPrices();
+  });
+  usdRateInput.addEventListener('change', () => {
+    const val = parseMoney(usdRateInput.value);
+    if (Number.isFinite(val) && val >= 1000) {
+      usdRateInput.value = formatMoney(Math.round(val));
+      applyAndSaveUsdRate(val, true);
+    }
   });
 
   searchBox.addEventListener('input', applySearchFilter);
@@ -7607,13 +7640,35 @@
     return r > 0 ? r : 168600;
   }
 
+  const convRateInput = document.getElementById('conv_rate_input');
+  const convSaveRateBtn = document.getElementById('conv_save_rate_btn');
+
   function openConverterModal() {
     toggleMoreMenu(false);
     const rate = getUsdPer100();
     if (convRateLabel) convRateLabel.textContent = '$100 = ' + formatIqd(rate);
+    if (convRateInput) convRateInput.value = formatMoney(rate);
     convUsdInput.value = '100';
     convIqdInput.value = formatMoney(rate);
     converterModal.classList.remove('hidden');
+  }
+
+  if (convRateInput) {
+    convRateInput.addEventListener('input', () => {
+      const r = parseMoney(convRateInput.value);
+      if (r >= 1000) {
+        if (convRateLabel) convRateLabel.textContent = '$100 = ' + formatIqd(r);
+        const u = parseMoney(convUsdInput.value);
+        if (u > 0) convIqdInput.value = formatMoney(u * (r / 100));
+      }
+    });
+  }
+  if (convSaveRateBtn) {
+    convSaveRateBtn.addEventListener('click', () => {
+      const r = parseMoney(convRateInput ? convRateInput.value : '');
+      applyAndSaveUsdRate(r, true);
+      if (convRateInput && r >= 1000) convRateInput.value = formatMoney(Math.round(r));
+    });
   }
 
   if (menuConverterBtn) menuConverterBtn.addEventListener('click', openConverterModal);
@@ -8059,9 +8114,16 @@
       }
     }
 
-    // Apply default USD rate when user hasn't typed a custom one
-    if (Number(appConfig.defaultUsdRate) > 0 && usdRateInput && !usdRateInput.dataset.userEdited) {
+    // Apply default USD rate ONLY if user has no saved rate in localStorage
+    let hasSavedLocalRate = false;
+    try {
+      const sr = parseMoney(localStorage.getItem(LS_USD_RATE));
+      hasSavedLocalRate = Number.isFinite(sr) && sr >= 1000;
+    } catch (_) {}
+    if (!hasSavedLocalRate && Number(appConfig.defaultUsdRate) > 0 && usdRateInput && !usdRateInput.dataset.userEdited) {
       usdRateInput.value = formatMoney(appConfig.defaultUsdRate);
+      const convLbl = document.getElementById('conv_rate_label');
+      if (convLbl) convLbl.textContent = '$100 = ' + formatIqd(appConfig.defaultUsdRate);
       if (typeof calculateAllPrices === 'function') calculateAllPrices();
     }
 
@@ -8887,10 +8949,14 @@
         renderAdminUsers();
       }, (err) => {
         if (admUsersListEl) {
+          const isPerm = err && err.code === 'PERMISSION_DENIED';
+          const needsVerify = auth.currentUser && !auth.currentUser.emailVerified;
           admUsersListEl.innerHTML =
             '<p class="empty-hint">' +
-            (err && err.code === 'PERMISSION_DENIED'
-              ? 'ڕێسای داتابەیس ڕێگە بە خوێندنەوەی ئەدمین نادات — تکایە فایلەکەی firebase-database.rules.json پەبلش بکە.'
+            (isPerm
+              ? needsVerify
+                ? 'تکایە سەرەتا ڕۆڵی نوێی firebase-database.rules.json پەبلش بکە (بەبێ مەرجی email_verified)، یان ئیمەیڵی tafteshok@gmail.com پشتڕاست بکەرەوە.'
+                : 'ڕێسای داتابەیس ڕێگە بە خوێندنەوەی ئەدمین نادات — تکایە فایلەکەی firebase-database.rules.json لە Firebase پەبلش بکە.'
               : 'کێشە لە خوێندنەوەی یوزەرەکان.') +
             '</p>';
         }

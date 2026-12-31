@@ -4,53 +4,53 @@
     ".write": false,
 
     "andam": {
-      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
-        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && !data.exists() && root.child('hisaby_config/registrationEnabled').val() !== false && root.child('hisaby_config/hideSignup').val() !== true && root.child('hisaby_config/maintenanceMode').val() !== true))",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
+        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && !data.exists() && root.child('hisaby_config/registrationEnabled').val() !== false && root.child('hisaby_config/hideSignup').val() !== true && root.child('hisaby_config/maintenanceMode').val() !== true))",
         "name": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))",
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
         },
         "PIN": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))",
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
         },
         "transferCode": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true && !data.exists()))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true && !data.exists()))",
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{12}$/)"
         },
         "para": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((auth.uid === $uid && ((!data.exists() && (newData.val() === 0 || (newData.val() === root.child('hisaby_config/welcomeBonusIqd').val() && newData.val() <= 100000))) || (data.exists() && root.child('andam').child($uid).child('transferFrozen').val() !== true))) || (auth.uid !== $uid && data.exists() && newData.val() > data.val() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((auth.uid === $uid && ((!data.exists() && (newData.val() === 0 || (newData.val() === root.child('hisaby_config/welcomeBonusIqd').val() && newData.val() <= 100000))) || (data.exists() && root.child('andam').child($uid).child('transferFrozen').val() !== true))) || (auth.uid !== $uid && data.exists() && newData.val() > data.val() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))))",
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000000"
         },
         "role": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isString() && (newData.val() === 'user' || newData.val() === 'admin')"
         },
         "blocked": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isBoolean()"
         },
         "blockReason": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isString() && newData.val().length <= 300"
         },
         "transferFrozen": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isBoolean()"
         },
         "trusted": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isBoolean()"
         },
         "adminNote": {
-          ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isString() && newData.val().length <= 500"
         },
         "forceLogoutAt": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "newData.isNumber()"
         }
       }
@@ -58,18 +58,18 @@
 
     "casher": {
       ".indexOn": ["uid"],
-      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
+      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
       "$recordId": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || data.child('uid').val() === auth.uid)",
-        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((!data.exists() && newData.child('isCompanyPayout').val() !== true && (newData.child('uid').val() === auth.uid || (newData.child('color').val() === 'مضاف' && newData.child('transferRef').isString() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))) || (data.exists() && data.child('uid').val() === auth.uid && data.child('isCompanyPayout').val() !== true))))",
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && ((!data.exists() && newData.child('isCompanyPayout').val() !== true && (newData.child('uid').val() === auth.uid || (newData.child('color').val() === 'مضاف' && newData.child('transferRef').isString() && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))) || (data.exists() && data.child('uid').val() === auth.uid && data.child('isCompanyPayout').val() !== true))))",
         ".validate": "!newData.exists() || (newData.hasChildren(['name', 'para', 'color', 'uid']) && newData.child('name').isString() && newData.child('name').val().length <= 200 && newData.child('color').isString() && (newData.child('color').val() === 'مضاف' || newData.child('color').val() === 'سحب'))"
       }
     },
 
     "daxela": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
-        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))"
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
+        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && root.child('andam').child($uid).child('blocked').val() !== true))"
       }
     },
 
@@ -77,23 +77,23 @@
       ".read": false,
       "$code": {
         ".read": "auth != null && $code.matches(/^[0-9]{12}$/)",
-        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('andam').child(auth.uid).child('blocked').val() !== true && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))))",
+        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('andam').child(auth.uid).child('blocked').val() !== true && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))))",
         ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && !newData.hasChild('email') && !newData.hasChild('PIN') && !newData.hasChild('para'))"
       }
     },
 
     "transfers": {
-      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "$refId": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || data.child('fromUid').val() === auth.uid || data.child('toUid').val() === auth.uid)",
-        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.child('fromUid').val() === auth.uid && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))",
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || data.child('fromUid').val() === auth.uid || data.child('toUid').val() === auth.uid)",
+        ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (!data.exists() && newData.child('fromUid').val() === auth.uid && root.child('hisaby_config/transfersEnabled').val() !== false && root.child('hisaby_config/maintenanceMode').val() !== true && root.child('andam').child(auth.uid).child('blocked').val() !== true && root.child('andam').child(auth.uid).child('transferFrozen').val() !== true))",
         ".validate": "!newData.exists() || (newData.hasChildren(['refId', 'amount', 'fromUid', 'toUid', 'createdAt']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('fromUid').val() !== newData.child('toUid').val())"
       }
     },
 
     "hisaby_config": {
       ".read": true,
-      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "welcomeBonusIqd": {
         ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000)"
       }
@@ -101,11 +101,11 @@
 
     "hisaby_notifications": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$notifId": {
           "read": {
-            ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
+            ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
             ".validate": "newData.isBoolean()"
           }
         }
@@ -114,30 +114,30 @@
 
     "hisaby_broadcasts": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "$bcId": {
         ".validate": "!newData.exists() || (newData.hasChildren(['id', 'title', 'createdAt']) && newData.child('title').isString() && newData.child('title').val().length <= 120)"
       }
     },
 
     "hisaby_payouts": {
-      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
-      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
     },
 
     "hisaby_audit": {
-      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "$logId": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true && !data.exists()"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && !data.exists()"
       }
     },
 
     "cashier": {
-      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true)",
-      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
       "settings": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         ".validate": "newData.hasChildren(['exchangeRate', 'roundingRule', 'receiptWidth']) && newData.child('exchangeRate').isNumber() && newData.child('exchangeRate').val() >= 100 && newData.child('exchangeRate').val() <= 50000"
       },
       "products": {
@@ -147,7 +147,7 @@
       },
       "invoices": {
         "$invoiceId": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (!data.exists() && root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (!data.exists() && root.child('cashier/staff_by_uid').child(auth.uid).child('active').val() === true))",
           ".validate": "newData.hasChildren(['id', 'invoiceNo', 'grandTotalIqd', 'exchangeRate', 'createdAt']) && newData.child('grandTotalIqd').isNumber() && newData.child('grandTotalIqd').val() >= 0"
         }
       },
@@ -158,13 +158,13 @@
         }
       },
       "rolePermissions": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "staff": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "staff_by_uid": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       }
     },
 
@@ -172,103 +172,103 @@
       ".read": false,
       ".write": false,
       "settings": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "vault": {
-        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "systemLocked": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
         },
         "lockMessage": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
         },
         "idleLockMinutes": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
         },
         "watermarkEnabled": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true)"
         },
         "mode": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
         },
         "proxyOrigin": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
         },
         "directEndpoint": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/vault/allowDirectLan').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/vault/allowDirectLan').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canLaunchWorkspace').val() === true))"
         },
         "allowDirectLan": {
-          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
+          ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))"
         }
       },
       "staff_by_uid": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
         "$uid": {
-          ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'username', 'name', 'role', 'active']) && newData.child('uid').val() === $uid && newData.child('active').isBoolean())"
         }
       },
       "sessions": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canManageSessions').val() === true))",
         "$uid": {
-          ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))",
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (auth.uid === $uid && root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true))",
+          ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (auth.uid === $uid && root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true))",
           ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'sessionId', 'lastSeenAt']) && newData.child('uid').val() === $uid)"
         }
       },
       "audit_logs": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canViewAudit').val() === true))",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/staff_by_uid').child(auth.uid).child('permissions/canViewAudit').val() === true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$logId": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action', 'actorUid', 'timestamp']) && newData.child('actorUid').val() === auth.uid)"
         }
       },
       "announcements": {
-        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('drugs/staff_by_uid').child(auth.uid).child('active').val() === true && root.child('drugs/vault/systemLocked').val() !== true))",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       }
     },
 
     "items": {
-      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true)",
+      ".read": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true)",
       "settings": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "warehouses": {
         "$warehouseId": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 120)"
         }
       },
       "records": {
         "$itemId": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && !data.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (newData.exists() && data.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEdit').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true)) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)))))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && !data.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (newData.exists() && data.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEdit').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true)) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)))))",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name', 'updatedAt']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 240)"
         }
       },
       "company_locations": {
         "$entryId": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && !data.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (newData.exists() && data.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEdit').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true)) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)))))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && ((newData.exists() && !data.exists() && root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true) || (newData.exists() && data.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEdit').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('permissions/canEntry').val() === true)) || (!newData.exists() && (root.child('items/staff_by_uid').child(auth.uid).child('permissions/canDelete').val() === true || root.child('items/staff_by_uid').child(auth.uid).child('canDelete').val() === true)))))",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'company', 'locationType', 'number', 'warehouseId']) && newData.child('company').isString() && newData.child('company').val().length > 0 && newData.child('company').val().length <= 180)"
         }
       },
       "history": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$logId": {
-          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true) || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
+          ".write": "auth != null && ((auth.token.email === 'tafteshok@gmail.com') || (root.child('items/staff_by_uid').child(auth.uid).child('active').val() === true && !data.exists()))",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action', 'actorUid', 'timestamp']) && newData.child('actorUid').val() === auth.uid)"
         }
       },
       "staff": {
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "staff_by_uid": {
         "$uid": {
-          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+          ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
         }
       }
     },
@@ -277,19 +277,19 @@
       "auth_lookup": {
         "$key": {
           ".read": true,
-          ".write": "auth != null && (!data.exists() || data.val() === auth.token.email || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || data.val() === auth.token.email || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "users": {
         ".read": "auth != null",
         "$uid": {
-          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "usernames": {
         ".read": "auth != null",
         "$handle": {
-          ".write": "auth != null && (!data.exists() || data.val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || data.val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "follows": {
@@ -327,17 +327,17 @@
       "chat_handles": {
         ".read": "auth != null",
         "$handle": {
-          ".write": "auth != null && (!data.exists() || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "chat_invites": {
         ".read": "auth != null",
         "$code": {
-          ".write": "auth != null && (!data.exists() || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "chats": {
-        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$chatId": {
           ".read": "auth != null && (data.child('memberMap').child(auth.uid).val() === true || data.child('createdBy').val() === auth.uid || data.child('adminMap').child(auth.uid).val() === true || (data.child('kind').val() !== 'dm' && data.child('isPrivate').val() !== true))",
           ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid && (newData.child('kind').val() !== 'dm' || newData.child('memberMap').child(auth.uid).val() === true)) || (data.child('kind').val() === 'dm' && data.child('memberMap').child(auth.uid).val() === true && newData.child('memberMap').child(auth.uid).val() === true) || (data.child('kind').val() !== 'dm' && (data.child('createdBy').val() === auth.uid || data.child('adminMap').child(auth.uid).val() === true)) || (data.child('kind').val() !== 'dm' && data.child('isPrivate').val() !== true && data.child('memberMap').child(auth.uid).val() === true))",
@@ -360,7 +360,7 @@
         }
       },
       "messages": {
-        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$chatId": {
           ".read": "auth != null && (root.child('kuchat/chats').child($chatId).child('memberMap').child(auth.uid).val() === true || root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true)",
           ".write": "auth != null && (root.child('kuchat/chats').child($chatId).child('memberMap').child(auth.uid).val() === true || root.child('kuchat/chats').child($chatId).child('createdBy').val() === auth.uid || root.child('kuchat/chats').child($chatId).child('adminMap').child(auth.uid).val() === true)"
@@ -383,36 +383,36 @@
       "posts": {
         ".read": true,
         "$postId": {
-          ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "post_comments": {
         ".read": true,
         "$postId": {
           "$commentId": {
-            ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+            ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com'))"
           }
         }
       },
       "stories": {
         ".read": true,
         "$storyId": {
-          ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true))"
+          ".write": "auth != null && (!data.exists() || data.child('authorUid').val() === auth.uid || (auth.token.email === 'tafteshok@gmail.com'))"
         }
       },
       "reports": {
-        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true",
+        ".read": "auth != null && auth.token.email === 'tafteshok@gmail.com'",
         "$reportId": {
           ".write": "auth != null && !data.exists()"
         }
       },
       "storage_quota": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "system_settings": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       }
     },
 
@@ -440,19 +440,19 @@
     "ayoubi_news": {
       "tv": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "posts": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "meta": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       },
       "audio_blobs": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com' && auth.token.email_verified === true"
+        ".write": "auth != null && auth.token.email === 'tafteshok@gmail.com'"
       }
     }
   }

@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./hisaby.css?v=20261231h" />
+  <link rel="stylesheet" href="./hisaby.css?v=20261231i" />
 
   <!-- Firebase Compat SDKs (Static — Zero Build Step Required for GitHub Pages) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1454,7 +1454,13 @@
         </button>
       </div>
 
-      <p class="ocr-hint">بەگوێرەی نرخی دۆلاری ناو کارتەکەت: <strong id="conv_rate_label" dir="ltr">$100 = 150,000 IQD</strong></p>
+      <p class="ocr-hint">بەگوێرەی نرخی دۆلاری خەزنکراوت: <strong id="conv_rate_label" dir="ltr">$100 = 168,600 IQD</strong></p>
+
+      <div class="conv-rate-editor" style="display:flex;align-items:center;gap:0.45rem;margin-bottom:0.65rem">
+        <span class="ocr-label" style="margin:0;white-space:nowrap" dir="ltr">$100 =</span>
+        <input type="text" id="conv_rate_input" class="ocr-input money-auto-input" inputmode="numeric" dir="ltr" placeholder="168,600" style="flex:1;min-width:0" />
+        <button type="button" id="conv_save_rate_btn" class="btn-mini-pill is-ok" style="padding:0.48rem 0.78rem;white-space:nowrap">خەزنکردن</button>
+      </div>
 
       <label class="ocr-field">
         <span class="ocr-label">دۆلار (USD)</span>
@@ -1910,6 +1916,6 @@
 
   <div id="toast_root" class="toast-root" aria-live="polite"></div>
 
-  <script src="./hisaby.js?v=20261231h"></script>
+  <script src="./hisaby.js?v=20261231i"></script>
 </body>
 </html>
