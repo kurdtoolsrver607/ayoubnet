@@ -917,35 +917,60 @@
   async function copyPricesForTelegram() {
     const rawUsd = parseMoney(usdRateInput.value);
     const usd = Number.isFinite(rawUsd) && rawUsd > 0 ? rawUsd : 168600;
-    const baghdadTime = new Date().toLocaleString('en-GB', {
+    const baghdadNow = new Date();
+    const dateParts = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Baghdad',
-      hour12: true,
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    const baghdadDate = new Date().toLocaleDateString('en-GB', {
-      timeZone: 'Asia/Baghdad',
-    });
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).formatToParts(baghdadNow);
+    const dGet = (t) => (dateParts.find((p) => p.type === t) || {}).value || '';
+    const baghdadDate = `${dGet('day')} / ${dGet('month')} / ${dGet('year')}`;
+    const baghdadTime = baghdadNow
+      .toLocaleString('en-US', {
+        timeZone: 'Asia/Baghdad',
+        hour12: true,
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      .toUpperCase();
 
-    const line = (label, iqdEl, usdEl, appendIqd) =>
-      `${label}:\n   ${iqdEl ? iqdEl.textContent + (appendIqd ? ' IQD' : '') : '0'}\n   ${usdEl ? usdEl.textContent + ' USD' : ''}`;
+    const stripIqd = (el) => String((el && el.textContent) || '0').replace(/\s*IQD\s*/gi, '').trim();
+    const usdTxt = (el) => String((el && el.textContent) || '$0.00').trim();
+    const karatLine = (icon, label, iqdEl, usdEl) =>
+      `${icon} ${label}  ⟵  ${stripIqd(iqdEl)} دینار\n     ${usdTxt(usdEl)} USD`;
 
+    const sep = '━━━━━━━━━━━━━━━━━━━━━━';
     const text =
-      `نرخی زێڕ (بە مسقاڵ)\n` +
-      `${baghdadDate} | ${baghdadTime}\n` +
-      `────────────────────\n\n` +
-      line('24K', m24Val, m24UsdEl, false) + '\n\n' +
-      line('22K', m22Val, m22UsdEl, false) + '\n\n' +
-      line('21K', m21Val, m21UsdEl, false) + '\n\n' +
-      line('18K', m18Val, m18UsdEl, false) + '\n\n' +
-      line('14K', m14Val, m14UsdEl, true) + '\n\n' +
-      line('12K', m12Val, m12UsdEl, true) + '\n\n' +
-      line('9K', m9Val, m9UsdEl, true) + '\n\n' +
-      `────────────────────\n` +
-      `ئۆنسەی زێڕ: ${fmtUsd2(currentOunce)} | ئۆنسەی زیو: ${fmtUsd2(currentSilverOunce)}\n` +
-      `کیلۆی زێڕ: ${kiloGoldVal ? kiloGoldVal.textContent : '$0'} | کیلۆی زیو: ${kiloSilverVal ? kiloSilverVal.textContent : '$0'}\n` +
-      `بەهای 100 دۆلار: ${formatIqd(usd)}\n` +
-      `t.me/zerwzew1`;
+      `🌟 نوێترین نرخەکانی بازاڕی زێڕ و زیو\n` +
+      `📅 ڕێکەوت: ${baghdadDate}  |  ⏰ کات: ${baghdadTime}\n` +
+      `${sep}\n\n` +
+      `📊 بۆرسەی جیهانی (ئۆنسە)\n` +
+      `🔸 زێڕ  ⟵  ${fmtUsd2(currentOunce)}\n` +
+      `🔹 زیو  ⟵  ${fmtUsd2(currentSilverOunce)}\n\n` +
+      `${sep}\n` +
+      `💎 نرخی فرۆشتنی زێڕ (مسقاڵ)\n\n` +
+      karatLine('🔸', 'عەیار 24', m24Val, m24UsdEl) + '\n\n' +
+      karatLine('🔸', 'عەیار 22', m22Val, m22UsdEl) + '\n\n' +
+      karatLine('⭐', 'عەیار 21', m21Val, m21UsdEl) + '\n\n' +
+      karatLine('🔸', 'عەیار 18', m18Val, m18UsdEl) + '\n\n' +
+      `${sep}\n` +
+      `🟣 عەیارە وردەکان (مسقاڵ)\n\n` +
+      karatLine('▫️', 'عەیار 14', m14Val, m14UsdEl) + '\n\n' +
+      karatLine('▫️', 'عەیار 12', m12Val, m12UsdEl) + '\n\n' +
+      karatLine('▫️', 'عەیار 9 ', m9Val, m9UsdEl) + '\n\n' +
+      `${sep}\n` +
+      `🥈 نرخی مسقاڵی زیو\n` +
+      `▫️ مسقاڵی زیو  ⟵  ${stripIqd(msilverVal)} دینار (${usdTxt(msilverUsdEl)})\n\n` +
+      `${sep}\n` +
+      `⚖️ بەهای کیلۆ لە بۆرسەی جیهانی\n` +
+      `📍 کیلۆی زێڕ  ⟵  ${kiloGoldVal ? kiloGoldVal.textContent : '$0'}\n` +
+      `📍 کیلۆی زیو  ⟵  ${kiloSilverVal ? kiloSilverVal.textContent : '$0'}\n\n` +
+      `${sep}\n` +
+      `💵 بەهای 100 دۆلار  ⟵  ${formatMoney(usd)} دینار\n` +
+      `${sep}\n` +
+      `📢 کەناڵی فەرمی تەلەگرام:\n` +
+      `🔗 t.me/zerwzew1`;
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
