@@ -1365,6 +1365,389 @@
     return syncedTransactions.concat(pendingItems);
   }
 
+  const expandedTxKeys = new Set();
+  const CHEVRON_DOWN_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+  function autoResizeNoteInput() {
+    if (!inpNote || inpNote.tagName !== 'TEXTAREA') return;
+    inpNote.style.height = 'auto';
+    if (!inpNote.value) {
+      inpNote.style.height = '';
+      return;
+    }
+    const nextH = Math.min(Math.max(inpNote.scrollHeight, 37), 112);
+    inpNote.style.height = nextH + 'px';
+  }
+
+  const RECEIPT_DIVIDER_RE = /^[\s─━═\-_•*·=]{3,}$/;
+  const RECEIPT_TOTAL_RE =
+    /(?:^|\s)(?:کۆی\s*گشتی|كۆی\s*گشتی|كوي\s*گشتي|المجموع\s*الكلي|المجموع\s*النهائي|الإجمالي|الاجمالي|الصافي|صافي|داشکاندن|الخصم|کۆی\s*وەسڵ|grand\s*total|net\s*total|subtotal|total\s*:|discount\s*:)/i;
+  const RECEIPT_META_RE =
+    /(?:^|\s)(?:[^\w\s]{0,3}\s*)?(?:وەسڵی\s*ژمارە|ژمارەی\s*وەسڵ|وصل\s*رقم|رقم\s*الوصل|فاتورة\s*رقم|رقم\s*الفاتورة|بەروار|تاريخ|التاريخ|کاتژمێر|الوقت|کاشیر|كاشير|کۆپۆن|زبان|كڕیار|مشتري|العميل|فرۆشگا|المتجر|receipt\s*#|invoice\s*#|cashier|date|time)\s*[:：]/i;
+  const ITEM_DETAIL_SPLIT_RE =
+    /\s*\|\s*|\s+(?=(?:دانە|دانه|عدد|العدد|کمية|الكمية|كمية|كمیە|بڕ|نرخ|سعر|السعر|کۆ|كۆ|مجموع|المجموع|الإجمالي|الاجمالي|qty|price|total)\s*[:：])/gi;
+  const ITEM_SUM_KEY_RE =
+    /^(?:کۆ|كۆ|مجموع|المجموع|الإجمالي|الاجمالي|total)\s*[:：]/i;
+  const ITEM_DETAIL_KEY_RE =
+    /^(?:دانە|دانه|عدد|العدد|کمية|الكمية|كمية|كمیە|بڕ|نرخ|سعر|السعر|کۆ|كۆ|مجموع|المجموع|الإجمالي|الاجمالي|qty|price|total)\s*[:：]/i;
+
+  function toWesternInt(str) {
+    return parseInt(normalizeDigits(String(str || '')).replace(/[^\d]/g, ''), 10);
+  }
+
+  function splitFlattenedReceiptLines(raw) {
+    const normalized = String(raw || '').replace(/\r\n?/g, '\n');
+    const preLines = normalized.split('\n');
+    const out = [];
+
+    preLines.forEach((rawLine) => {
+      let line = rawLine.trim();
+      if (!line) return;
+
+      // Extract inline horizontal dividers (e.g. "───────") onto their own lines
+      line = line.replace(/\s*([─━═_=\-]{4,})\s*/g, '\n$1\n');
+
+      // Split flattened receipt header/footer labels onto clean lines
+      const labelKeywords =
+        'بەروار|تاريخ|التاريخ|کاتژمێر|الوقت|کاشیر|كاشير|کۆی\\s*گشتی|كۆی\\s*گشتی|المجموع\\s*الكلي|المجموع\\s*النهائي|الإجمالي|الاجمالي|الصافي|داشکاندن|الخصم|تێبینی|ملاحظة|وەسڵی\\s*ژمارە|ژمارەی\\s*وەسڵ|فاتورة\\s*رقم|وصل\\s*رقم';
+      line = line.replace(
+        new RegExp('([^\\n])\\s+(?=(?:' + labelKeywords + ')\\s*[:：])', 'gi'),
+        '$1\n'
+      );
+
+      line.split('\n').forEach((seg) => {
+        const s = seg.trim();
+        if (!s) return;
+        if (RECEIPT_DIVIDER_RE.test(s)) {
+          out.push(s);
+          return;
+        }
+
+        // Split flattened sequential numbered items: e.g. "١- بسكيت ... کۆ: ٥٠٠ ٢- بسكيت ..."
+        const markerRe = /(?:^|[\s|;؛—])([0-9٠-٩]{1,3})\s*([-\)\.])\s+/g;
+        const matches = [];
+        let m;
+        while ((m = markerRe.exec(s)) !== null) {
+          const numVal = toWesternInt(m[1]);
+          if (!Number.isFinite(numVal) || numVal <= 0 || numVal > 300) continue;
+          const leadLen = m[0].length - m[0].trimStart().length;
+          const startIdx = m.index + leadLen;
+          const afterIdx = m.index + m[0].length;
+          const nextCh = s.charAt(afterIdx);
+          if (!nextCh) continue;
+          // Ignore date-like fragments (e.g., "2027-01" or "1-2") unless sequential
+          const prevCh = startIdx > 0 ? s.charAt(startIdx - 1) : '';
+          if (/\d/.test(prevCh)) continue;
+          matches.push({ startIdx, afterIdx, numVal, nextCh });
+        }
+
+        if (matches.length >= 2) {
+          // Verify genuine sequential list (starts at 1 or ascending pairs)
+          let seqScore = 0;
+          for (let i = 1; i < matches.length; i++) {
+            const diff = matches[i].numVal - matches[i - 1].numVal;
+            if (diff === 1 || (diff > 0 && diff <= 3)) seqScore++;
+          }
+          const isList =
+            seqScore >= 1 && (matches[0].numVal === 1 || matches.length >= 3 || seqScore >= 2);
+          if (isList) {
+            // Keep only valid monotonically increasing or start-at-1 markers
+            const chosen = [];
+            let expectedNext = matches[0].numVal;
+            for (let i = 0; i < matches.length; i++) {
+              const cur = matches[i];
+              if (i === 0) {
+                chosen.push(cur);
+                expectedNext = cur.numVal + 1;
+              } else if (cur.numVal >= expectedNext - 0 && cur.numVal <= expectedNext + 2) {
+                chosen.push(cur);
+                expectedNext = cur.numVal + 1;
+              } else if (chosen.length === 1 && cur.numVal === 1) {
+                // Restart list if a header number preceded item 1
+                chosen.length = 0;
+                chosen.push(cur);
+                expectedNext = 2;
+              }
+            }
+            if (chosen.length >= 2) {
+              const prefix = s.slice(0, chosen[0].startIdx).trim();
+              if (prefix) out.push(prefix);
+              for (let i = 0; i < chosen.length; i++) {
+                const end = i + 1 < chosen.length ? chosen[i + 1].startIdx : s.length;
+                const chunk = s.slice(chosen[i].startIdx, end).trim();
+                if (chunk) out.push(chunk);
+              }
+              return;
+            }
+          }
+        }
+
+        out.push(s);
+      });
+    });
+
+    // Older OCR fallback: single line joined by " | " with multiple non-detail segments
+    if (out.length === 1 && out[0].includes('|')) {
+      const pipeParts = out[0]
+        .split(/\s*\|\s*/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const allDetails = pipeParts.every((p) => ITEM_DETAIL_KEY_RE.test(p));
+      if (pipeParts.length >= 2 && !allDetails) {
+        return pipeParts;
+      }
+    }
+
+    return out;
+  }
+
+  function parseReceiptItemBody(body) {
+    const clean = String(body || '').trim();
+    const parts = clean
+      .split(ITEM_DETAIL_SPLIT_RE)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length <= 1) {
+      return { title: clean, details: [] };
+    }
+    let splitAt = -1;
+    for (let i = 1; i < parts.length; i++) {
+      if (ITEM_DETAIL_KEY_RE.test(parts[i])) {
+        splitAt = i;
+        break;
+      }
+    }
+    if (splitAt === -1) {
+      return { title: clean, details: [] };
+    }
+    return {
+      title: parts.slice(0, splitAt).join(' '),
+      details: parts.slice(splitAt).map((d) => ({
+        text: d,
+        isSum: ITEM_SUM_KEY_RE.test(d),
+      })),
+    };
+  }
+
+  function parseStructuredNote(rawText) {
+    const raw = String(rawText || '').trim();
+    if (!raw) {
+      return { mode: 'plain', entries: [], itemCount: 0, metaCount: 0, isLong: false, raw: '' };
+    }
+
+    const lines = splitFlattenedReceiptLines(raw);
+    const entries = [];
+    let itemCount = 0;
+    let metaCount = 0;
+    let hasDivider = false;
+    let hasTotal = false;
+
+    const numberedLineRe = /^([0-9٠-٩]{1,3})\s*[-\)\.]\s+(.+)$/;
+
+    lines.forEach((line) => {
+      if (RECEIPT_DIVIDER_RE.test(line)) {
+        hasDivider = true;
+        entries.push({ kind: 'divider' });
+        return;
+      }
+      const nm = line.match(numberedLineRe);
+      if (nm) {
+        itemCount++;
+        const parsed = parseReceiptItemBody(nm[2]);
+        entries.push({
+          kind: 'item',
+          num: nm[1],
+          title: parsed.title,
+          details: parsed.details,
+        });
+        return;
+      }
+      if (RECEIPT_TOTAL_RE.test(line)) {
+        hasTotal = true;
+        entries.push({ kind: 'total', text: line });
+        return;
+      }
+      if (RECEIPT_META_RE.test(line) && (lines.length >= 2 || itemCount > 0)) {
+        metaCount++;
+        entries.push({ kind: 'meta', text: line });
+        return;
+      }
+      entries.push({ kind: 'line', text: line });
+    });
+
+    const isReceipt = itemCount >= 2 || hasDivider || (metaCount >= 1 && itemCount >= 1) || (hasTotal && lines.length >= 2);
+    const isMultiline = !isReceipt && lines.length >= 2;
+    const mode = isReceipt ? 'receipt' : isMultiline ? 'multiline' : 'plain';
+    const isLong =
+      (mode === 'receipt' && (itemCount > 2 || entries.length > 4)) ||
+      (mode === 'multiline' && lines.length > 2) ||
+      (mode === 'plain' && raw.length > 110);
+
+    return { mode, entries, itemCount, metaCount, isLong, totalLines: lines.length, raw };
+  }
+
+  function renderReceiptEntryHtml(entry) {
+    if (entry.kind === 'divider') {
+      return '<div class="tx-receipt-divider" aria-hidden="true"></div>';
+    }
+    if (entry.kind === 'total') {
+      return '<div class="tx-receipt-line is-total">' + escapeHtml(entry.text) + '</div>';
+    }
+    if (entry.kind === 'line') {
+      return '<div class="tx-receipt-line">' + escapeHtml(entry.text) + '</div>';
+    }
+    if (entry.kind === 'item') {
+      const detailsHtml = entry.details.length
+        ? '<div class="tx-receipt-details">' +
+          entry.details
+            .map(
+              (d) =>
+                '<span class="tx-receipt-detail' +
+                (d.isSum ? ' is-sum' : '') +
+                '">' +
+                escapeHtml(d.text) +
+                '</span>'
+            )
+            .join('') +
+          '</div>'
+        : '';
+      return (
+        '<div class="tx-receipt-row">' +
+        '<span class="tx-receipt-num" dir="ltr">' +
+        escapeHtml(entry.num) +
+        '</span>' +
+        '<div class="tx-receipt-body">' +
+        '<div class="tx-receipt-title">' +
+        escapeHtml(entry.title) +
+        '</div>' +
+        detailsHtml +
+        '</div>' +
+        '</div>'
+      );
+    }
+    return '';
+  }
+
+  function renderTxNoteHtml(rawText, keyAttr) {
+    const parsed = parseStructuredNote(rawText);
+    if (!parsed.raw) return { html: '', isReceipt: false };
+
+    const isExpanded = Boolean(keyAttr && expandedTxKeys.has(keyAttr));
+
+    if (parsed.mode === 'plain') {
+      if (!parsed.isLong) {
+        return { html: '<p class="tx-note">' + escapeHtml(parsed.raw) + '</p>', isReceipt: false };
+      }
+      const btnLabel = isExpanded ? t('seeLess') : t('seeMore');
+      return {
+        isReceipt: false,
+        html:
+          '<div class="tx-note-wrap" data-note-key="' +
+          escapeHtml(keyAttr || '') +
+          '">' +
+          '<p class="tx-note' +
+          (isExpanded ? '' : ' is-clamped') +
+          '">' +
+          escapeHtml(parsed.raw) +
+          '</p>' +
+          (keyAttr
+            ? '<button type="button" class="tx-note-toggle' +
+              (isExpanded ? ' is-expanded' : '') +
+              '" data-action="toggle-note" data-key="' +
+              escapeHtml(keyAttr) +
+              '"><span>' +
+              escapeHtml(btnLabel) +
+              '</span>' +
+              CHEVRON_DOWN_SVG +
+              '</button>'
+            : '') +
+          '</div>',
+      };
+    }
+
+    // Group consecutive meta entries cleanly
+    const metaEntries = parsed.entries.filter((e) => e.kind === 'meta');
+    const bodyEntries = parsed.entries.filter((e) => e.kind !== 'meta');
+    const collapsedLimit = parsed.mode === 'receipt' ? 2 : 2;
+
+    let visibleBody = bodyEntries;
+    let hiddenItemsCount = 0;
+    if (!isExpanded && parsed.isLong) {
+      const picked = [];
+      let contentSeen = 0;
+      for (let i = 0; i < bodyEntries.length; i++) {
+        const e = bodyEntries[i];
+        if (e.kind === 'divider') {
+          if (contentSeen === 0) picked.push(e);
+          continue;
+        }
+        if (contentSeen < collapsedLimit) {
+          picked.push(e);
+          contentSeen++;
+        } else {
+          hiddenItemsCount++;
+        }
+      }
+      visibleBody = picked;
+    }
+
+    const metaHtml = metaEntries.length
+      ? '<div class="tx-receipt-meta">' +
+        metaEntries
+          .map((m) => '<span class="tx-receipt-meta-item">' + escapeHtml(m.text) + '</span>')
+          .join('') +
+        '</div>'
+      : '';
+
+    const bodyHtml = visibleBody.map(renderReceiptEntryHtml).join('');
+    const countLabel =
+      parsed.itemCount > 0
+        ? ' (' + formatMoney(parsed.itemCount) + ' ' + t('itemsCountWord') + ')'
+        : '';
+    const toggleLabel = isExpanded ? t('seeLess') : t('seeMore') + countLabel;
+    const moreHintHtml =
+      !isExpanded && hiddenItemsCount > 0
+        ? '<div class="tx-receipt-more-hint">+ ' +
+          formatMoney(hiddenItemsCount) +
+          ' ' +
+          escapeHtml(t('moreLinesWord')) +
+          '</div>'
+        : '';
+
+    return {
+      isReceipt: parsed.mode === 'receipt' || parsed.isLong,
+      html:
+        '<div class="tx-note-wrap" data-note-key="' +
+        escapeHtml(keyAttr || '') +
+        '">' +
+        '<div class="tx-receipt">' +
+        metaHtml +
+        bodyHtml +
+        moreHintHtml +
+        '</div>' +
+        (parsed.isLong && keyAttr
+          ? '<button type="button" class="tx-note-toggle' +
+            (isExpanded ? ' is-expanded' : '') +
+            '" data-action="toggle-note" data-key="' +
+            escapeHtml(keyAttr) +
+            '"><span>' +
+            escapeHtml(toggleLabel) +
+            '</span>' +
+            CHEVRON_DOWN_SVG +
+            '</button>'
+          : '') +
+        '</div>',
+    };
+  }
+
+  function formatReportNoteText(rawText) {
+    const raw = String(rawText || '').trim();
+    if (!raw) return '-';
+    const lines = splitFlattenedReceiptLines(raw);
+    return lines.join('\n');
+  }
+
   function renderList(data, canOfferShowAll) {
     if (!data.length) {
       txListEl.innerHTML =
@@ -1384,28 +1767,51 @@
         const isPending = Boolean(item.pendingSync);
         const name = escapeHtml(item.name || '');
         const tarex = escapeHtml(item.tarex || '');
-        const wasf = escapeHtml(item.wasf || '');
-        const amt = formatMoney(Number(item.para) || 0);
-        const keyAttr = escapeHtml(item.key || '');
+        const rawKey = String(item.key || '');
+        const keyAttr = escapeHtml(rawKey);
         const pendingAttr = isPending ? '1' : '0';
+        const amt = formatMoney(Number(item.para) || 0);
+        const noteRes = renderTxNoteHtml(item.wasf || '', rawKey);
+        const actionsHtml = keyAttr
+          ? `<div class="tx-actions">
+              <button type="button" class="tx-act-btn tx-act-edit" data-action="edit-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="دەستکاریکردن" aria-label="دەستکاریکردن">${SVG_ICONS.edit}</button>
+              <button type="button" class="tx-act-btn tx-act-del" data-action="delete-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="سڕینەوە" aria-label="سڕینەوە">${SVG_ICONS.trash}</button>
+            </div>`
+          : '';
+        const pendingHtml = isPending
+          ? '<span class="tx-pending-meta">چاوەڕێی ئینتەرنێت (Sync)</span>'
+          : '';
+
+        if (noteRes.isReceipt) {
+          return `
+          <article class="tx-card has-receipt-note${isExpense ? ' is-expense' : ''}${isSavingsTx ? ' is-savings' : ''}${isPending ? ' is-pending' : ''}">
+            <div class="tx-card-head">
+              <div class="tx-info">
+                <h4 class="tx-name">${name}</h4>
+                <p class="tx-date">${tarex}</p>
+                ${pendingHtml}
+              </div>
+              <div class="tx-side">
+                <div class="tx-amount">${isExpense ? '-' : '+'}${amt}</div>
+                ${actionsHtml}
+              </div>
+            </div>
+            ${noteRes.html}
+          </article>
+        `;
+        }
+
         return `
           <article class="tx-card${isExpense ? ' is-expense' : ''}${isSavingsTx ? ' is-savings' : ''}${isPending ? ' is-pending' : ''}">
             <div class="tx-info">
               <h4 class="tx-name">${name}</h4>
               <p class="tx-date">${tarex}</p>
-              ${wasf ? `<p class="tx-note">${wasf}</p>` : ''}
-              ${isPending ? '<span class="tx-pending-meta">چاوەڕێی ئینتەرنێت (Sync)</span>' : ''}
+              ${noteRes.html}
+              ${pendingHtml}
             </div>
             <div class="tx-side">
               <div class="tx-amount">${isExpense ? '-' : '+'}${amt}</div>
-              ${
-                keyAttr
-                  ? `<div class="tx-actions">
-                      <button type="button" class="tx-act-btn tx-act-edit" data-action="edit-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="دەستکاریکردن" aria-label="دەستکاریکردن">${SVG_ICONS.edit}</button>
-                      <button type="button" class="tx-act-btn tx-act-del" data-action="delete-tx" data-key="${keyAttr}" data-pending="${pendingAttr}" title="سڕینەوە" aria-label="سڕینەوە">${SVG_ICONS.trash}</button>
-                    </div>`
-                  : ''
-              }
+              ${actionsHtml}
             </div>
           </article>
         `;
@@ -2167,6 +2573,7 @@
           inpAmt.value = '';
           inpCli.value = '';
           inpNote.value = '';
+          autoResizeNoteInput();
         }
         showToast('بە ئۆفڵاین پاشەکەوتکرا — کە ئینتەرنێت هاتەوە خۆکارانە دەنێردرێت', 'success');
         return true;
@@ -2193,6 +2600,7 @@
         inpAmt.value = '';
         inpCli.value = '';
         inpNote.value = '';
+        autoResizeNoteInput();
       }
       showToast(type === 'مضاف' ? 'زیادکردن تۆمارکرا' : 'سەرفکردن تۆمارکرا', 'success');
       return true;
@@ -2202,6 +2610,7 @@
         inpAmt.value = '';
         inpCli.value = '';
         inpNote.value = '';
+        autoResizeNoteInput();
       }
       showToast('ئینتەرنێت لاواز بوو — لە مۆبایل خەزنکرا و خۆکارانە Sync دەبێت', 'success');
       return true;
@@ -4647,10 +5056,13 @@
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
-      .join(' | ');
+      .join('\n');
     if (store) inpCli.value = store;
     if (total) inpAmt.value = formatMoneyInputStr(total);
-    if (itemsText) inpNote.value = itemsText;
+    if (itemsText) {
+      inpNote.value = itemsText;
+      autoResizeNoteInput();
+    }
   }
 
   // ---------- PWA Install Prompt ----------
@@ -4869,6 +5281,26 @@
   });
 
   txListEl.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-action="toggle-note"]');
+    if (toggleBtn) {
+      e.stopPropagation();
+      const key = toggleBtn.dataset.key || '';
+      if (!key) return;
+      if (expandedTxKeys.has(key)) {
+        expandedTxKeys.delete(key);
+      } else {
+        expandedTxKeys.add(key);
+      }
+      const item = getMergedTransactions().find((t) => String(t.key || '') === key);
+      const wrap = toggleBtn.closest('.tx-note-wrap');
+      if (item && wrap) {
+        const res = renderTxNoteHtml(item.wasf || '', key);
+        wrap.outerHTML = res.html;
+      } else {
+        applySearchFilter();
+      }
+      return;
+    }
     const showAllBtn = e.target.closest('[data-action="show-all"]');
     if (showAllBtn) {
       setFilterMode('all');
@@ -4884,6 +5316,10 @@
       openDeleteTxModal(delBtn.dataset.key, delBtn.dataset.pending === '1');
     }
   });
+
+  if (inpNote) {
+    inpNote.addEventListener('input', autoResizeNoteInput);
+  }
 
   if (openReportBtn) {
     openReportBtn.addEventListener('click', openReportModal);
@@ -4987,7 +5423,7 @@
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
-      .join(' | ');
+      .join('\n');
     if (!Number.isFinite(total) || total <= 0) {
       showToast('تکایە کۆی گشتی دروست بنووسە', 'error');
       ocrTotalInput.focus();
@@ -5865,7 +6301,7 @@
               '<td class="rp-col-idx" dir="ltr">' + (idx + 1) + '</td>' +
               '<td class="rp-col-date" dir="ltr">' + escapeHtml(item.tarex || '-') + '</td>' +
               '<td class="rp-col-name">' + escapeHtml(item.name || '-') + (isPend ? ' <span class="rp-pend-tag">ئۆفڵاین</span>' : '') + '</td>' +
-              '<td class="rp-col-note">' + escapeHtml(item.wasf || '-') + '</td>' +
+              '<td class="rp-col-note">' + escapeHtml(formatReportNoteText(item.wasf || '')) + '</td>' +
               '<td class="rp-col-type"><span class="rp-badge ' + (isExp ? 'rp-badge-exp' : 'rp-badge-inc') + '">' + (isExp ? 'سەرف' : 'زیادکردن') + '</span></td>' +
               '<td class="rp-col-amt ' + (isExp ? 'rp-amt-exp' : 'rp-amt-inc') + '" dir="ltr">' + (isExp ? '-' : '+') + amt + '</td>' +
               '</tr>'
@@ -6036,6 +6472,10 @@
       quickTransfer: 'حوالە',
       transferTitle: 'حوالەی پارە (١٢ رقم)',
       settingsTitle: 'ڕێکخستن و سیکوریتی',
+      seeMore: 'زیاتر ببینە',
+      seeLess: 'کورتکردنەوە',
+      itemsCountWord: 'بڕگە',
+      moreLinesWord: 'بڕگەی تر',
     },
     ar: {
       dir: 'rtl',
@@ -6106,6 +6546,10 @@
       quickTransfer: 'حوالة',
       transferTitle: 'حوالة مالية (١٢ رقم)',
       settingsTitle: 'الإعدادات والأمان',
+      seeMore: 'عرض المزيد',
+      seeLess: 'إخفاء التفاصيل',
+      itemsCountWord: 'عناصر',
+      moreLinesWord: 'أسطر إضافية',
     },
     en: {
       dir: 'ltr',
@@ -6176,6 +6620,10 @@
       quickTransfer: 'Transfer',
       transferTitle: 'Transfer (12-Digit ID)',
       settingsTitle: 'Settings & Security',
+      seeMore: 'See more',
+      seeLess: 'Show less',
+      itemsCountWord: 'items',
+      moreLinesWord: 'more lines',
     },
   };
 
